@@ -1,16 +1,11 @@
 // src/ui/shell/session-store.tsx
-// The one store of the session. It changes only through `dispatch`, which calls `apply`.
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
-import { apply, emptySession, type ApplyResult, type Command, type Session } from '../../packages/domain'
+// Session dispatch hook binding domain/apply onto SessionProvider. Imported by lazy screens that edit the session.
+import { useCallback, useMemo } from 'react'
+import { apply } from '../../packages/domain/apply'
+import type { ApplyResult, Command, Session } from '../../packages/domain/types'
+import { SessionProvider, useLatestSession, useSessionRead } from './session-context'
+
+export { SessionProvider, useLatestSession }
 
 export type SessionStore = {
   session: Session
@@ -21,46 +16,16 @@ export type SessionStore = {
   restore: (next: Session) => void
 }
 
-type Inside = { store: SessionStore; latest: () => Session }
-
-const StoreContext = createContext<Inside | null>(null)
-
-function useInside(): Inside {
-  const inside = useContext(StoreContext)
-  if (inside === null) throw new Error('SessionProvider is missing')
-  return inside
-}
-
-/** The session lives in memory beside the holder, and a reload starts again from the empty session. */
-export function SessionProvider(props: { children: ReactNode }): ReactElement {
-  const [session, setSession] = useState<Session>(emptySession)
-  // The ref lets two dispatch calls in one event each see the session the one before returned.
-  const current = useRef<Session>(emptySession)
-  const dispatch = useCallback((command: Command): ApplyResult => {
-    const result = apply(current.current, command)
-    if (result.ok) {
-      current.current = result.session
-      setSession(result.session)
-    }
-    return result
-  }, [])
-  const restore = useCallback((next: Session): void => {
-    current.current = next
-    setSession(next)
-  }, [])
-  const latest = useCallback((): Session => current.current, [])
-  const inside = useMemo(
-    () => ({ store: { session, dispatch, restore }, latest }),
-    [session, dispatch, restore, latest],
-  )
-  return <StoreContext value={inside}>{props.children}</StoreContext>
-}
-
 export function useSession(): SessionStore {
-  return useInside().store
-}
-
-/** For the shell's holder alone: the session as of the last dispatch, also inside the event that dispatched. */
-export function useLatestSession(): () => Session {
-  return useInside().latest
+  const { session, restore } = useSessionRead()
+  const latest = useLatestSession()
+  const dispatch = useCallback(
+    (command: Command): ApplyResult => {
+      const result = apply(latest(), command)
+      if (result.ok) restore(result.session)
+      return result
+    },
+    [latest, restore],
+  )
+  return useMemo(() => ({ session, dispatch, restore }), [session, dispatch, restore])
 }

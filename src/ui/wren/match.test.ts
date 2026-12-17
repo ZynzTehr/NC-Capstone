@@ -1,6 +1,6 @@
 // Unit suite match: rows MT1 to MT16 and OG1 to OG11 of ticket 58 (the credit parts of OG11 wait for stage F).
 import { describe, expect, test } from 'vite-plus/test'
-import { ENTRIES, entryById, type Entry } from './answers'
+import { ENTRIES, entryById, type Entry } from './knowledge'
 import { answerFor, guardFor, MAX_QUESTION, plain, scoreOf, SITE_LABELS, stem, tokens } from './match'
 import type { WrenScreen } from './targets'
 import { allWords, refusals } from './wren-words'
@@ -142,7 +142,17 @@ describe('the matcher', () => {
 })
 
 function mock(id: string, screens: Entry['screens'], keywords: string[]): Entry {
-  return { id, screens, chip: 'zz', answer: ['x'], callout: null, target: null, keywords, names: [] }
+  return {
+    id,
+    category: 'general',
+    screens,
+    chip: 'zz',
+    answer: ['x'],
+    callout: null,
+    target: null,
+    keywords,
+    names: [],
+  }
 }
 
 const SCREENS: readonly WrenScreen[] = [

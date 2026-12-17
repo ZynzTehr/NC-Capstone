@@ -308,7 +308,7 @@ test('SL9 each tick is a bold title over a 15 pixel soft description tied to its
     return { size: style.fontSize, color: style.color }
   })
   expect(look.size).toBe('15px')
-  expect(look.color).toBe('rgb(72, 81, 100)')
+  expect(look.color).toBe('rgb(65, 82, 102)')
   // The description describes the box and is no part of its name.
   const box = group.getByRole('checkbox', { name: 'Assets', exact: true })
   await expect(box).toHaveAccessibleDescription('Counted money, and the day it was counted.')

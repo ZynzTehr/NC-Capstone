@@ -1,7 +1,8 @@
 // src/ui/parts/external-link.tsx
 import { useLayoutEffect, type ReactElement } from 'react'
 import { toReturnValues } from '../../packages/domain'
-import { newTabNote, type OfficialLink } from '../../packages/content/index'
+import { newTabNote } from '../../packages/content/strings'
+import type { OfficialLink } from '../../packages/content/types'
 import { useSession } from '../shell/session-store'
 import { useNavigate } from '../shell/shell'
 import controls from './controls.module.css'

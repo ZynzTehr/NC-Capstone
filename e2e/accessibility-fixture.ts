@@ -286,6 +286,7 @@ export const test = guarded.extend<{ a11y: A11y }>({
           testInfo.annotations.push({ type: 'a11y', description: label })
           const bad = labelProblem(label)
           if (bad !== null) throw new Error(bad)
+          await page.locator('[data-screen-loading]').waitFor({ state: 'detached' })
           const viewport = page.viewportSize()
           const font = await page.evaluate(() => document.documentElement.style.fontSize)
           const problems: string[] = []

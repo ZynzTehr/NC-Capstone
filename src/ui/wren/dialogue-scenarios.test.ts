@@ -4,9 +4,9 @@
 // 120-char bound, 12-turn cap, and zero retired family-split routes.
 import { describe, expect, test } from 'vite-plus/test'
 import { apply, emptySession, incomesOf, paydayExampleSession, type Session } from '../../packages/domain'
-import { ENTRIES } from './answers'
+import { ENTRIES } from './knowledge'
 import { MAX_QUESTION } from './match'
-import { buildUncertainClarification, evaluatePurchaseForWren, matchLocalClarification } from './wren-clarify'
+import { buildUncertainClarification, evaluatePurchaseForWren, matchLocalClarification } from './plan-queries'
 import { createWrenHolder, LOG_LIMIT } from './wren-holder'
 
 function sessionWithTwoChecks(): Session {

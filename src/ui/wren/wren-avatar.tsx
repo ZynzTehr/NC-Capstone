@@ -2,7 +2,7 @@
 // Illustrated Wren: barred tail, warm crown and chest, bright eye, and folded-notebook wing with a pencil-red fold line.
 // Original SVG in this file, six poses from one function, no image file, no inline colours or attributes.
 import type { ReactElement } from 'react'
-import styles from './wren.module.css'
+import styles from './wren-trigger.module.css'
 
 export const POSES = ['rest', 'listening', 'thinking', 'pointing', 'glad', 'unsure'] as const
 export type Pose = (typeof POSES)[number]

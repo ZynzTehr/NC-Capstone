@@ -4,7 +4,7 @@
 // questions find it. The words here are copied from the owner's approval, not from the code under test.
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../../packages/content/banned-phrases'
-import { chipsOf, ENTRIES, entryById, pointedScreens, suggestedFor, targetFor } from './answers'
+import { chipsOf, ENTRIES, entryById, pointedScreens, suggestedFor, targetFor } from './knowledge'
 import { answerFor } from './match'
 import { targetOnScreen, TARGET_LIST, MARKED_SCREENS, type WrenScreen } from './targets'
 

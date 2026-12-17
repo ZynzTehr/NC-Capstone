@@ -250,6 +250,7 @@ function isAscii(text: string): boolean {
 
 /** Runs all four instruments and verifies every expected ASCII typed text appears literally in body textContent. */
 export async function checkView(page: Page, log: RequestLog, values: Typed[], viewName = 'view'): Promise<string[]> {
+  await page.locator('[data-screen-loading]').waitFor({ state: 'detached' })
   const forms = values.flatMap((v) => payloadForms(v.text))
   const problems: string[] = [
     ...(await sentinelProblems(page)),

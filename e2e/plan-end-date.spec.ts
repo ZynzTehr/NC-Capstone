@@ -110,7 +110,7 @@ test('EB4b on Enter the tick has its second line muted and on its own line, and 
   const muted = page.getByText('Show me how long my money will last', { exact: true })
   const [firstBox, mutedBox] = [await first.boundingBox(), await muted.boundingBox()]
   expect((mutedBox?.y ?? 0) > (firstBox?.y ?? 0) + (firstBox?.height ?? 0) - 1).toBe(true)
-  expect(await muted.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(72, 81, 100)')
+  expect(await muted.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(65, 82, 102)')
   expect(await first.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(16, 42, 69)')
 })
 

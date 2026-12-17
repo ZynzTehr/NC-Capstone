@@ -1,30 +1,19 @@
 // src/ui/shell/screens.ts
-import type { ComponentType } from 'react'
-import { CardBill } from '../screens/card-bill/card-bill'
-import { Bank } from '../screens/card-guide/bank'
-import { CardGuide } from '../screens/card-guide/card-guide'
-import { Clear } from '../screens/clear/clear'
-import { ContinueScreen } from '../screens/continue/continue'
-import { Copy } from '../screens/copy/copy'
-import { creditCanShow, creditRouteCanShow } from '../screens/credit/can-show'
-import { Credit } from '../screens/credit/credit'
-import { CreditRoute } from '../screens/credit/credit-route'
-import { Enter } from '../screens/enter/enter'
-import { Examples } from '../screens/examples/examples'
-import { Food } from '../screens/food/food'
-import { foodCanShow } from '../screens/food/can-show'
-import { Money } from '../screens/money/money'
-import { Preview } from '../screens/preview/preview'
-import { copyCanShow, sheetCanShow } from '../screens/preview/build-sheet'
-import { RecordScreen } from '../screens/record/record'
-import { Routes } from '../screens/routes/routes'
+import { lazy, type ComponentType } from 'react'
+import {
+  BANK_TITLE,
+  CARD_GUIDE_TITLE,
+  CREDIT_ROUTE_IDS,
+  CREDIT_ROUTE_TITLE,
+  CREDIT_TITLE,
+  ROUTE_IDS,
+} from '../../packages/content/route-ids'
+import type { Session } from '../../packages/domain/types'
 import { Start } from '../screens/start/start'
-import { Update } from '../screens/update/update'
-import { WeekSheetScreen } from '../screens/week-sheet/week-sheet'
-import { bankTitle, cardGuideTitle, creditStartWords } from '../../packages/content/index'
-import { toForecastInput, toReturnValues } from '../../packages/domain'
 import type { Memory } from './memory'
 import { SCREEN_IDS, type ScreenId } from './screen-ids'
+
+const hasPlan = (session: Session): boolean => session.plan !== null && session.snapshot !== null
 
 export { SCREEN_IDS, type ScreenId }
 
@@ -32,6 +21,77 @@ const KNOWN: readonly string[] = SCREEN_IDS
 
 export function isScreenId(value: unknown): value is ScreenId {
   return typeof value === 'string' && KNOWN.includes(value)
+}
+
+function lazyScreen(load: () => Promise<ComponentType>): ComponentType {
+  return lazy(async () => ({ default: await load() }))
+}
+
+const Enter = lazyScreen(async () => (await import('../screens/enter/enter')).Enter)
+const Routes = lazyScreen(async () => (await import('../screens/routes/routes')).Routes)
+const Food = lazyScreen(async () => (await import('../screens/food/food')).Food)
+const WeekSheetScreen = lazyScreen(async () => (await import('../screens/week-sheet/week-sheet')).WeekSheetScreen)
+const Preview = lazyScreen(async () => (await import('../screens/preview/preview')).Preview)
+const Copy = lazyScreen(async () => (await import('../screens/copy/copy')).Copy)
+const Examples = lazyScreen(async () => (await import('../screens/examples/examples')).Examples)
+const Money = lazyScreen(async () => (await import('../screens/money/money')).Money)
+const Update = lazyScreen(async () => (await import('../screens/update/update')).Update)
+const RecordScreen = lazyScreen(async () => (await import('../screens/record/record')).RecordScreen)
+const CardBill = lazyScreen(async () => (await import('../screens/card-bill/card-bill')).CardBill)
+const CardGuide = lazyScreen(async () => (await import('../screens/card-guide/card-guide')).CardGuide)
+const Bank = lazyScreen(async () => (await import('../screens/card-guide/bank')).Bank)
+const ContinueScreen = lazyScreen(async () => (await import('../screens/continue/continue')).ContinueScreen)
+const Clear = lazyScreen(async () => (await import('../screens/clear/clear')).Clear)
+const Credit = lazyScreen(async () => (await import('../screens/credit/credit')).Credit)
+const CreditRoute = lazyScreen(async () => (await import('../screens/credit/credit-route')).CreditRoute)
+
+/** Lazy-loaded dialogs and error fallback, keeping them out of the initial entry chunk (ADR 0005). */
+export const LazyAboutDialog = lazy(async () => ({
+  default: (await import('../screens/about/about')).AboutDialog,
+}))
+export const LazyMotionDialog = lazy(async () => ({
+  default: (await import('../motion/motion-dialog')).MotionDialog,
+}))
+export const LazyHumanHelpDialog = lazy(async () => ({
+  default: (await import('../guide/human-help-dialog')).HumanHelpDialog,
+}))
+export const LazySaveOptionsDialog = lazy(async () => ({
+  default: (await import('../guide/save-options-dialog')).SaveOptionsDialog,
+}))
+export const LazyWhereToStartDialog = lazy(async () => ({
+  default: (await import('../screens/start/where-to-start-dialog')).WhereToStartDialog,
+}))
+export const LazyErrorScreen = lazy(async () => ({
+  default: (await import('./error-screen')).ErrorScreen,
+}))
+
+const COPYABLE_SHEETS = new Set(['blankWeekSheet', 'weekSheet', 'creditRoute'])
+
+function lightFoodCanShow(memory: Memory): boolean {
+  const { place, county } = memory.subject
+  if (place === null || !ROUTE_IDS.includes(place)) return false
+  return county === null || /^ca-[a-z-]+$/.test(county)
+}
+
+function lightSheetCanShow(memory: Memory): boolean {
+  const sheet = memory.subject.sheet
+  if (sheet === null) return false
+  if (sheet.kind === 'blankWeekSheet' || sheet.kind === 'assistanceWorksheet') return true
+  if (sheet.kind === 'weekSheet') return sheet.options !== undefined && hasPlan(memory.session)
+  if (sheet.kind === 'hardshipRequest') return memory.session.hardshipRequest !== null
+  if (sheet.kind === 'cardGuide') return sheet.ref === 'balance' || sheet.ref === 'bank'
+  if (sheet.kind === 'creditRoute') return sheet.ref !== null && CREDIT_ROUTE_IDS.includes(sheet.ref)
+  return sheet.ref !== null
+}
+
+function lightCopyCanShow(memory: Memory): boolean {
+  const sheet = memory.subject.sheet
+  return sheet !== null && COPYABLE_SHEETS.has(sheet.kind) && lightSheetCanShow(memory)
+}
+
+function lightCreditRouteCanShow(memory: Memory): boolean {
+  const { credit } = memory.subject
+  return credit !== null && CREDIT_ROUTE_IDS.includes(credit.route)
 }
 
 export type ScreenDef = {
@@ -71,21 +131,28 @@ export const screens: Registry = {
     wide: true,
     spread: true,
   },
-  food: { id: 'food', title: 'Start food assistance', canShow: foodCanShow, Component: Food, wide: true, spread: true },
+  food: {
+    id: 'food',
+    title: 'Start food assistance',
+    canShow: lightFoodCanShow,
+    Component: Food,
+    wide: true,
+    spread: true,
+  },
   'week-sheet': {
     id: 'week-sheet',
     title: 'My week sheet',
-    canShow: (memory) => toReturnValues(memory.session) !== null,
+    canShow: (memory) => hasPlan(memory.session),
     Component: WeekSheetScreen,
     wide: true,
   },
-  sheet: { id: 'sheet', title: 'Sheet preview', canShow: sheetCanShow, Component: Preview, wide: true },
-  copy: { id: 'copy', title: 'Copy by hand', canShow: copyCanShow, Component: Copy },
+  sheet: { id: 'sheet', title: 'Sheet preview', canShow: lightSheetCanShow, Component: Preview, wide: true },
+  copy: { id: 'copy', title: 'Copy by hand', canShow: lightCopyCanShow, Component: Copy },
   examples: { id: 'examples', title: 'Try a fictional example', canShow: () => true, Component: Examples },
   picture: {
     id: 'picture',
     title: 'Will my money last?',
-    canShow: (memory) => toForecastInput(memory.session) !== null,
+    canShow: (memory) => hasPlan(memory.session),
     Component: Money,
     wide: true,
     eyebrow: true,
@@ -94,7 +161,7 @@ export const screens: Registry = {
   update: {
     id: 'update',
     title: 'Update from today',
-    canShow: (memory) => toForecastInput(memory.session) !== null,
+    canShow: (memory) => hasPlan(memory.session),
     Component: Update,
   },
   record: { id: 'record', title: 'Record what happened', canShow: () => true, Component: RecordScreen },
@@ -108,19 +175,19 @@ export const screens: Registry = {
   },
   'card-guide': {
     id: 'card-guide',
-    title: cardGuideTitle,
+    title: CARD_GUIDE_TITLE,
     canShow: () => true,
     Component: CardGuide,
     wide: true,
     spread: true,
   },
-  bank: { id: 'bank', title: bankTitle, canShow: () => true, Component: Bank, wide: true, spread: true },
+  bank: { id: 'bank', title: BANK_TITLE, canShow: () => true, Component: Bank, wide: true, spread: true },
   continue: { id: 'continue', title: 'Continue my work', canShow: () => true, Component: ContinueScreen, wide: true },
   clear: { id: 'clear', title: 'Clear my work', canShow: () => true, Component: Clear },
   credit: {
     id: 'credit',
-    title: creditStartWords.titleQuestion,
-    canShow: creditCanShow,
+    title: CREDIT_TITLE,
+    canShow: () => true,
     Component: Credit,
     wide: true,
     eyebrow: true,
@@ -128,8 +195,8 @@ export const screens: Registry = {
   },
   'credit-route': {
     id: 'credit-route',
-    title: creditStartWords.titleRoute,
-    canShow: creditRouteCanShow,
+    title: CREDIT_ROUTE_TITLE,
+    canShow: lightCreditRouteCanShow,
     Component: CreditRoute,
     wide: true,
     eyebrow: true,

@@ -22,7 +22,7 @@ import { updateWords } from '../src/ui/screens/update/update-words.ts'
 import { codeWords } from '../src/ui/screens/continue/code-words.ts'
 import { continueWords } from '../src/ui/screens/continue/continue-words.ts'
 import { planWeeksNotice } from '../src/ui/screens/week-sheet/section-options.ts'
-import { ENTRIES } from '../src/ui/wren/answers/index.ts'
+import { ENTRIES } from '../src/ui/wren/knowledge/index.ts'
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 

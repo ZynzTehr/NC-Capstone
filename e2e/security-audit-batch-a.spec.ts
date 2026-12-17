@@ -23,6 +23,7 @@ test.describe('Batch A security audit regressions', () => {
     await press(page, 'All topics')
     await page.locator('main nav[aria-label="Choose a topic"] button').nth(4).click()
     await press(page, 'Get my free credit reports')
+    await expect(heading(page, 'See my credit report')).toBeVisible()
     const stops = page.locator('main ol button, aside ol button')
     const stopCount = await stops.count()
     if (stopCount > 0) await stops.nth(stopCount - 1).click()

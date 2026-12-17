@@ -1,16 +1,28 @@
 // src/ui/shell/shell.tsx
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import {
+  Suspense,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react'
 import { name } from '../../../app.config'
+import { nameRepeats } from '../parts/name-repeats'
 import { PrivateSaveProvider } from '../private-save/private-save-context'
 import { AppChrome } from './app-chrome'
+import styles from './app-chrome.module.css'
 import { ErrorBoundary } from './error-boundary'
-import { ErrorScreen } from './error-screen'
 import { useLeaveRules } from './leave-rules'
 import { goBack, makeLoadId, onEntry, pushEntry, replaceEntry, replaceWithStart } from './history'
-import { MemoryProvider, useDropCount, useMemory, useMergeSubject, type Subject } from './memory'
+import { MemoryProvider, useDropCount, useMemory, useMergeSubject, useWrenHolder, type Subject } from './memory'
 import { resolveEntry } from './resolve-entry'
-import { screens, type ScreenId } from './screens'
-import { SessionProvider } from './session-store'
+import { LazyErrorScreen, screens, type ScreenId } from './screens'
+import { SessionProvider } from './session-context'
 
 type Navigate = (to: ScreenId, subject?: Partial<Subject>) => void
 type Navigator = { navigate: Navigate; screen: ScreenId }
@@ -38,10 +50,16 @@ export function useBack(): () => void {
   return goBack
 }
 
-/** Sets the page title after every screen change and, after the first one, moves focus to the heading. */
-function ScreenEffects(props: { title: string; serial: number }): null {
+/** Sets the page title after every screen change and, after the first one, moves focus to the heading.
+ *  Mounted inside the route <Suspense> boundary right after the lazy screen so effects fire only once the screen mounts. */
+function ScreenEffects(props: { screen: ScreenId; title: string; serial: number }): null {
   const focused = useRef<number | null>(null)
-  const { title, serial } = props
+  const wrenHolder = useWrenHolder()
+  const { screen, title, serial } = props
+  useLayoutEffect(() => {
+    nameRepeats('Clear my work')
+    wrenHolder.markScreenReady(screen)
+  })
   useEffect(() => {
     document.title = `${title} - ${name}`
     if (serial === 0 || focused.current === serial) return
@@ -59,12 +77,33 @@ function ScreenEffects(props: { title: string; serial: number }): null {
   return null
 }
 
+/** Instant solid-paper placeholder while a lazy route chunk resolves: zero spinner and zero layout shift. */
+function ScreenLoading(props: { spread: boolean }): ReactElement {
+  const wrenHolder = useWrenHolder()
+  useLayoutEffect(() => {
+    wrenHolder.clearScreenReady()
+  }, [wrenHolder])
+  return (
+    <div
+      className={props.spread ? `${styles.loadingSpread} surface-paper` : styles.loadingPage}
+      data-screen-loading="true"
+      aria-busy="true"
+      aria-hidden="true"
+    />
+  )
+}
+
 /** Keyed by the serial of each screen change, so a screen always starts afresh. */
-function CurrentScreen(props: { serial: number }): ReactElement | null {
+function CurrentScreen(props: { serial: number; title: string }): ReactElement | null {
   const screen = useScreen()
   const def = screens[screen] ?? screens.start
   if (def === undefined) return null
-  return <def.Component key={props.serial} />
+  return (
+    <Suspense fallback={<ScreenLoading spread={def.spread === true} />}>
+      <def.Component key={props.serial} />
+      <ScreenEffects screen={screen} title={props.title} serial={props.serial} />
+    </Suspense>
+  )
 }
 
 type View = { screen: ScreenId; serial: number }
@@ -72,6 +111,14 @@ type View = { screen: ScreenId; serial: number }
 /** Every screen change makes a new serial. */
 function stepTo(current: View, screen: ScreenId): View {
   return { screen, serial: current.serial + 1 }
+}
+
+function ErrorFallback(props: { reset: () => void }): ReactElement {
+  return (
+    <Suspense fallback={<ScreenLoading spread={false} />}>
+      <LazyErrorScreen reset={props.reset} />
+    </Suspense>
+  )
 }
 
 function ShellBody(): ReactElement {
@@ -135,10 +182,9 @@ function ShellBody(): ReactElement {
 
   return (
     <NavigatorContext value={navigator}>
-      <ErrorBoundary resetKey={view.serial} Fallback={ErrorScreen}>
+      <ErrorBoundary resetKey={view.serial} Fallback={ErrorFallback}>
         <AppChrome>
-          <CurrentScreen serial={view.serial} />
-          <ScreenEffects title={title} serial={view.serial} />
+          <CurrentScreen serial={view.serial} title={title} />
         </AppChrome>
       </ErrorBoundary>
     </NavigatorContext>

@@ -1,11 +1,11 @@
 // src/ui/screens/about/about.tsx
-import { useRef, useState, type ReactElement, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
 import { payRuleWords } from '../../../packages/domain'
 import controls from '../../parts/controls.module.css'
 import { TopScrollbar } from '../../parts/top-scrollbar'
 import { helpAttr } from '../../wren/targets'
 import { Wren, WrenBoundary } from '../../wren/wren'
-import { aboutLine } from '../../wren/wren-words'
+import { aboutLine } from '../../wren/wren-trigger-words'
 import { SiteFileLink } from '../../parts/external-link'
 import {
   ABOUT_LICENCES_LINK,
@@ -93,6 +93,12 @@ export function AboutDialog(props: {
   const { open, dialogRef, onClose, wren } = props
   const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
   const bodyRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+  }, [open, dialogRef])
   return (
     <dialog
       ref={dialogRef}

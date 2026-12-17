@@ -63,6 +63,17 @@
 
   body {
     font-size: 12pt;
+    font-variant-ligatures: none;
+    font-feature-settings:
+      'liga' 0,
+      'clig' 0;
+  }
+
+  body * {
+    font-variant-ligatures: none;
+    font-feature-settings:
+      'liga' 0,
+      'clig' 0;
   }
 
   /* R3: everything that is not the sheet. Important so module rules imported after this file cannot put a hidden control back on paper. */

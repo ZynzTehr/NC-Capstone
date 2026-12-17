@@ -2,7 +2,7 @@
 // Browser suite wren-screens: the rows of ticket 58, stage C (Wren on the rest of the screens and inside About), in Chromium and
 // WebKit, on the built `out/` folder under the privacy guard. Day 1 is Tue Dec 1, 2026 and the clock is fixed. Playwright asks
 // for reduced motion, so Wren answers at once. A row whose number is in the title is that row of the ticket.
-import { ENTRIES, entryById, suggestedFor } from '../src/ui/wren/answers/index.ts'
+import { ENTRIES, entryById, suggestedFor } from '../src/ui/wren/knowledge/index.ts'
 import { TARGET_LIST, type WrenScreen } from '../src/ui/wren/targets.ts'
 import { seeds } from './seeds.ts'
 import { expect, test } from './accessibility-fixture.ts'
@@ -112,6 +112,8 @@ const STAGES: Stage[] = [
     reach: async (page) => {
       await z0(page)
       await press(page, 'Blank worksheet')
+      await page.locator('[data-screen-loading]').waitFor({ state: 'detached' })
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     },
     chip: 'W48',
     targets: [...EVERY, 'sheet-print'],
@@ -123,6 +125,8 @@ const STAGES: Stage[] = [
       await z1(page)
       await openWeekSheet(page)
       await press(page, 'Copy by hand instead')
+      await page.locator('[data-screen-loading]').waitFor({ state: 'detached' })
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     },
     chip: 'W02',
     targets: [...EVERY],

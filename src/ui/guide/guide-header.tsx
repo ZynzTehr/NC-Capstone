@@ -3,7 +3,7 @@
 // Uses live product name from app.config.ts, PocketMark SVG, and the Ask Wren slot.
 import { useSyncExternalStore, type ReactElement } from 'react'
 import { name } from '../../../app.config'
-import { isEmptySession } from '../../packages/domain'
+import { isEmptySession } from '../../packages/domain/session'
 import { useDraftHeld, useMemory } from '../shell/memory'
 import { useNavigate, useScreen } from '../shell/shell'
 import { PocketMark } from './guide-icons'

@@ -11,6 +11,7 @@ import { creditReaderRecord } from './records/credit-reader.ts'
 import { creditReportRecord } from './records/credit-report.ts'
 import { creditSupportRecord } from './records/credit-support.ts'
 import { hardshipTemplateRecord } from './records/hardship-template.ts'
+import { humanHelpRecord } from './records/human-help.ts'
 import { jpy8Record } from './records/jpy8.ts'
 import { releasePayRecord } from './records/release-pay.ts'
 import { somewhereElse } from './records/somewhere-else.ts'
@@ -33,4 +34,5 @@ export const shippedRegister: Register = [
   jpy8Record,
   releasePayRecord,
   assistanceWorksheetRecord,
+  humanHelpRecord,
 ]

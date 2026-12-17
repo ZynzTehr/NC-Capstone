@@ -421,7 +421,7 @@ test.describe('experience review at 360 by 740', () => {
     for (const [index, text] of second.entries()) expect(text, `page ${index + 1}`).not.toContain('FICTIONAL')
   })
 
-  test('X5 the whole walk makes at most ten requests, all of them GET and same-origin and static: no fetch, no script that was not loaded at first', async ({
+  test('X5 the whole walk makes only same-origin static GET requests: lazy route chunks under /assets/, zero fetch/xhr, one document', async ({
     page,
     browserName,
     a11y,
@@ -437,14 +437,18 @@ test.describe('experience review at 360 by 740', () => {
     await page.waitForLoadState('load')
     const atFirstLoad = seen.length
     await walkReview(page, async () => {})
-    // No script or stylesheet is asked for after the opening page has loaded (the count of ten has no room to say so by itself).
-    const later = seen.slice(atFirstLoad).filter((request) => ['script', 'stylesheet'].includes(request.type))
-    expect(later.map((request) => request.url)).toEqual([])
-    // The outside request of V8 is made by the new tab and is not in this list.
+    // ADR 0005 Decision 3: route-level React.lazy chunks load on demand from static /assets/ files only, with zero query params.
     const origin = new URL(page.url()).origin
+    const later = seen.slice(atFirstLoad).filter((request) => ['script', 'stylesheet'].includes(request.type))
+    for (const request of later) {
+      expect(request.url.startsWith(`${origin}/assets/`), request.url).toBe(true)
+      expect(request.url.includes('?'), request.url).toBe(false)
+    }
+    // The outside request of V8 is made by the new tab and is not in this list.
     for (const request of seen) {
       expect(request.method, request.url).toBe('GET')
       expect(request.url.startsWith(`${origin}/`), request.url).toBe(true)
+      expect(request.url.includes('?'), request.url).toBe(false)
       expect(
         ['document', 'script', 'stylesheet', 'image', 'font', 'media'],
         `${request.type} ${request.url}`,

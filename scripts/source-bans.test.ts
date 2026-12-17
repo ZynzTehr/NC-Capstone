@@ -1282,7 +1282,7 @@ describe('private-save narrow B1 and T5 bounds (PRIVATE-SAVE.md)', () => {
     expect(findBans(ADAPTER, source)).toEqual([])
     expect(source).toContain("export const PRIVATE_PLAN_KEY = 'plan_vault_v1'")
     expect(source).toContain('export const PBKDF2_ITERATIONS = 600_000')
-    expect(importSpecifiers(source)).toEqual(['../../packages/domain'])
+    expect(importSpecifiers(source)).toEqual(['../../packages/domain/dates', '../../packages/domain/types'])
     const lines = source.split('\n')
     for (const line of lines) {
       if (/\blocalStorage\b/.test(line)) {

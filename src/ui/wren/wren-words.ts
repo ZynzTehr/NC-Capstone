@@ -3,13 +3,10 @@
 // spotlight card and the four refusals. Strings only, so a test can read them all. The ids W-U1 to W-U21 and OO1 to OO4 are
 // the ticket's. Wren says "this site", never "the app", and says nothing about the working name.
 import { creditReadsConfirmed } from '../../packages/content/records/credit-gate'
+import type { RefusalId } from './wren-holder'
+import { aboutLine, dockWords, markName } from './wren-trigger-words'
 
-/** W-U1: the dock's two lines and its accessible name, which is the two joined. */
-export const dockWords = {
-  lead: 'Ask Wren',
-  sub: 'Stuck on this screen?',
-  name: 'Ask Wren, stuck on this screen?',
-} as const
+export { aboutLine, dockWords, markName, type RefusalId }
 
 /** W-U2: the panel's heading and its line under it. */
 export const panelHeading = 'Wren'
@@ -43,6 +40,7 @@ export const chipHeadings = {
   words: 'Words on this screen',
   also: 'You could also ask',
   more: 'More questions',
+  matching: 'Matching topics',
 } as const
 
 /** W-U9: the buttons inside an answer. */
@@ -76,21 +74,12 @@ export const cardName = 'Wren is pointing at something on this screen'
 /** W-U15: under an answer whose other screen cannot open now. It names no reason, because the gates differ. */
 export const cannotOpen = 'That screen cannot open from here right now.'
 
-/** W-U16: the name of a "?" button, from its word. */
-export const markName = (term: string): string => `What does ${term} mean?`
-
-/** W-U20: the line About gains in "What happens to what you type". */
-export const aboutLine =
-  'The helper in the corner, Wren, gives written answers. It is not AI. What you type to it stays on this page and is gone when you reload.'
-
 /** W-U21: a credit word whose meaning the credit section is not showing (stage F, when creditReader is stale or withdrawn). */
 export const creditWordUnavailable =
   "I cannot show this word's meaning right now. The credit section lists official sources for it."
 
 /** Stage F second line of OO1, shown only while credit-debt is live (ticket 57 creditReadsConfirmed gate). */
 export const oo1DebtLine = 'The credit section lists official places to ask about a debt you do not know.'
-
-export type RefusalId = 'OO1' | 'OO2' | 'OO3' | 'OO4'
 
 /** The four refusals of the guard. Each carries no button except OO3 (stage F, hopping to the credit section). None repeats
  *  the person's words, names a sender or tells anyone to follow a sender's instructions. */
@@ -137,6 +126,7 @@ export function allWords(): { id: string; text: string }[] {
     one('W-U8b', chipHeadings.words),
     one('W-U8c', chipHeadings.also),
     one('W-U8d', chipHeadings.more),
+    one('W-U8e', chipHeadings.matching),
     one('W-U9a', showMe),
     one('W-U9b', takeMeTo('Will my money last?')),
     one('W-U9c', didYouMean('Who are you?')),

@@ -6,7 +6,7 @@ import { createCardBillHolder, type CardBillHolder } from './card-bill-slot'
 import { createContinueHolder, type ContinueDraftHolder } from './continue-slot'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
 import { createQuestionHolder, type QuestionHolder } from './question-slot'
-import { useLatestSession, useSession } from './session-store'
+import { useLatestSession, useSessionRead } from './session-context'
 import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
 import { createWrenHolder, type WrenHolder } from '../wren/wren-holder'
 
@@ -92,7 +92,7 @@ function useHolder(): Holder {
 /** The subject is React state. A reload starts again from `emptySubject`. The session comes from the store. */
 export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [subject, setSubject] = useState<Subject>(emptySubject)
-  const { session } = useSession()
+  const { session } = useSessionRead()
   const latest = useLatestSession()
   const memory = useMemo<Memory>(() => ({ subject, session }), [subject, session])
   const merge = useCallback(

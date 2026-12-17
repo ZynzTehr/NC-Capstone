@@ -71,11 +71,11 @@
   /* Every screen change: the new screen fades in and rises a little. A screen is keyed afresh on every change (shell.tsx), so the
      keyframes run on arrival and on nothing else. The money picture's own parts, below, are the one exception: its lead has a
      stagger of its own. */
-  :root[data-motion='full'] main > :not(:has([data-lead])) {
+  :root[data-motion='full'] main > :not([data-screen-loading]):not(:has([data-lead])) {
     animation: screen-in var(--motion-screen) var(--motion-ease) backwards;
   }
 
-  :root[data-motion='light'] main > * {
+  :root[data-motion='light'] main > :not([data-screen-loading]) {
     animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
   }
 

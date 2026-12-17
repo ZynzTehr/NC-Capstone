@@ -1,6 +1,6 @@
 // src/ui/parts/eyebrow.tsx
 import type { ReactElement, ReactNode } from 'react'
-import { useSession } from '../shell/session-store'
+import { useSessionRead } from '../shell/session-context'
 import { fictionalTagText } from './eyebrow-words'
 import styles from './eyebrow.module.css'
 
@@ -19,7 +19,7 @@ export function Tag(props: { children: ReactNode; fictional?: true }): ReactElem
  *  shell draws this line over a screen that has no step line of its own, and Enter and the money picture draw it with
  *  theirs. It draws nothing when it has neither. The line is for the screen: on paper the sheet carries its own mark. */
 export function Eyebrow(props: { step?: string }): ReactElement | null {
-  const { session } = useSession()
+  const { session } = useSessionRead()
   const example = session.fictional
   if (props.step === undefined && example === null) return null
   return (

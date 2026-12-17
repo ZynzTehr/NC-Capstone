@@ -356,6 +356,7 @@ test('B9 balance part PDF prints in at most 4 pages with expected headings, prov
   await openGuide(page)
   await openQuestionFold(page)
   await press(page, 'Print these questions')
+  await expect(page.locator('[data-sheet-section]').first()).toBeVisible()
   const pdf = await writePdf(page, 'artifacts/card-guide/balance-part.pdf')
   if (pdf === null) return
   expect(pdf.count).toBeLessThanOrEqual(4)

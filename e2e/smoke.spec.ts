@@ -72,8 +72,8 @@ test('the demonstration line shows and the head says noindex', async ({ page, a1
 
 // Rows EP1 to EP3 of ticket 61, stage 3e (the owner's answers of 2026-12-08, ticket 35): the not-found page in the site's look, at 390 and
 // 1280 wide. They are here because only this file may list a path for the guard to allow, and the page answers 404.
-const PAPER = 'rgb(244, 239, 228)'
-const PRIMARY = 'rgb(36, 59, 107)'
+const PAPER = 'rgb(255, 250, 240)'
+const PRIMARY = 'rgb(21, 68, 148)'
 const WHITE = 'rgb(255, 255, 255)'
 const NOT_FOUND_TEXT =
   'The address may have a typo, or the page has moved. Nothing you typed into this site was sent anywhere.'
@@ -134,7 +134,7 @@ for (const size of [
         }
       })
       expect(look.page).toBe(PAPER)
-      expect(look.font).toContain('Iowan')
+      expect(look.font).toContain('Newsreader')
       expect(look.link.background).toBe(PRIMARY)
       expect(look.link.color).toBe(WHITE)
       expect(look.link.height).toBeGreaterThanOrEqual(44)

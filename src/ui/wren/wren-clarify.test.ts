@@ -3,7 +3,7 @@
 // "Can I spend $10 today?" -> "What about the $2 fee?" -> "Is the $2 fee extra?" -> "Yes, add it to $10 · $12 total" -> $54 / $23 short.
 import { describe, expect, test } from 'vite-plus/test'
 import { emptySession, paydayExampleSession } from '../../packages/domain'
-import { evaluatePurchaseForWren, matchLocalClarification } from './wren-clarify'
+import { evaluatePurchaseForWren, matchLocalClarification } from './plan-queries'
 
 describe('Wren local spending clarification', () => {
   test('answers "Can I spend $10 today?" on payday comparison case without mutating session', () => {

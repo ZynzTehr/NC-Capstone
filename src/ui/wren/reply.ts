@@ -2,12 +2,11 @@
 // What Wren does about an answer: point at the thing on this screen, offer a hop to the screen that has it, or say that screen
 // cannot open (ticket 58, decision 13). It reads two facts it is given, whether an element is on the page and whether a screen
 // can open, so a test can stand in for both. No React and no CSS import.
-import { entryById, isOnScreen, pointedScreens, targetFor } from './answers'
+import { entryById, isOnScreen, pointedScreens, targetFor } from './knowledge'
 import type { Match } from './match'
 import { SCREEN_IDS, type ScreenId } from '../shell/screen-ids'
 import { MARKED_SCREENS, type TargetId, type WrenScreen } from './targets'
-import type { Point, Reply } from './wren-holder'
-import type { RefusalId } from './wren-words'
+import type { Point, RefusalId, Reply } from './wren-holder'
 
 export type Facts = {
   /** True when the element with this target id is on the page, has a size above zero and is not hidden. */

@@ -381,6 +381,13 @@ export function validateRegister(from: Register = register): Problem[] {
         if (hasEmptyWorksheetText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
+      case 'humanHelp': {
+        checkMeta(record, [], problems)
+        if (blank(record.title) || record.links.length === 0 || record.links.some((link) => blank(link.label))) {
+          problems.push({ kind: 'emptyText', id })
+        }
+        break
+      }
       default:
         return unknownKind(record)
     }

@@ -4,6 +4,7 @@
 // and verified official links strictly through ExternalLink (no phone-scheme links, no unverified URLs).
 import { useEffect, useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
 import { hardshipTemplateRecord } from '../../packages/content/records/hardship-template'
+import { humanHelpRecord } from '../../packages/content/records/human-help'
 import { somewhereElse } from '../../packages/content/records/somewhere-else'
 import { ExternalLink } from '../parts/external-link'
 import { TopScrollbar } from '../parts/top-scrollbar'
@@ -16,6 +17,10 @@ const directoryLink = somewhereElse.links[0]
 const emergencyFoodLink = somewhereElse.links[1]
 const cfpbBillsLink = hardshipTemplateRecord.links[0]
 const cfpbDebtLink = hardshipTemplateRecord.links[1]
+const twoOneOneLink = humanHelpRecord.links[0]
+const lawHelpLink = humanHelpRecord.links[1]
+const lawHelpCaLink = humanHelpRecord.links[2]
+const nfccLink = humanHelpRecord.links[3]
 
 export function HumanHelpDialog(props: {
   open: boolean
@@ -82,6 +87,15 @@ export function HumanHelpDialog(props: {
                   <GuideIcon name="phone" size={18} />
                   <span>Call 211</span>
                 </span>
+                {twoOneOneLink === undefined ? null : (
+                  <ExternalLink
+                    link={twoOneOneLink}
+                    text="Visit 211.org"
+                    variant="plain"
+                    hasSourceIndex={false}
+                    compact
+                  />
+                )}
                 {directoryLink === undefined ? null : (
                   <ExternalLink
                     link={directoryLink}
@@ -167,6 +181,52 @@ export function HumanHelpDialog(props: {
                     coaching, or free legal aid in your area. Confirm upfront whether a session is free before sharing
                     personal details.
                   </p>
+                  {nfccLink === undefined ? null : (
+                    <div>
+                      <ExternalLink
+                        link={nfccLink}
+                        text="NFCC: nonprofit credit counseling"
+                        variant="plain"
+                        hasSourceIndex={false}
+                        compact
+                      />
+                    </div>
+                  )}
+                </div>
+              </details>
+
+              <details className={styles.helpFold}>
+                <summary>
+                  <span>I need free legal aid</span>
+                  <GuideIcon name="caret" size={18} />
+                </summary>
+                <div className={spread.foldBody}>
+                  <p>
+                    This site cannot give legal advice or interpret court orders. Use official legal aid directories to
+                    find free or low-cost legal help where you live.
+                  </p>
+                  {lawHelpLink === undefined ? null : (
+                    <div>
+                      <ExternalLink
+                        link={lawHelpLink}
+                        text="LawHelp.org: find free legal aid"
+                        variant="plain"
+                        hasSourceIndex={false}
+                        compact
+                      />
+                    </div>
+                  )}
+                  {lawHelpCaLink === undefined ? null : (
+                    <div>
+                      <ExternalLink
+                        link={lawHelpCaLink}
+                        text="LawHelpCA.org: California legal aid"
+                        variant="plain"
+                        hasSourceIndex={false}
+                        compact
+                      />
+                    </div>
+                  )}
                 </div>
               </details>
 

@@ -57,29 +57,6 @@ async function loadDana(page: Page): Promise<void> {
   await expectPicture(page)
 }
 
-/** The animations of the active screen, with their name, timing and keyframe properties. */
-async function animationsOf(page: Page) {
-  return page.evaluate(() => {
-    const KEYS = new Set(['offset', 'easing', 'composite', 'computedOffset'])
-    const all: { name: string; duration: number; delay: number; properties: string[] }[] = []
-    for (const animation of document.getAnimations()) {
-      const timing = animation.effect?.getTiming()
-      const properties = new Set<string>()
-      for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
-        for (const key of Object.keys(frame)) if (!KEYS.has(key)) properties.add(key)
-      }
-      const name = animation instanceof CSSAnimation ? animation.animationName : animation.id
-      all.push({
-        name,
-        duration: Number(timing?.duration),
-        delay: Number(timing?.delay),
-        properties: [...properties].toSorted(),
-      })
-    }
-    return { all }
-  })
-}
-
 /** What moves in the page as it is now: elements whose computed style names an animation or a transition, and animations
  *  that have not finished. WebKit keeps a finished animation object on an element after a print rule has taken its
  *  animation away, so the count of all animations is not the measure in print. */
@@ -268,8 +245,38 @@ test.describe('motion is allowed by the device', () => {
       await chooseMotion(page, label)
       await expect(page.locator('html')).toHaveAttribute('data-motion', LEVEL_OF_CHOICE[label])
       await expect(motionButton(page)).toHaveText(`Motion: ${label === 'Automatic' ? 'Full' : label}`)
-      await loadDana(page)
-      const found = await animationsOf(page)
+      await press(page, 'Try an example')
+      const loadBtn = page.getByRole('button', { name: "Load John's example", exact: true })
+      await expect(loadBtn).toBeVisible()
+      const found = await loadBtn.evaluate(async (btn) => {
+        if (btn instanceof HTMLElement) btn.click()
+        const KEYS = new Set(['offset', 'easing', 'composite', 'computedOffset'])
+        const read = () =>
+          document.getAnimations().map((animation) => {
+            const timing = animation.effect?.getTiming()
+            const properties = new Set<string>()
+            for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
+              for (const key of Object.keys(frame)) if (!KEYS.has(key)) properties.add(key)
+            }
+            const name = animation instanceof CSSAnimation ? animation.animationName : animation.id
+            return {
+              name,
+              duration: Number(timing?.duration),
+              delay: Number(timing?.delay),
+              properties: [...properties].toSorted(),
+            }
+          })
+        const deadline = performance.now() + 2000
+        while (performance.now() < deadline) {
+          await new Promise((done) => requestAnimationFrame(done))
+          if (document.querySelector('[data-screen-loading]') !== null) continue
+          if (document.querySelector('main h1') === null) continue
+          await new Promise((done) => requestAnimationFrame(done))
+          return { all: read() }
+        }
+        return { all: read() }
+      })
+      await expectPicture(page)
       if (label === 'Still') {
         expect(found.all, label).toEqual([])
       } else if (label === 'Light') {

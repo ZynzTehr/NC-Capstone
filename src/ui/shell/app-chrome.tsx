@@ -1,28 +1,31 @@
 // src/ui/shell/app-chrome.tsx
 // Unified application chrome: shared GuideChromeContext, PaperPage wrapper for non-spread screens,
 // shared footer, dialogs (About, Motion, HumanHelp, SaveOptions), and Wren boundary.
-import { useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
-import { isEmptySession } from '../../packages/domain'
+import { Suspense, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { isEmptySession } from '../../packages/domain/session'
 import { GuideChromeContext } from '../guide/guide-chrome'
-import { HumanHelpDialog } from '../guide/human-help-dialog'
 import { PaperPage } from '../guide/paper-page'
-import { SaveOptionsDialog } from '../guide/save-options-dialog'
-import { MotionDialog } from '../motion/motion-dialog'
 import { useMotionLevel } from '../motion/motion-provider'
 import { footLabel } from '../motion/motion-words'
 import controls from '../parts/controls.module.css'
 import { nameRepeats } from '../parts/name-repeats'
 import { TopScrollbar } from '../parts/top-scrollbar'
 import { usePrivateSave } from '../private-save/private-save-context'
-import { AboutDialog } from '../screens/about/about'
-import { helpAttr } from '../wren/targets'
+import { helpAttr } from '../wren/help-attr'
 import { Wren, WrenBoundary } from '../wren/wren'
 import { wrenShown } from '../wren/wren-shown'
 import styles from './app-chrome.module.css'
 import { DEMONSTRATION_LINE } from './demonstration-line'
 import { useDraftHeld, useMemory, type Memory, type Subject } from './memory'
 import { ModalOpenContext, useModalDialog } from './modal-dialog'
-import { screens, type ScreenId } from './screens'
+import {
+  LazyAboutDialog,
+  LazyHumanHelpDialog,
+  LazyMotionDialog,
+  LazySaveOptionsDialog,
+  screens,
+  type ScreenId,
+} from './screens'
 import { useNavigate, useScreen } from './shell'
 
 type FootAction = {
@@ -91,7 +94,7 @@ export function AppChrome(props: { children: ReactNode; error?: true }): ReactEl
   const modalOpen = about.open || motion.open || humanHelp.open || saveOptions.open
 
   const pageBody = spread ? (
-    <ModalOpenContext value={modalOpen}>{props.children}</ModalOpenContext>
+    props.children
   ) : (
     <PaperPage
       wide={!error && def?.wide === true}
@@ -99,66 +102,88 @@ export function AppChrome(props: { children: ReactNode; error?: true }): ReactEl
       error={error}
       showClear={screen === 'clear' ? false : undefined}
     >
-      <ModalOpenContext value={modalOpen}>{props.children}</ModalOpenContext>
+      {props.children}
     </PaperPage>
   )
 
   return (
-    <GuideChromeContext value={guideChrome}>
-      <TopScrollbar variant="page" />
-      <div className={`${styles.shellBody}${withHelper}`}>
-        {plain ? (
-          pageBody
-        ) : (
-          <table role="presentation" className={styles.run}>
-            <thead className={styles.runHead}>
-              <tr>
-                <td>{fictional ? <p className="print-only">FICTIONAL</p> : null}</td>
-              </tr>
-            </thead>
-            <tbody className={styles.runBody}>
-              <tr>
-                <td className={styles.runCell}>{pageBody}</td>
-              </tr>
-            </tbody>
-          </table>
-        )}
-      </div>
-      <footer className={`${styles.foot} screen-only`} data-frame="foot">
-        <div className={styles.bar}>
-          <span className={styles.saved} {...helpAttr('foot-saved')}>
-            {savedFootLine}
-          </span>
-          <button type="button" className={controls.plain} onClick={about.show}>
-            About and limits
-          </button>
-          {actions.map((action) => (
-            <button
-              key={action.label}
-              type="button"
-              className={controls.plain}
-              onClick={() => navigate(action.to, action.subject)}
-            >
-              {action.label}
-            </button>
-          ))}
-          <button type="button" className={controls.plain} onClick={motion.show}>
-            {footLabel(level)}
-          </button>
-          <span id="demonstration-notice" className={styles.demonstration}>
-            {DEMONSTRATION_LINE}
-          </span>
+    <ModalOpenContext value={modalOpen}>
+      <GuideChromeContext value={guideChrome}>
+        <TopScrollbar variant="page" />
+        <div className={`${styles.shellBody}${withHelper}`}>
+          {plain ? (
+            pageBody
+          ) : (
+            <table role="presentation" className={styles.run}>
+              <thead className={styles.runHead}>
+                <tr>
+                  <td>{fictional ? <p className="print-only">FICTIONAL</p> : null}</td>
+                </tr>
+              </thead>
+              <tbody className={styles.runBody}>
+                <tr>
+                  <td className={styles.runCell}>{pageBody}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
         </div>
-      </footer>
-      <AboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} wren={helper} />
-      <MotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
-      <HumanHelpDialog open={humanHelp.open} dialogRef={humanHelp.dialogRef} onClose={humanHelp.onClose} />
-      <SaveOptionsDialog open={saveOptions.open} dialogRef={saveOptions.dialogRef} onClose={saveOptions.onClose} />
-      {helper && !about.open ? (
-        <WrenBoundary>
-          <Wren bar={askSlot} />
-        </WrenBoundary>
-      ) : null}
-    </GuideChromeContext>
+        <footer className={`${styles.foot} screen-only`} data-frame="foot">
+          <div className={styles.bar}>
+            <span className={styles.saved} {...helpAttr('foot-saved')}>
+              {savedFootLine}
+            </span>
+            <button type="button" className={controls.plain} onClick={about.show}>
+              About and limits
+            </button>
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                className={controls.plain}
+                onClick={() => navigate(action.to, action.subject)}
+              >
+                {action.label}
+              </button>
+            ))}
+            <button type="button" className={controls.plain} onClick={motion.show}>
+              {footLabel(level)}
+            </button>
+            <span id="demonstration-notice" className={styles.demonstration}>
+              {DEMONSTRATION_LINE}
+            </span>
+          </div>
+        </footer>
+        {about.open ? (
+          <Suspense fallback={null}>
+            <LazyAboutDialog open={about.open} dialogRef={about.dialogRef} onClose={about.onClose} wren={helper} />
+          </Suspense>
+        ) : null}
+        {motion.open ? (
+          <Suspense fallback={null}>
+            <LazyMotionDialog open={motion.open} dialogRef={motion.dialogRef} onClose={motion.onClose} />
+          </Suspense>
+        ) : null}
+        {humanHelp.open ? (
+          <Suspense fallback={null}>
+            <LazyHumanHelpDialog open={humanHelp.open} dialogRef={humanHelp.dialogRef} onClose={humanHelp.onClose} />
+          </Suspense>
+        ) : null}
+        {saveOptions.open ? (
+          <Suspense fallback={null}>
+            <LazySaveOptionsDialog
+              open={saveOptions.open}
+              dialogRef={saveOptions.dialogRef}
+              onClose={saveOptions.onClose}
+            />
+          </Suspense>
+        ) : null}
+        {helper && !about.open ? (
+          <WrenBoundary>
+            <Wren bar={askSlot} />
+          </WrenBoundary>
+        ) : null}
+      </GuideChromeContext>
+    </ModalOpenContext>
   )
 }

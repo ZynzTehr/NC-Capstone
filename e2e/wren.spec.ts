@@ -2,7 +2,7 @@
 // Browser suite wren: the rows of ticket 58, stages A2 and B, in Chromium and WebKit, on the built `out/` folder under the
 // privacy guard. Day 1 is Tue Dec 1, 2026 and the clock is fixed. Playwright asks for reduced motion, so Wren answers at once;
 // the rows about motion opt in. A row whose number is in the title is that row of the ticket.
-import { chipsOf, ENTRIES, entryById, suggestedFor } from '../src/ui/wren/answers/index.ts'
+import { chipsOf, ENTRIES, entryById, suggestedFor } from '../src/ui/wren/knowledge/index.ts'
 import { TARGET_LIST, type WrenScreen } from '../src/ui/wren/targets.ts'
 import { seeds } from './seeds.ts'
 import { expect, test } from './accessibility-fixture.ts'

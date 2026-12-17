@@ -586,7 +586,7 @@ describe('card-evidence: V1 to V4', () => {
   })
 
   test('V4 checkContent on the shipped register', () => {
-    expect(register).toHaveLength(72)
+    expect(register).toHaveLength(73)
     const latestChecked =
       register
         .map((record) => record.checked)

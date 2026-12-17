@@ -1,7 +1,8 @@
 // src/ui/private-save/encrypted-plan.ts
 // Single consent-gated encrypted browser storage adapter for personal devices (PRIVATE-SAVE.md).
 // Zero side effects on import, startup, or shared mode. Bounded to PRIVATE_PLAN_KEY with revocable capabilities.
-import { isLocalDate, MAX_ACTIONS, MAX_CENTS, MAX_INCOMES, type LocalDate, type Session } from '../../packages/domain'
+import { isLocalDate } from '../../packages/domain/dates'
+import { MAX_ACTIONS, MAX_CENTS, MAX_INCOMES, type LocalDate, type Session } from '../../packages/domain/types'
 
 export const PRIVATE_PLAN_KEY = 'plan_vault_v1'
 export const VAULT_VERSION = 1

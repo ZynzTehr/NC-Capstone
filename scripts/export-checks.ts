@@ -1,5 +1,5 @@
 // scripts/export-checks.ts
-export const FIRST_LOAD_LIMIT_BYTES = 400_000
+export const FIRST_LOAD_LIMIT_BYTES = 110_000
 /** Maximum gzipped size for any lazy-loaded route/feature script or stylesheet chunk under out/assets/. */
 export const LAZY_CHUNK_LIMIT_BYTES = 60_000
 

@@ -100,6 +100,7 @@ test('I2 CORE payloads under print media and Chromium PDF preserve literal text 
     await addCost(page, c, { label: labelText, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
     await press(page, 'See my spending plan')
     await press(page, 'Save or print')
+    await expect(page.getByRole('heading', { level: 1, name: 'My week sheet' })).toBeVisible()
     await page.emulateMedia({ media: 'print' })
     expect(await domProblems(page)).toEqual([])
     expect(await checkView(page, log, [{ text: labelText, shows: true }], `I2/${id}/print`)).toEqual([])
@@ -338,6 +339,7 @@ test('I13 error screen My return values escapes CORE payloads without DOM inject
     await typeBalances(page, c, '100', '20')
     await addCost(page, c, { label: labelText, amount: '5', day: 'Day 1, Tue Dec 1', permitted: 'Cash only' })
     await press(page, 'See my spending plan')
+    await expect(page.getByRole('button', { name: 'Save or print', exact: true })).toBeVisible()
     await page.evaluate(() => {
       const original = Object.getOwnPropertyDescriptor(Document.prototype, 'title')
       let armed = true

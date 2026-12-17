@@ -1,6 +1,6 @@
 // src/ui/shell/screen-heading.tsx
 import type { ReactElement, ReactNode } from 'react'
-import { helpAttr } from '../wren/targets'
+import { helpAttr } from '../wren/help-attr'
 
 /** The one level 1 heading of a screen. tabindex -1 lets the shell move focus to it. `className` lets a screen hide the
  *  heading from the eye while it stays the screen's name for assistive technology. */

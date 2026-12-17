@@ -79,6 +79,8 @@ const NAVIGATOR_FILE_RULES: Rule[] = Object.keys(NAVIGATOR_FILES).map((file) => 
 
 /** The one file that may hold a video element (it plays the camera's stream and nothing fetched). */
 const SCAN_PANEL = 'src/ui/screens/continue/scan-panel.tsx'
+/** The two files that perform route/feature React.lazy relative imports (ADR 0005). */
+const LAZY_LOADERS = new Set(['src/ui/shell/screens.ts', 'src/ui/wren/wren.tsx'])
 
 const RULES: Rule[] = [
   { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE, skip: (path) => path === PRIVATE_SAVE_FILE },
@@ -236,7 +238,15 @@ const RULES: Rule[] = [
     patterns: [],
     across: [/\bimport\s*\(/],
     kinds: CODE,
-    skip: (path) => path === CAMERA_FILE,
+    skip: (path) => path === CAMERA_FILE || LAZY_LOADERS.has(path),
+  },
+  // In the route registry and Wren trigger, import() may load only literal relative local modules.
+  {
+    id: 'B27',
+    patterns: [],
+    across: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[A-Za-z0-9/_-]+\1\s*\))/],
+    kinds: CODE,
+    only: (path) => LAZY_LOADERS.has(path),
   },
   // In camera.ts the only import() is import('jsqr') with nothing else inside, and no static import of the package, so the reader
   // is a lazy chunk and never in the first load.

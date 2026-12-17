@@ -1,17 +1,17 @@
 // src/ui/wren/wren-panel.tsx
-// The panel: a non-modal dialog with the heading, the notice, the log, the suggested questions and the question box. It draws
-// what the holder holds and tells its owner what the person pressed. What was typed is the box's own state and the log's
-// text; nothing leaves this component but through the owner's handlers.
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
-import type { ContentDate } from '../../packages/content/index'
+// Lazy-loaded Wren guide panel: screen chips, inline glossary words, instant topic filter,
+// deterministic live plan math, and honest handoffs to vetted free human help.
+import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react'
+import type { ContentDate } from '../../packages/content/types'
+import type { Session } from '../../packages/domain'
 import { GuideIcon } from '../guide/guide-icons'
 import { TopScrollbar } from '../parts/top-scrollbar'
-import { answerLinesFor, chipsOf, entryById, suggestedFor, termsOf } from './answers'
-import { MAX_QUESTION } from './match'
+import type { ScreenId } from '../shell/screen-ids'
+import { answerLinesFor, chipsOf, entryById, resolveActions, suggestedFor, termsOf } from './knowledge'
+import { filterTopics, MAX_QUESTION } from './match'
 import type { WrenScreen } from './targets'
-import type { ClarifyChoice } from './wren-clarify'
-import type { Turn, WrenState } from './wren-holder'
 import { WrenAvatar, type Pose } from './wren-avatar'
+import type { ClarifyChoice, Turn, WrenState } from './wren-holder'
 import styles from './wren.module.css'
 import {
   askHint,
@@ -31,7 +31,6 @@ import {
   takeMeTo,
   wordTag,
 } from './wren-words'
-import type { ScreenId } from '../shell/screen-ids'
 
 export const PANEL_HEADING_ID = 'wren-heading'
 export const BOX_ID = 'wren-question'
@@ -41,6 +40,8 @@ export type PanelProps = {
   title: string
   today: ContentDate
   creditReady: boolean
+  inside: boolean
+  session: Session
   state: WrenState
   pose: Pose
   /** The question being looked up, shown while Wren looks. */
@@ -68,6 +69,9 @@ function Cross(): ReactElement {
 
 function Reply(props: {
   turn: Turn
+  screen: WrenScreen
+  inside: boolean
+  session: Session
   today: ContentDate
   titleOf: PanelProps['titleOf']
   onChip: PanelProps['onChip']
@@ -75,7 +79,7 @@ function Reply(props: {
   onShow: PanelProps['onShow']
   onTake: PanelProps['onTake']
 }): ReactElement | null {
-  const { turn, today, titleOf, onChip, onClarifyChoice, onShow, onTake } = props
+  const { turn, screen, inside, session, today, titleOf, onChip, onClarifyChoice, onShow, onTake } = props
   const { reply } = turn
   if (reply.kind === 'local') {
     return (
@@ -182,6 +186,7 @@ function Reply(props: {
   const lines = answerLinesFor(entry, today)
   const alt = reply.alt === null ? undefined : entryById(reply.alt)
   const point = reply.point
+  const quickActions = inside || point !== null ? [] : resolveActions(entry, screen, session)
   return (
     <div className={styles.bubble}>
       {turn.word ? <span className={styles.tag}>{wordTag}</span> : null}
@@ -217,23 +222,55 @@ function Reply(props: {
           )}
         </div>
       )}
+      {quickActions.length === 0 ? null : (
+        <div className={styles.clarifyChoices}>
+          {quickActions.map((choice) => (
+            <button
+              key={choice.label}
+              type="button"
+              className={styles.clarifyBtn}
+              onClick={() => onClarifyChoice(choice)}
+            >
+              <span>{choice.label}</span>
+              <GuideIcon name="next" size={18} />
+            </button>
+          ))}
+        </div>
+      )}
       {point?.kind === 'closed' ? <p className={styles.cannot}>{cannotOpen}</p> : null}
     </div>
   )
 }
 
-/** The suggested questions under the log: this screen's four at first and after no answer (plus "Words on this screen"
- *  when the screen has hard words), then the first three not yet asked with "More questions", which lists every question of
- *  the screen. */
+/** Screen chips + glossary words, smoothly replaced by instant matching topics when the user types 2+ characters. */
 function Chips(props: {
   screen: WrenScreen
   creditReady: boolean
   state: WrenState
+  query: string
+  onPickFiltered: (entryId: string) => void
   onChip: (entryId: string) => void
   onWord: (entryId: string) => void
 }): ReactElement {
-  const { screen, creditReady, state, onChip, onWord } = props
+  const { screen, creditReady, state, query, onPickFiltered, onChip, onWord } = props
   const [more, setMore] = useState(false)
+  const filtered = useMemo(() => filterTopics(query, screen, 4), [query, screen])
+  if (filtered.length > 0) {
+    return (
+      <div className={styles.chipBox} data-wren="filter">
+        <p className={styles.chipHeading}>{chipHeadings.matching}</p>
+        <ul className={styles.chips}>
+          {filtered.map((entry) => (
+            <li key={entry.id}>
+              <button type="button" className={styles.chip} onClick={() => onPickFiltered(entry.id)}>
+                {entry.chip}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
   const last = state.log.at(-1)
   const asked = new Set(state.log.flatMap((turn) => (turn.reply.kind === 'entry' ? [turn.reply.id] : [])))
   const plain = last === undefined || last.reply.kind === 'none' || last.reply.kind === 'refusal'
@@ -289,6 +326,8 @@ export function WrenPanel(props: PanelProps): ReactElement {
     title,
     today,
     creditReady,
+    inside,
+    session,
     state,
     pose,
     asking,
@@ -335,6 +374,10 @@ export function WrenPanel(props: PanelProps): ReactElement {
     if (typed === '') return
     setText('')
     onAsk(typed)
+  }
+  const pickFiltered = (entryId: string): void => {
+    setText('')
+    onChip(entryId)
   }
   const latestTurn = state.log.at(-1)
   const activeClarify = asking === null && latestTurn?.reply.kind === 'clarify' ? latestTurn : null
@@ -385,6 +428,9 @@ export function WrenPanel(props: PanelProps): ReactElement {
               <div className={styles.turn} data-turn={activeClarify.key}>
                 <Reply
                   turn={activeClarify}
+                  screen={screen}
+                  inside={inside}
+                  session={session}
                   today={today}
                   titleOf={titleOf}
                   onChip={onChip}
@@ -411,6 +457,9 @@ export function WrenPanel(props: PanelProps): ReactElement {
                     </div>
                     <Reply
                       turn={turn}
+                      screen={screen}
+                      inside={inside}
+                      session={session}
                       today={today}
                       titleOf={titleOf}
                       onChip={onChip}
@@ -442,6 +491,8 @@ export function WrenPanel(props: PanelProps): ReactElement {
                   screen={screen}
                   creditReady={creditReady}
                   state={state}
+                  query={text}
+                  onPickFiltered={pickFiltered}
                   onChip={onChip}
                   onWord={onWord}
                 />

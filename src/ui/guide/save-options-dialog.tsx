@@ -10,13 +10,16 @@ import {
   type LocalDate,
   type Session,
 } from '../../packages/domain'
+import * as encryptedPlan from '../private-save/encrypted-plan'
 import {
   hasCryptoSupport,
   MIN_PASSPHRASE_LENGTH,
   type SaveError,
   type VaultHandle,
 } from '../private-save/encrypted-plan'
-import { usePrivateSave } from '../private-save/private-save-context'
+import { bindPrivateSaveEngine, usePrivateSave } from '../private-save/private-save-context'
+
+bindPrivateSaveEngine(encryptedPlan)
 import { useDraftHeld } from '../shell/memory'
 import { useSession } from '../shell/session-store'
 import { useNavigate } from '../shell/shell'

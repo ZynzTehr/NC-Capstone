@@ -996,6 +996,7 @@ test('R2 a list of boxes in error is read when focus lands on one of its boxes',
   await z1(page)
   await press(page, 'Save or print')
   const list = page.getByRole('group', { name: 'What prints on my sheet' })
+  await expect(list.getByRole('checkbox').first()).toBeVisible()
   for (const box of await list.getByRole('checkbox').all()) await box.uncheck()
   await press(page, 'Print this sheet')
   const message = page.locator('p', { hasText: /^Choose at least one part to print\.$/ })
@@ -1067,7 +1068,9 @@ test('L1 the entry summary is one polite element that is on the page before it i
 test('L2 a week sheet with nothing ticked answers in the same status element', async ({ page, a11y }) => {
   await z1(page)
   await press(page, 'Save or print')
-  for (const box of await page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox').all()) {
+  const boxes = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
+  await expect(boxes.first()).toBeVisible()
+  for (const box of await boxes.all()) {
     await box.uncheck()
   }
   await markStatus(page)

@@ -536,6 +536,7 @@ test('CE1 and CE2 no field, no request, no storage, no address change on any cre
   page.on('request', (request) => requests.push(request.url()))
   for (const route of LIVE) {
     await chooseRoute(page, route)
+    await expect(page).toHaveTitle(`Credit and identity route - ${name}`)
     for (let index = 0; index < route.steps.length; index += 1) {
       await expect(page.locator(FORM_CONTROLS)).toHaveCount(0)
       expect(page.url()).toBe(E2E_ORIGIN)

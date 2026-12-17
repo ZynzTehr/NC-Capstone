@@ -7,6 +7,15 @@
   text-align: left;
 }
 
+.loadingSpread {
+  min-height: 100dvh;
+  background-color: var(--paper);
+}
+
+.loadingPage {
+  min-height: 18rem;
+}
+
 .foot {
   border-top: 1px solid var(--g-line-soft);
   background: var(--paper);

@@ -1,28 +1,37 @@
-// src/ui/wren/wren-clarify.ts
-// Pure local clarification, scenario dialogue, and purchase-trial evaluator for Wren over src/packages/domain.
-// Covers all 9 VERIFICATION.md Section 3 dialogue scenarios from blank and populated sessions. Never mutates state.
+// src/ui/wren/plan-queries.ts
+// Deterministic live plan math & local scenario dialogue for Wren over src/packages/domain + spending-plan-model.
+// Covers all 9 dialogue scenarios plus live first-shortfall, how-long, upcoming-bills, pay-delay, and usable-total queries.
+// Pure functions only: zero network, zero model, zero state mutation.
 import {
+  describeHowLong,
+  forecast,
   formatAmount,
+  formatMoney,
+  howLong,
   incomesOf,
   incomeSourceWords,
+  livePay,
   parseMoney,
   toForecastInput,
   type Cents,
   type IncomeExpectation,
   type Session,
 } from '../../packages/domain'
-import { balancePhrase, dollarsOf, isShort, shortDate, tryPurchase } from '../screens/money/spending-plan-model'
+import {
+  balancePhrase,
+  buildSpendingPlan,
+  dollarsOf,
+  isShort,
+  shortDate,
+  tryPayDelay,
+  tryPurchase,
+} from '../screens/money/spending-plan-model'
 import type { Subject } from '../shell/memory'
 import type { ScreenId } from '../shell/screen-ids'
-import { MAX_QUESTION, plain } from './match'
+import { guardFor, MAX_QUESTION, normalizeQuery } from './match'
+import type { ClarifyAction, ClarifyChoice } from './wren-holder'
 
-export type ClarifyAction =
-  | { kind: 'tryPrice'; cents: Cents }
-  | { kind: 'navigate'; to: ScreenId; subject?: Partial<Subject> }
-  | { kind: 'openHumanHelp' }
-  | { kind: 'askAgain'; hint?: string }
-
-export type ClarifyChoice = { label: string; action: ClarifyAction }
+export type { ClarifyAction, ClarifyChoice }
 
 export type LocalWrenMatch =
   | {
@@ -43,13 +52,20 @@ const INCL_RE = /\b(already included|included|includes|part of the price)\b/
 const FOLLOW_RE = /^(?:and |what about |how about |try |instead |just |only )?\$?\d/
 const PAID_RE =
   /\b(got paid|was paid|received (?:my )?pay|paycheck came|pay came in|check came|deposit came|got my (?:check|pay))\b/
+const DELAY_DAYS_RE =
+  /\b(?:pay|paycheck|check|deposit|income)\b.*\b(\d{1,2})\s*days?\s*(?:late|delay|delayed)\b|\b(\d{1,2})\s*days?\s*(?:late|delay|delayed)\b.*\b(?:pay|paycheck|check|deposit|income)\b/
 const LATE_RE =
   /\b((?:check|paycheck|pay|deposit) (?:isnt|is not) here|(?:pay|check) is late|didnt get paid|hasnt arrived|never came|(?:late|delayed) pay)\b/
 const CARD_RE =
   /\b(cant (?:use|access) my card|cannot use my card|card (?:isnt|wont) work|card (?:declined|blocked|locked)|release card isnt working)\b/
 const ACCESS_RE = /\b(cant (?:get|access|touch) my money|cannot get my money|money isnt (?:working|there))\b/
 const TODAY_RE =
-  /\b((?:what|how much) can i use today|how much do i have today|(?:usable|spend|available) today|use right now)\b/
+  /\b((?:what|how much) can i use today|how much do i have today|(?:usable|spend|available) today|use right now|my usable total|how much usable money)\b/
+const SHORTFALL_RE =
+  /\b(when do i run short|when will i run short|am i short|do i have a (?:shortfall|gap)|what is my (?:first short day|shortfall|gap)|run short)\b/
+const HOW_LONG_RE = /\b(how long will my money last|how long does my money last|how many days (?:will|does) my money)\b/
+const NEXT_BILL_RE =
+  /\b(what bill is due next|my next bill|next bill due|upcoming bills|whats due next|what is due next|whats due tomorrow|what is due tomorrow)\b/
 const HUNGRY_RE = /\b(hungry|starving|need food|no food|food (?:today|bank|pantry)|eat today|get food)\b/
 const HELP_RE = /^(?:can i get help|i need help|help me|help|need help|where do i get help|who can help)$/
 const REPORT_RE =
@@ -121,6 +137,109 @@ export function evaluatePurchaseForWren(session: Session, cents: Cents): LocalWr
   }
   lines.push('Your plan hasn’t changed.')
   return loc(`Trying ${dollarsOf(cents)} today`, lines, undefined, cents)
+}
+
+export function evaluatePayDelayForWren(session: Session, delayDays: number): LocalWrenMatch {
+  const clamped = Math.max(1, Math.min(30, Math.round(delayDays)))
+  const r = tryPayDelay(session, clamped)
+  if (!r.ok) {
+    const hasPlan = toForecastInput(session) !== null
+    return loc(
+      `If expected pay is ${clamped} ${clamped === 1 ? 'day' : 'days'} late`,
+      [
+        'Add your balances and expected pay with a known amount and usable day first, and I can calculate the impact of a delay.',
+      ],
+      [go(hasPlan ? 'Open my spending plan' : 'Start my spending plan', hasPlan ? 'picture' : 'enter')],
+    )
+  }
+  const labelOf = (id: string): string => session.costs.find((c) => c.id === id)?.label ?? id
+  const phrase = (b: typeof r.onTimeBalance) => `${isShort(b) ? 'be ' : 'have '}${balancePhrase(b, labelOf)}`
+  const lines = [
+    `Moving pay from ${shortDate(r.originalDate)} to ${shortDate(r.delayedDate)} (${clamped} ${clamped === 1 ? 'day' : 'days'} late):`,
+    `On ${shortDate(r.focusDate)}, you’d ${phrase(r.lateBalance)} instead of ${balancePhrase(r.onTimeBalance, labelOf)}.`,
+  ]
+  if (r.afterPlanEnd) {
+    lines.push('That moves the payday past your current plan end date.')
+  } else if (r.delayedDateBalance !== null) {
+    lines.push(`Once pay clears on ${shortDate(r.delayedDate)}, you’d ${phrase(r.delayedDateBalance)}.`)
+  }
+  lines.push('Your plan hasn’t changed.')
+  return loc(`If pay is ${clamped} ${clamped === 1 ? 'day' : 'days'} late`, lines, [
+    go('Open pay-delay preview', 'picture', { editCost: 'delay' }),
+  ])
+}
+
+function firstShortfallReply(session: Session): LocalWrenMatch | null {
+  const plan = buildSpendingPlan(session)
+  if (plan === null) return null
+  if (plan.shortfall === null) {
+    const end = balancePhrase(plan.withoutPay.endBalance, plan.labelOf)
+    return loc(
+      'No short day in this plan',
+      [
+        `Through ${shortDate(plan.planEndDate)}, no day is marked short for your listed costs (${end} at plan end).`,
+        'This covers only the costs you entered and is not an all-clear for later days.',
+      ],
+      [go('Open my spending plan', 'picture')],
+    )
+  }
+  const sf = plan.shortfall
+  const dueNames = sf.items.slice(0, 3).map((item) => item.label)
+  const dueText = dueNames.length > 0 ? ` Bills due that day: ${dueNames.join(', ')}.` : ''
+  const lines = [
+    `Without new pay, your first short day is ${shortDate(sf.date)} (${sf.partial ? 'at least ' : ''}${dollarsOf(sf.gapCents)} short).${dueText}`,
+  ]
+  if (sf.withPayBalance !== null) {
+    const withPhrase = `${isShort(sf.withPayBalance) ? 'be ' : 'have '}${balancePhrase(sf.withPayBalance, plan.labelOf)}`
+    lines.push(`If counted expected pay arrives on time, you’d ${withPhrase} on ${shortDate(sf.date)}.`)
+  }
+  return loc('Your first short day', lines, [go('Open that day in my plan', 'picture', { day: sf.date })])
+}
+
+function howLongReply(session: Session): LocalWrenMatch | null {
+  const plan = buildSpendingPlan(session)
+  if (plan === null) return null
+  const how = howLong(plan.input)
+  const desc = describeHowLong(
+    how,
+    { start: plan.input.window.start, lengthDays: plan.input.window.lengthDays },
+    plan.labelOf,
+    plan.input.costs.length,
+    livePay(plan.input),
+  )
+  const lines: string[] = []
+  if (desc.partialNote !== null) lines.push(desc.partialNote)
+  const mainLine = [desc.covers, desc.runsShort, desc.carryClause]
+    .filter((part): part is string => part !== null)
+    .join(' ')
+  if (mainLine !== '') lines.push(mainLine)
+  if (desc.counting !== null) lines.push(desc.counting)
+  return loc('How long your money lasts', lines, [go('Open my spending plan', 'picture')])
+}
+
+function nextBillsReply(session: Session): LocalWrenMatch | null {
+  const plan = buildSpendingPlan(session)
+  if (plan === null) return null
+  if (plan.upcomingBills.length === 0) {
+    return loc(
+      'No upcoming dated bills',
+      ['There are no upcoming dated bills listed inside your current plan window.'],
+      [go('Add or check my costs', 'enter')],
+    )
+  }
+  const top = plan.upcomingBills.slice(0, 3)
+  const lines = top.map(
+    (bill) =>
+      `${shortDate(bill.date)}: ${bill.label} (${bill.cents === null ? 'amount unknown' : dollarsOf(bill.cents)})`,
+  )
+  const first = top[0]
+  return loc(
+    'Upcoming bills in your plan',
+    lines,
+    first === undefined
+      ? [go('Open my spending plan', 'picture')]
+      : [go(`View ${shortDate(first.date)}`, 'picture', { day: first.date })],
+  )
 }
 
 function feeClarification(base: Cents, fee: Cents): LocalWrenMatch {
@@ -198,8 +317,12 @@ function useTodayReply(session: Session): LocalWrenMatch {
     else excluded.push(`${label} (${acct.counted ? 'unknown' : 'not counted'})`)
   }
   if (incomesOf(session).length > 0) excluded.push('expected pay (excluded until received)')
+  const input = toForecastInput(session)
+  const totalSummary = input === null ? null : formatMoney(forecast(input).usableTotal, () => '').figure
   const lines = [
-    usable.length > 0 ? `Known usable money today: ${usable.join(' and ')}.` : 'No confirmed usable money yet.',
+    usable.length > 0
+      ? `Known usable money today: ${usable.join(' and ')}${totalSummary !== null && usable.length > 1 ? ` (${totalSummary} combined)` : ''}.`
+      : 'No confirmed usable money yet.',
   ]
   if (excluded.length > 0) lines.push(`Excluded from today’s total: ${excluded.join('; ')}.`)
   const choices: ClarifyChoice[] = []
@@ -236,11 +359,18 @@ export function matchLocalClarification(
   priorPriceCents: Cents | null,
 ): LocalWrenMatch | null {
   const cut = typed.slice(0, MAX_QUESTION)
-  const norm = plain(cut)
+  const norm = normalizeQuery(cut)
   if (norm === '' || ALREADY_RE.test(norm)) return null
+  // Never intercept safety refusals (OO1–OO4).
+  if (guardFor(cut) !== null) return null
   const hasPlan = toForecastInput(session) !== null
 
   if (PAID_RE.test(norm)) return gotPaidReply(session, hasPlan)
+  const delayHit = DELAY_DAYS_RE.exec(norm)
+  if (delayHit !== null) {
+    const rawDays = Number(delayHit[1] ?? delayHit[2] ?? '0')
+    if (Number.isInteger(rawDays) && rawDays > 0) return evaluatePayDelayForWren(session, rawDays)
+  }
   if (LATE_RE.test(norm)) {
     return loc(
       'If expected pay is late',
@@ -269,6 +399,9 @@ export function matchLocalClarification(
     ])
   }
   if (TODAY_RE.test(norm)) return useTodayReply(session)
+  if (hasPlan && SHORTFALL_RE.test(norm)) return firstShortfallReply(session)
+  if (hasPlan && HOW_LONG_RE.test(norm)) return howLongReply(session)
+  if (hasPlan && NEXT_BILL_RE.test(norm)) return nextBillsReply(session)
   if (HUNGRY_RE.test(norm)) {
     return loc(
       'Where to get food today',

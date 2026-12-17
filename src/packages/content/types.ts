@@ -262,6 +262,12 @@ export type WorksheetRecord = RecordMeta & {
   sections: WorksheetSection[]
 }
 
+/** Verified free human-help directories (211, legal aid, nonprofit credit counseling). */
+export type HumanHelpRecord = RecordMeta & {
+  kind: 'humanHelp'
+  title: string
+}
+
 export type ContentRecord =
   | RouteRecord
   | CountyRecord
@@ -272,6 +278,7 @@ export type ContentRecord =
   | CardGuideRecord
   | CardExampleRecord
   | WorksheetRecord
+  | HumanHelpRecord
 export type Register = readonly ContentRecord[]
 
 // ----- views -----

@@ -1,12 +1,12 @@
 // src/ui/screens/start/start.tsx
 // Third-build cover spread (frame 01-cover): tactile cream contents sheet on the left with stitched seam,
 // five topic links paired with tactile pocket objects, human-help and save-options links, bottom resumption links, and reactive denim pocket on the right.
-import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { forecast, formatMoney, toForecastInput, type Projected } from '../../../packages/domain'
+import { Suspense, useEffect, useRef, useState, type ReactElement } from 'react'
+import { formatAmount } from '../../../packages/domain/format-amount'
+import type { MoneySnapshot, Session } from '../../../packages/domain/types'
 import { useGuideChrome } from '../../guide/guide-chrome'
 import { GuideHeader } from '../../guide/guide-header'
 import { GuideIcon } from '../../guide/guide-icons'
-import spread from '../../guide/guide-spread.module.css'
 import { isReducedMotion } from '../../guide/scene-transition'
 import { TopicObject, type TopicId } from '../../guide/topic-object'
 import { useMotionLevel } from '../../motion/motion-provider'
@@ -14,12 +14,12 @@ import { usePrivateSave } from '../../private-save/private-save-context'
 import { Eyebrow } from '../../parts/eyebrow'
 import { useEntryDraft, useMemory } from '../../shell/memory'
 import { ScreenHeading } from '../../shell/screen-heading'
-import { screens, type ScreenId } from '../../shell/screens'
-import { useSession } from '../../shell/session-store'
+import { LazyWhereToStartDialog, screens, type ScreenId } from '../../shell/screens'
+import { useSessionRead } from '../../shell/session-context'
 import { useNavigate } from '../../shell/shell'
-import { helpAttr, type TargetId } from '../../wren/targets'
+import { helpAttr } from '../../wren/help-attr'
+import type { TargetId } from '../../wren/targets'
 import { PocketScene } from './pocket-scene'
-import { WhereToStartDialog } from './where-to-start-dialog'
 import styles from './start.module.css'
 
 type CoverTopic = {
@@ -31,16 +31,43 @@ type CoverTopic = {
   help?: TargetId
 }
 
-function moneySubtitle(
-  ready: boolean,
-  draftHeld: boolean,
-  usable: Projected | null,
-): { title: string; subtitle: string } {
+function usableStartLabel(snapshot: MoneySnapshot | null): string | null {
+  if (snapshot === null) return null
+  let cents = 0
+  let knownCount = 0
+  let partial = false
+  if (snapshot.cash.kind === 'known') {
+    cents += snapshot.cash.cents
+    knownCount += 1
+  } else {
+    partial = true
+  }
+  if (snapshot.card.amount.kind !== 'notApplicable' && snapshot.card.access === 'available') {
+    if (snapshot.card.amount.kind === 'known') {
+      cents += snapshot.card.amount.cents
+      knownCount += 1
+    } else {
+      partial = true
+    }
+  }
+  for (const acct of [snapshot.bank?.checking, snapshot.bank?.savings]) {
+    if (acct === undefined || !acct.counted) continue
+    if (acct.amount.kind === 'known') {
+      cents += acct.amount.cents
+      knownCount += 1
+    } else {
+      partial = true
+    }
+  }
+  if (knownCount === 0) return null
+  const money = formatAmount({ kind: 'known', cents })
+  return partial ? `At least ${money} to start` : `${money} to start`
+}
+
+function moneySubtitle(session: Session, draftHeld: boolean): { title: string; subtitle: string } {
+  const ready = session.plan !== null && session.snapshot !== null
   if (ready) {
-    const startLabel =
-      usable !== null && (usable.kind === 'complete' || usable.kind === 'partial')
-        ? `${formatMoney(usable, () => '').figure} to start`
-        : 'Check balances'
+    const startLabel = usableStartLabel(session.snapshot) ?? 'Check balances'
     return {
       title: 'See my spending plan',
       subtitle: `${startLabel} · Review what’s left after bills and daily costs.`,
@@ -60,7 +87,7 @@ function moneySubtitle(
 
 export function Start(): ReactElement {
   const navigate = useNavigate()
-  const { session } = useSession()
+  const { session } = useSessionRead()
   const memory = useMemory()
   const enterDraft = useEntryDraft()
   const chrome = useGuideChrome()
@@ -95,11 +122,9 @@ export function Start(): ReactElement {
     }
   }, [])
 
-  const forecastInput = toForecastInput(session)
-  const planReady = forecastInput !== null
+  const planReady = session.plan !== null && session.snapshot !== null
   const draftHeld = enterDraft.read() !== null
-  const usable = forecastInput === null ? null : forecast(forecastInput).usableTotal
-  const moneyCopy = moneySubtitle(planReady, draftHeld, usable)
+  const moneyCopy = moneySubtitle(session, draftHeld)
   const creditAvailable = screens.credit?.canShow(memory) === true
   const hardshipActive = session.hardshipRequest !== null && session.hardshipRequest.status !== 'drafted'
 
@@ -148,20 +173,20 @@ export function Start(): ReactElement {
   ]
 
   return (
-    <div className={`${spread.spread} ${styles.coverGrid}`}>
-      <div className={`${spread.paperLayer} ${styles.paperLayer} surface-paper`} aria-hidden="true" />
+    <div className={styles.coverGrid}>
+      <div className={`${styles.paperLayer} surface-paper`} aria-hidden="true" />
 
-      <div className={`${spread.headerCell} ${styles.headerCell}`}>
+      <div className={styles.headerCell}>
         <GuideHeader variant="cover" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <main id="main" className={`${spread.mainCell} ${styles.mainCell}`}>
+      <main id="main" className={styles.mainCell}>
         <div className={styles.inside}>
           <Eyebrow />
-          <ScreenHeading className={`${spread.headline} ${styles.headline}`}>
-            What do you <em className={spread.headlineAccent}>need?</em>
+          <ScreenHeading className={styles.headline}>
+            What do you <em className={styles.headlineAccent}>need?</em>
           </ScreenHeading>
-          <p className={`${spread.lede} ${styles.lede}`}>
+          <p className={styles.lede}>
             A money guide for life after release.{' '}
             <button type="button" className={styles.startHelp} onClick={() => setWhereOpen(true)}>
               Where do I start?
@@ -269,13 +294,17 @@ export function Start(): ReactElement {
 
       <PocketScene hovered={activeHovered} hardshipActive={hardshipActive} className={styles.asideCell} />
 
-      <WhereToStartDialog
-        open={whereOpen}
-        planReady={planReady}
-        onClose={() => setWhereOpen(false)}
-        onNavigate={navigate}
-        onOpenHumanHelp={chrome.openHumanHelp}
-      />
+      {whereOpen ? (
+        <Suspense fallback={null}>
+          <LazyWhereToStartDialog
+            open={whereOpen}
+            planReady={planReady}
+            onClose={() => setWhereOpen(false)}
+            onNavigate={navigate}
+            onOpenHumanHelp={chrome.openHumanHelp}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 }

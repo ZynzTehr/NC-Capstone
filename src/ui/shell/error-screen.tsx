@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { Session } from '../../packages/domain'
 import { name, siteUrl } from '../../../app.config'
-import { toCopyText, weekSheet } from '../../packages/sheets/index'
+import { returnBlockCopyText } from '../../packages/sheets/return-block'
 import controls from '../parts/controls.module.css'
 import { RELOAD_WARNING } from '../parts/reload-warning'
 import { WrenAvatar } from '../wren/wren-avatar'
@@ -23,12 +23,8 @@ type ReturnText = { kind: 'none' } | { kind: 'text'; text: string } | { kind: 'f
 
 function returnText(session: Session): ReturnText {
   try {
-    const sheet = weekSheet(
-      session,
-      { sections: ['returnBlock'], applicationFacts: [] },
-      { siteUrl, printDate: '', versions: [] },
-    )
-    return sheet === null ? { kind: 'none' } : { kind: 'text', text: toCopyText(sheet) }
+    const text = returnBlockCopyText(session, siteUrl)
+    return text === null ? { kind: 'none' } : { kind: 'text', text }
   } catch {
     return { kind: 'failed' }
   }

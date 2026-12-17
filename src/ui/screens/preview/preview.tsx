@@ -1,5 +1,5 @@
 // src/ui/screens/preview/preview.tsx
-import { useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import controls from '../../parts/controls.module.css'
 import { SheetView } from '../../parts/sheet-view'
 import { useLockOnPrint } from '../../shell/lock-on-print'
@@ -7,7 +7,7 @@ import { useCardBill, useGuideQuestion, useMemory } from '../../shell/memory'
 import { useSession } from '../../shell/session-store'
 import { ScreenHeading } from '../../shell/screen-heading'
 import { useNavigate } from '../../shell/shell'
-import { buildSheet, noHeld, wayBack, type HeldInputs } from './build-sheet'
+import { buildSheet, noHeld, sheetCanShow, wayBack, type HeldInputs } from './build-sheet'
 import { printSheet } from './print-sheet'
 import styles from './preview.module.css'
 import { helpAttr } from '../../wren/targets'
@@ -17,13 +17,15 @@ const AFTER_PRINT =
 const AFTER_PRINT_PLAIN = 'If nothing printed, your work is still here.'
 const COPY_BY_HAND_LINE = 'If you cannot print it, copy it by hand from this screen.'
 
-export function Preview(): ReactElement {
+export function Preview(): ReactElement | null {
   const navigate = useNavigate()
-  const subject = useMemory().subject.sheet
+  const memory = useMemory()
+  const subject = memory.subject.sheet
   const { session, dispatch } = useSession()
   const cardBill = useCardBill()
   const guideQuestion = useGuideQuestion()
   const [sheet] = useState(() => {
+    if (!sheetCanShow(memory)) return null
     const held: HeldInputs = {
       ...noHeld,
       hardshipWording: cardBill.readWording(),
@@ -35,8 +37,15 @@ export function Preview(): ReactElement {
   const [back] = useState(() => wayBack(subject))
   const [asked, setAsked] = useState(false)
 
-  const filled = sheet.kind === 'weekSheet' || sheet.sections.some((section) => section.id === 'branches')
+  useEffect(() => {
+    if (sheet === null) navigate('start')
+  }, [sheet, navigate])
+
+  const filled =
+    sheet !== null && (sheet.kind === 'weekSheet' || sheet.sections.some((section) => section.id === 'branches'))
   useLockOnPrint(filled)
+
+  if (sheet === null) return null
 
   function print(): void {
     printSheet({ filled, dispatch, print: () => window.print() })

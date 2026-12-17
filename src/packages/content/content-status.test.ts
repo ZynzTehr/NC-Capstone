@@ -135,6 +135,7 @@ const SHIPPED_IDS: readonly string[] = [
   'credit-report',
   'credit-support',
   'hardship-request',
+  'human-help',
   'jpy8',
   'release-pay',
   'somewhere-else',
@@ -217,6 +218,8 @@ function viewOfRecord(id: string, today: ContentDate): unknown {
     }
     case 'worksheet':
       return assistanceWorksheet(today)
+    case 'humanHelp':
+      return { stale: isStale(found.checked, today), links: found.links }
     default:
       throw new Error(`unhandled kind for ${id}`)
   }
@@ -370,7 +373,7 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
   })
 
   test('M1 every shipped record id is pinned and switches from current on day 30 to stale on day 31', () => {
-    expect(SHIPPED_IDS).toHaveLength(72)
+    expect(SHIPPED_IDS).toHaveLength(73)
     expect(shippedRegister.map((record) => record.id).toSorted()).toEqual(SHIPPED_IDS)
     for (const record of shippedRegister) {
       const current = viewOfRecord(record.id, lastCurrentDay(record.id))
@@ -436,6 +439,10 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
         case 'worksheet':
           expect(current, `${record.id} day 30`).toMatchObject({ warning: null })
           expect(stale, `${record.id} day 31`).toMatchObject({ warning: warnFor(STALE_WORKSHEET, record.id) })
+          break
+        case 'humanHelp':
+          expect(current, `${record.id} day 30`).toMatchObject({ stale: false })
+          expect(stale, `${record.id} day 31`).toMatchObject({ stale: true })
           break
         default: {
           const exhaustive: never = record

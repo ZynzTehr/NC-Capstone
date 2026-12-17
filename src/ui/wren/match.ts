@@ -1,9 +1,9 @@
 // src/ui/wren/match.ts
-// The matcher (ticket 58, decisions 4 and 5). Scripted: it scores what a person typed against the written entries and
-// returns an entry id, a refusal or none. No React, no CSS import, no library, no model. Nothing it is given is kept.
-import { ENTRIES, isOnScreen, type Entry } from './answers'
+// Unified scripted matcher + typo/contraction normalizer + instant topic filter (ADR 0005 Decision 7).
+// Zero React, zero CSS, zero network, zero model. Nothing typed is kept.
+import { ENTRIES, isOnScreen, type Entry } from './knowledge'
 import type { WrenScreen } from './targets'
-import type { RefusalId } from './wren-words'
+import type { RefusalId } from './wren-holder'
 
 /** The question box takes this many characters and the matcher is never given more. */
 export const MAX_QUESTION = 120
@@ -19,6 +19,69 @@ const STOP_WORDS = new Set(
     ' ',
   ),
 )
+
+const TYPOS: Readonly<Record<string, string>> = {
+  hlp: 'help',
+  needa: 'need',
+  neeed: 'need',
+  housin: 'housing',
+  payed: 'paid',
+  spnd: 'spend',
+  spen: 'spend',
+  crad: 'card',
+  cadr: 'card',
+  cardd: 'card',
+  wit: 'with',
+  gonna: 'going to',
+  recive: 'receive',
+  wats: 'whats',
+  wht: 'what',
+  wut: 'what',
+  fone: 'phone',
+  atmfees: 'atm fees',
+  balnce: 'balance',
+  bal: 'balance',
+  chk: 'check',
+  paychk: 'paycheck',
+  recieved: 'received',
+  recieve: 'receive',
+  wich: 'which',
+  alot: 'a lot',
+  idk: 'i dont know',
+  grocerys: 'groceries',
+  benifits: 'benefits',
+  elgible: 'eligible',
+  forbarance: 'forbearance',
+  forbearence: 'forbearance',
+  forebearance: 'forbearance',
+  forclosure: 'foreclosure',
+  finacial: 'financial',
+  counselling: 'counseling',
+  eatin: 'eating',
+  atms: 'atm',
+}
+
+const VOCABULARY: readonly string[] =
+  'release balance available money payment payments spending today paycheck payday expected received deposit income account checking withdrawal credit report dispute collection inquiry history identity stolen error alerts freeze fraud benefits qualify groceries pantry assistance budget minimum statement expenses monthly recurring support advisor fiduciary financial counselor planning privacy printer phone saving password passphrase calendar unknown hungry'.split(
+    ' ',
+  )
+
+const COMMON_WORDS = new Set(
+  'pending about there their could would should where which still when first every later happens getting enough working before help paying card debit saved have after without needed address notice charge charged freezer paying dollars amount confirm coming write ready monthly cost while calling checks current denied follow lawyer child judge around cash short never covered office really waiting accepted another yesterday together personal home letter changes showing deposit rent'.split(
+    ' ',
+  ),
+)
+
+function isOneEditAway(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  if (a.length > b.length) return isOneEditAway(b, a)
+  let k = 0
+  while (k < a.length && a[k] === b[k]) k += 1
+  if (b.length > a.length) return a.slice(k) === b.slice(k + 1)
+  return (
+    a.slice(k + 1) === b.slice(k + 1) || (a[k + 1] === b[k] && a[k] === b[k + 1] && a.slice(k + 2) === b.slice(k + 2))
+  )
+}
 
 /** The text as plain words: lower case, an apostrophe dropped, anything that is not a letter or digit a space. An accented
  *  letter is not folded, so it splits a word. */
@@ -41,6 +104,38 @@ export function tokens(text: string): string[] {
   return words === '' ? [] : words.split(' ').map(stem)
 }
 
+const KNOWN_WORDS = new Set<string>([
+  ...VOCABULARY,
+  ...COMMON_WORDS,
+  ...ENTRIES.flatMap((entry) =>
+    [...entry.keywords, ...(entry.broad ?? [])].flatMap((phrase) => plain(phrase).split(' ').filter(Boolean)),
+  ),
+])
+
+/** Plain text with common typos, single-edit guide vocabulary fixes, and contractions normalized. */
+export function normalizeQuery(raw: string): string {
+  const cleaned = plain(raw.slice(0, MAX_QUESTION))
+  if (cleaned === '') return ''
+  return cleaned
+    .split(' ')
+    .map((w) => {
+      if (Object.hasOwn(TYPOS, w)) return TYPOS[w] ?? w
+      if (!/^[a-z]{5,}$/.test(w) || KNOWN_WORDS.has(w)) return w
+      const near = VOCABULARY.filter((word) => isOneEditAway(w, word))
+      return near.length === 1 ? (near[0] ?? w) : w
+    })
+    .join(' ')
+    .replaceAll(/\bpay (check|day)\b/g, 'pay$1')
+    .replaceAll(/\b(?:can not|cannot)\b/g, 'cant')
+    .replaceAll(/\bdid not\b/g, 'didnt')
+    .replaceAll(/\bhave not\b/g, 'havent')
+    .replaceAll(/\bdo not\b/g, 'dont')
+    .replaceAll(/\bwill not\b/g, 'wont')
+    .replaceAll(/\bis not\b/g, 'isnt')
+    .replaceAll(/\b(?:b4|befor)\b/g, 'before')
+    .replaceAll(/\b(?:funds|dollars available)\b/g, 'money')
+}
+
 /** The words a phrase or a text is weighed by: its tokens without the stop words and the single letters. */
 function significant(words: readonly string[]): string[] {
   return words.filter((word) => !STOP_WORDS.has(word) && word.length > 1)
@@ -54,26 +149,44 @@ function hasPhrase(text: readonly string[], phrase: readonly string[]): boolean 
   return false
 }
 
-/** An entry as the matcher reads it: its phrases as tokens, its word bag and the significant words of its chip. */
-type Prepared = { entry: Entry; phrases: string[][]; bag: Set<string>; chip: string[] }
+type Prepared = {
+  entry: Entry
+  phrases: string[][]
+  broadPhrases: string[][]
+  bag: Set<string>
+  chip: string[]
+  chipPlain: string
+}
 
 function prepare(entry: Entry): Prepared {
-  const phrases = entry.keywords.map(tokens)
+  const phrases = entry.keywords.map((phrase) => tokens(normalizeQuery(phrase)))
+  const broadPhrases = (entry.broad ?? []).map((phrase) => tokens(normalizeQuery(phrase)))
+  const chipPlain = normalizeQuery(entry.chip)
   return {
     entry,
     phrases,
+    broadPhrases,
     bag: new Set(phrases.flatMap(significant)),
-    chip: significant(tokens(entry.chip)),
+    chip: significant(tokens(chipPlain)),
+    chipPlain,
   }
 }
 
 const PREPARED: readonly Prepared[] = ENTRIES.map(prepare)
 
-/** An entry's base score for a text: 3 plus the length for each phrase found whole, 1 for each distinct significant word
- *  the text shares with the phrases, and half a point for each significant word of its chip the text holds. */
-function baseScore(read: Prepared, text: readonly string[]): number {
-  let score = 0
-  for (const phrase of read.phrases) if (hasPhrase(text, phrase)) score += MIN_SCORE + phrase.length
+/** An entry's base score for a text: +20 for an exact normalized chip match, 3 plus phrase length for each exact keyword phrase
+ *  found whole, 1 for each distinct significant word the text shares with the phrases, half a point for each significant chip
+ *  word, and MIN_SCORE for a whole broad fallback phrase when no exact keyword phrase matched. */
+function baseScore(read: Prepared, text: readonly string[], norm: string, screen: WrenScreen): number {
+  const onOwn = isOnScreen(read.entry, screen)
+  let score = norm.length > 0 && norm === read.chipPlain ? (onOwn ? 20 : read.entry.screens === 'any' ? 15 : 0) : 0
+  let phraseHit = score > 0
+  for (const phrase of read.phrases) {
+    if (hasPhrase(text, phrase)) {
+      score += MIN_SCORE + phrase.length
+      phraseHit = true
+    }
+  }
   const seen = new Set<string>()
   for (const word of text) {
     if (read.bag.has(word) && !seen.has(word)) {
@@ -83,25 +196,31 @@ function baseScore(read: Prepared, text: readonly string[]): number {
   }
   const held = new Set(text)
   for (const word of new Set(read.chip)) if (held.has(word)) score += 0.5
+  if (!phraseHit) {
+    for (const phrase of read.broadPhrases) {
+      if (hasPhrase(text, phrase)) {
+        score = Math.max(score, MIN_SCORE)
+        break
+      }
+    }
+  }
   return score
 }
 
-/** The score of an entry for a text on a screen: the base score, plus 1.5 on the entry's own screen and 0.5 for an
- *  "any" entry, but only when the base score is already above zero. */
-export function scoreOf(entry: Entry, typed: string, screen: WrenScreen): number {
-  return scored(prepare(entry), tokens(typed.slice(0, MAX_QUESTION)), screen)
-}
-
-function scored(read: Prepared, text: readonly string[], screen: WrenScreen): number {
-  const base = baseScore(read, text)
+function scored(read: Prepared, text: readonly string[], norm: string, screen: WrenScreen): number {
+  const base = baseScore(read, text, norm, screen)
   if (base <= 0) return 0
   if (isOnScreen(read.entry, screen)) return base + 1.5
   return read.entry.screens === 'any' ? base + 0.5 : base
 }
 
-/** The labels a screen itself shows that hold a guard word. A text that is exactly one of them, in any case and
- *  punctuation, maps to its entry before the guard runs. The map is closed and per screen: a label inside a longer
- *  sentence is not mapped, and the same label on another screen is not mapped. */
+/** The score of an entry for a text on a screen: base score plus screen affinity (+1.5 own screen, +0.5 any). */
+export function scoreOf(entry: Entry, typed: string, screen: WrenScreen): number {
+  const norm = normalizeQuery(typed)
+  return scored(prepare(entry), tokens(norm), norm, screen)
+}
+
+/** Exact UI labels containing a guard word that map to their own entry on their own screen before the guard runs. */
 export const SITE_LABELS: readonly { screen: WrenScreen; label: string; entry: string }[] = [
   { screen: 'continue', label: 'Costs I still owe', entry: 'W50' },
   { screen: 'continue', label: 'Costs my sheet says are still owed', entry: 'W50' },
@@ -115,8 +234,7 @@ export const SITE_LABELS: readonly { screen: WrenScreen; label: string; entry: s
   { screen: 'credit-route', label: 'Fraud alert', entry: 'W66' },
 ]
 
-/** The topics of the guard, each with the words that start it. `fine` alone is not a hit: only after the, my, a, any,
- *  pay or paying. Whole words, or word starts where the list ends in a dash. */
+/** The four safety guard topics. `fine` alone is not a hit: only after the, my, a, any, pay or paying. */
 const GUARD: readonly { id: RefusalId; pattern: RegExp }[] = [
   {
     id: 'OO1',
@@ -128,9 +246,9 @@ const GUARD: readonly { id: RefusalId; pattern: RegExp }[] = [
   { id: 'OO4', pattern: /\b(lawyer\w*|attorney\w*|sue|sued|suing)\b/ },
 ]
 
-/** The refusal a text asks for, or null. A text with several topics gets the one that comes first in it. */
+/** The refusal a text asks for, or null. Runs on typo-normalized text so misspellings like "elgible" still refuse. */
 export function guardFor(typed: string): RefusalId | null {
-  const words = plain(typed)
+  const words = normalizeQuery(typed)
   let first: { id: RefusalId; at: number } | null = null
   for (const { id, pattern } of GUARD) {
     const at = words.search(pattern)
@@ -152,10 +270,7 @@ function rank(entry: Entry, screen: WrenScreen): number {
   return entry.screens === 'any' ? 1 : 2
 }
 
-/** What to say to a text typed on a screen. The exact label of a screen is mapped first, then the guard runs, then the
- *  entries are scored. The best entry answers when it scores at least 3; a second within 70 percent of it, and at least
- *  3 too, is offered once. A tie goes to this screen, then "any", then the lower id. A chip or a "?" does not come here:
- *  it is a fixed entry. `entries` is for tests. */
+/** Single-pass matcher against the unified knowledge store: exact UI label bypass -> safety guard -> unified scorer. */
 export function answerFor(typed: string, screen: WrenScreen, entries: readonly Entry[] = ENTRIES): Match {
   const cut = typed.slice(0, MAX_QUESTION)
   const exact = plain(cut)
@@ -163,11 +278,12 @@ export function answerFor(typed: string, screen: WrenScreen, entries: readonly E
   if (labelled !== undefined) return { kind: 'entry', id: labelled.entry, score: MIN_SCORE, alt: null }
   const refused = guardFor(cut)
   if (refused !== null) return { kind: 'refusal', id: refused }
-  const text = tokens(cut)
+  const norm = normalizeQuery(cut)
+  const text = tokens(norm)
   if (text.length === 0) return NONE
   const reads = entries === ENTRIES ? PREPARED : entries.map(prepare)
   const ranked = reads
-    .map((read) => ({ entry: read.entry, score: scored(read, text, screen) }))
+    .map((read) => ({ entry: read.entry, score: scored(read, text, norm, screen) }))
     .filter((item) => item.score > 0)
     .toSorted(
       (a, b) =>
@@ -178,4 +294,42 @@ export function answerFor(typed: string, screen: WrenScreen, entries: readonly E
   const next = ranked[1]
   const alt = next !== undefined && next.score >= MIN_SCORE && next.score >= best.score * NEAR ? next.entry.id : null
   return { kind: 'entry', id: best.entry.id, score: best.score, alt }
+}
+
+/** Instant typeahead topic filter for WrenPanel: returns up to `limit` distinct-chip topics matching a partial query,
+ *  suppressed when the query triggers a safety guard or has fewer than 2 characters. */
+export function filterTopics(typed: string, screen: WrenScreen, limit = 4): Entry[] {
+  const cut = typed.slice(0, MAX_QUESTION).trim()
+  if (cut.length < 2) return []
+  const exact = plain(cut)
+  if (exact.length < 2) return []
+  const labelled = SITE_LABELS.find((site) => site.screen === screen && plain(site.label) === exact)
+  if (labelled === undefined && guardFor(cut) !== null) return []
+  const norm = normalizeQuery(cut)
+  const queryWords = norm.split(' ').filter((w) => w.length >= 2)
+  const textTokens = tokens(norm)
+  const matches: { entry: Entry; score: number }[] = []
+  for (const read of PREPARED) {
+    let score = scored(read, textTokens, norm, screen)
+    // Prefix / substring match on chip title or keywords for fast partial typing (e.g. "cal", "forb", "passp").
+    if (read.chipPlain.includes(norm)) score += 4
+    else if (queryWords.length > 0 && queryWords.every((w) => read.chipPlain.includes(w))) score += 2.5
+    else if (read.entry.keywords.some((kw) => plain(kw).includes(norm))) score += 2
+    if (score <= 0) continue
+    if (isOnScreen(read.entry, screen)) score += 1.5
+    matches.push({ entry: read.entry, score })
+  }
+  matches.sort(
+    (a, b) =>
+      b.score - a.score || rank(a.entry, screen) - rank(b.entry, screen) || a.entry.id.localeCompare(b.entry.id),
+  )
+  const out: Entry[] = []
+  const seenChips = new Set<string>()
+  for (const item of matches) {
+    if (seenChips.has(item.entry.chip)) continue
+    seenChips.add(item.entry.chip)
+    out.push(item.entry)
+    if (out.length >= limit) break
+  }
+  return out
 }

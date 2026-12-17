@@ -4,8 +4,8 @@
 // field. The "?" is an inline SVG so parent textContent stays unchanged (rows HM1 to HM7, CR1).
 import { useRef, type ReactElement } from 'react'
 import { useWrenHolder } from '../shell/memory'
-import styles from './wren.module.css'
-import { markName } from './wren-words'
+import styles from './wren-trigger.module.css'
+import { markName } from './wren-trigger-words'
 
 export type HelpMarkSpec = { entryId: string; term: string }
 

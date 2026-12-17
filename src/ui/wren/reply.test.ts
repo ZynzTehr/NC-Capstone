@@ -1,7 +1,7 @@
 // Unit suite reply: rows CX1, CX3 and CX6 to CX9 of ticket 58 as logic, and the rule that an entry with no thing to point at
 // says nothing about a screen. The browser rows are in e2e/wren.spec.ts.
 import { describe, expect, test } from 'vite-plus/test'
-import { ENTRIES, pointedScreens } from './answers'
+import { ENTRIES, pointedScreens } from './knowledge'
 import { answerFor } from './match'
 import { pointFor, replyFor, replyForChip, type Facts } from './reply'
 import { MARKED_SCREENS } from './targets'

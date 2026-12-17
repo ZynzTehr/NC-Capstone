@@ -1,10 +1,11 @@
 // src/ui/shell/leave-rules.ts
 // Leaving the document ends the session. The shell calls this hook once.
 import { useEffect } from 'react'
-import { isEmptySession, type ApplyResult, type Command, type Session } from '../../packages/domain'
+import { emptySession, isEmptySession } from '../../packages/domain/session'
+import type { ApplyResult, Command, Session } from '../../packages/domain/types'
 import { usePrivateSave } from '../private-save/private-save-context'
 import { useDropEntryDraft } from './memory'
-import { useSession } from './session-store'
+import { useSessionRead } from './session-context'
 
 type Deps = {
   dispatch: (command: Command) => ApplyResult
@@ -47,7 +48,7 @@ export function onPageHide(run: () => void): () => void {
 /** Sets the browser's own leave prompt while unsaved work is in memory (L2, L3), drops keys and session when
  *  the document is hidden for good (L4) and when a stored copy of the page is shown again (L5). */
 export function useLeaveRules(openStart: () => void): void {
-  const { session, dispatch } = useSession()
+  const { session, clearSession } = useSessionRead()
   const dropEntryDraft = useDropEntryDraft()
   const { synced, resetOnPageExit } = usePrivateSave()
   const hasWork = armsLeavePrompt(session, synced)
@@ -63,6 +64,10 @@ export function useLeaveRules(openStart: () => void): void {
   }, [hasWork])
 
   useEffect(() => {
+    const dispatch = (): ApplyResult => {
+      clearSession()
+      return { ok: true, session: emptySession, createdId: null }
+    }
     const { leave, show } = leaveHandlers({ dispatch, dropEntryDraft, openStart, resetPrivateSave: resetOnPageExit })
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', show)
@@ -70,5 +75,5 @@ export function useLeaveRules(openStart: () => void): void {
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', show)
     }
-  }, [dispatch, dropEntryDraft, openStart, resetOnPageExit])
+  }, [clearSession, dropEntryDraft, openStart, resetOnPageExit])
 }

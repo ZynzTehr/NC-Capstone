@@ -2,7 +2,7 @@
 // The Motion setting (ticket 62): the browser's own modal dialog, opened by the foot's Motion button, as About and limits
 // is. A choice of Automatic, Full, Light or Still, and a status line that says which level is in force and why. A dialog
 // never animates out: it closes at once, by Escape or by Close. Its text is in the page only while it is open.
-import { useRef, type ReactElement, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
 import controls from '../parts/controls.module.css'
 import { TopScrollbar } from '../parts/top-scrollbar'
 import styles from './motion-dialog.module.css'
@@ -17,6 +17,12 @@ export function MotionDialog(props: {
   const { open, dialogRef, onClose } = props
   const { level, reason, choice, setChoice, reduceOn } = useMotionLevel()
   const bodyRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+  }, [open, dialogRef])
   return (
     <dialog
       ref={dialogRef}

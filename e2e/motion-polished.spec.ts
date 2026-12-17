@@ -84,32 +84,44 @@ function movingOf(page: Page, scope = 'document'): Promise<Moving[]> {
   }, scope)
 }
 
-/** Clicks a control and reads active animations two frames later inside one browser turn, so short fades do not finish over IPC. */
+/** Clicks a control and captures animations as soon as the lazy route or dialog mounts, so short fades are never missed over IPC. */
 function clickAndMoving(control: ReturnType<Page['locator']>, scope = 'document'): Promise<Moving[]> {
   return control.evaluate(async (element, from) => {
-    if (element instanceof HTMLElement) element.click()
-    await new Promise((done) => requestAnimationFrame(done))
-    await new Promise((done) => requestAnimationFrame(done))
-    const SKIP = new Set(['offset', 'easing', 'composite', 'computedOffset'])
-    const root = from === 'document' ? null : document.querySelector(from)
-    if (from !== 'document' && root === null) return []
-    const animations = root === null ? document.getAnimations() : root.getAnimations({ subtree: true })
-    return animations.map((animation) => {
-      const timing = animation.effect?.getTiming()
-      const properties = new Set<string>()
-      for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
-        for (const key of Object.keys(frame)) if (!SKIP.has(key)) properties.add(key)
-      }
-      const effect = animation.effect
-      const target = effect instanceof KeyframeEffect ? (effect.target?.tagName.toLowerCase() ?? '') : ''
-      return {
-        name: animation instanceof CSSAnimation ? animation.animationName : animation.id,
-        duration: Number(timing?.duration),
-        delay: Number(timing?.delay),
-        properties: [...properties].toSorted(),
-        target,
-      }
-    })
+    const read = (): Moving[] => {
+      const SKIP = new Set(['offset', 'easing', 'composite', 'computedOffset'])
+      const root = from === 'document' ? null : document.querySelector(from)
+      if (from !== 'document' && root === null) return []
+      const animations = root === null ? document.getAnimations() : root.getAnimations({ subtree: true })
+      return animations.map((animation) => {
+        const timing = animation.effect?.getTiming()
+        const properties = new Set<string>()
+        for (const frame of animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []) {
+          for (const key of Object.keys(frame)) if (!SKIP.has(key)) properties.add(key)
+        }
+        const effect = animation.effect
+        const target = effect instanceof KeyframeEffect ? (effect.target?.tagName.toLowerCase() ?? '') : ''
+        return {
+          name: animation instanceof CSSAnimation ? animation.animationName : animation.id,
+          duration: Number(timing?.duration),
+          delay: Number(timing?.delay),
+          properties: [...properties].toSorted(),
+          target,
+        }
+      })
+    }
+    if (element instanceof HTMLElement) {
+      element.focus()
+      element.click()
+    }
+    const deadline = performance.now() + 2000
+    while (performance.now() < deadline) {
+      await new Promise((done) => requestAnimationFrame(done))
+      if (document.querySelector('[data-screen-loading]') !== null) continue
+      if (from === 'dialog[open]' && document.querySelector('dialog[open]') === null) continue
+      const found = read()
+      if (found.length > 0) return found
+    }
+    return read()
   }, scope)
 }
 
@@ -612,8 +624,8 @@ test.describe('Light keeps to fades', () => {
       await chooseMotion(page, label)
       await page.mouse.move(1, 1)
       await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-      await openAbout(page)
-      const opened = (await movingOf(page, 'dialog[open]')).filter((one) => one.name === name)
+      const opened = (await clickAndMoving(aboutButton(page), 'dialog[open]')).filter((one) => one.name === name)
+      await expect(aboutDialog(page)).toBeVisible()
       // The dialog itself and, with it, its backdrop: both are the same animation of the same length.
       expect(opened.length, label).toBeGreaterThanOrEqual(1)
       for (const one of opened) expect(one.duration, label).toBe(duration)

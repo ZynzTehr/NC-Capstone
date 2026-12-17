@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { POSES } from '../src/ui/wren/wren-avatar.tsx'
 
 const source = readFileSync('src/ui/wren/wren-avatar.tsx', 'utf8')
-const sheet = readFileSync('src/ui/wren/wren.module.css', 'utf8')
+const sheet = readFileSync('src/ui/wren/wren-trigger.module.css', 'utf8')
 
 describe('the drawing of Wren', () => {
   test('there are six poses, each named in the drawing', () => {

@@ -1,10 +1,60 @@
-// src/ui/wren/answers/paper.ts
-// The entries of ticket 58's Answers tables for the week sheet, the sheet preview, Copy by hand, Continue and Clear, and the four of stage answers-2 (phone, PDF, no printer, the code), which also reach the money picture and the request. Words only: no figure, no date, no outside rule.
+// src/ui/wren/knowledge/paper.ts
+// Unified Week sheet, Print, PDF, Blank sheet, Copy by hand, Continue my work, QR code, and Clear topics.
 import type { Entry } from './types'
 
 export const PAPER_ENTRIES: readonly Entry[] = [
   {
+    id: 'W08',
+    category: 'paper',
+    screens: ['start'],
+    chip: 'What is Continue my work?',
+    answer: [
+      'If you have a sheet this site printed for you, type its numbered values in here. The page then picks up where the sheet left off.',
+      'The site does not keep your work, so the sheet is how you continue.',
+    ],
+    callout: 'Use this with a printed sheet.',
+    target: 'start-continue',
+    keywords: [
+      'continue',
+      'continue my work',
+      'open a saved plan',
+      'how do i open a saved plan',
+      'load my plan',
+      'return to my plan',
+      'reopen my plan',
+      'come back',
+      'printed sheet',
+      'pick up',
+      'resume',
+      'lost my work',
+    ],
+    broad: ['reopen'],
+    names: [],
+  },
+  {
+    id: 'W10',
+    category: 'paper',
+    screens: ['start'],
+    chip: 'What is the blank week sheet?',
+    answer: ['A paper sheet with empty boxes. Print it and fill it in by hand. Nothing is typed into this site.'],
+    callout: 'Print a blank sheet here.',
+    target: 'start-blank-sheet',
+    keywords: [
+      'blank sheet',
+      'blank',
+      'print',
+      'paper',
+      'by hand',
+      'no computer',
+      'blank week sheet',
+      'blank worksheet',
+    ],
+    broad: ['worksheet'],
+    names: [],
+  },
+  {
     id: 'W45',
+    category: 'paper',
     screens: ['week-sheet'],
     chip: 'What is on my week sheet?',
     answer: [
@@ -29,6 +79,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W46',
+    category: 'paper',
     screens: ['week-sheet', 'sheet'],
     chip: 'How do I print it?',
     answer: ['Press Print this sheet. If nothing printed, your work is still here.'],
@@ -39,6 +90,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W47',
+    category: 'paper',
     screens: ['week-sheet', 'sheet', 'copy', 'continue', 'clear'],
     chip: 'How do I come back to my work?',
     answer: [
@@ -51,6 +103,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W48',
+    category: 'paper',
     screens: ['sheet'],
     chip: 'What am I looking at?',
     answer: ['This is what the printer gets. Press Print this sheet to print it.'],
@@ -61,6 +114,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W49',
+    category: 'paper',
     screens: ['copy'],
     chip: 'What is Copy by hand?',
     answer: ['Copy these lines onto paper if you cannot print. The rest of the sheet can be copied from its preview.'],
@@ -71,6 +125,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W50',
+    category: 'paper',
     screens: ['continue'],
     chip: 'How do I use my sheet here?',
     answer: [
@@ -83,6 +138,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W51',
+    category: 'paper',
     screens: ['continue'],
     chip: 'What are the New value columns?',
     answer: [
@@ -96,6 +152,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W52',
+    category: 'paper',
     screens: ['clear'],
     chip: 'What does Clear my work do?',
     answer: [
@@ -107,19 +164,16 @@ export const PAPER_ENTRIES: readonly Entry[] = [
     keywords: ['clear', 'clear my work', 'delete', 'erase', 'start over', 'remove my work'],
     names: [],
   },
-  // The four answers the owner approved on 2026-12-08 (ticket 58, stage answers-2). W59 to W69 are kept: W61 to W67 are the credit
-  // entries of stage F. W47 and W50 name the words of the code and Scan a code, and keep the numbered values as the second way; W73 is the entry for the code.
   {
     id: 'W70',
+    category: 'paper',
     screens: ['continue', 'picture'],
     chip: 'How do I move my work to my phone?',
     answer: [
       'On your phone, open this site and choose Continue my work, then Scan a code. Point it at the square on this screen or your sheet.',
     ],
     callout: 'Press this to scan a code.',
-    // The money picture has no target: the code card's square is not pressed, and no approved line fits it.
     target: { continue: 'continue-scan' },
-    // Phrases, not single words: a bare move, transfer or phone took other entries' questions (moving a cost, a bank transfer).
     keywords: [
       'get this on my phone',
       'to my phone',
@@ -135,6 +189,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W71',
+    category: 'paper',
     screens: ['week-sheet', 'sheet'],
     chip: 'How do I save it as a PDF?',
     answer: [
@@ -147,6 +202,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W72',
+    category: 'paper',
     screens: ['week-sheet', 'sheet', 'copy'],
     chip: "I don't have a printer",
     answer: ['At a library, ask a library worker to help you print. Or use Copy by hand to write the lines down.'],
@@ -166,6 +222,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W73',
+    category: 'paper',
     screens: ['continue'],
     chip: 'How do I use my code?',
     answer: [
@@ -191,6 +248,7 @@ export const PAPER_ENTRIES: readonly Entry[] = [
   },
   {
     id: 'W74',
+    category: 'paper',
     screens: ['continue'],
     chip: "My code won't work",
     answer: [
@@ -216,5 +274,57 @@ export const PAPER_ENTRIES: readonly Entry[] = [
       'typo',
     ],
     names: ['Add another line', 'Scan a code'],
+  },
+  {
+    id: 'P-HANDWRITTEN',
+    category: 'paper',
+    screens: ['continue', 'start'],
+    chip: 'Using a handwritten plan',
+    answer: [
+      'Choose Continue my work or Enter money and costs, then enter what you have today and only the bills still due. You do not need to re-enter older paid costs.',
+    ],
+    callout: null,
+    target: null,
+    keywords: [
+      'how do i use a handwritten plan',
+      'handwritten',
+      'hand written',
+      'by hand plan',
+      'paper plan',
+      'wrote it down',
+      'wrote my plan',
+    ],
+    broad: ['paper copy'],
+    actions: ['cn', 'en'],
+    names: [],
+  },
+  {
+    id: 'P-BLANK-HOW',
+    category: 'paper',
+    screens: ['start', 'sheet', 'copy'],
+    chip: 'How to use the blank worksheet',
+    answer: [
+      'Write what you can spend today at the top of the sheet. Each day, add money you received and subtract costs, then carry what is left to the next day.',
+    ],
+    callout: null,
+    target: null,
+    keywords: ['how do i use this sheet', 'how do i use the worksheet', 'daily balance'],
+    actions: ['ws'],
+    names: [],
+  },
+  {
+    id: 'P-QR-CONTENTS',
+    category: 'paper',
+    screens: ['continue', 'picture', 'week-sheet'],
+    chip: 'What is in the QR code?',
+    answer: [
+      'The square holds your plan numbers and notes so you can reopen them under Continue my work with Scan a code. Keep it private, just like a printed sheet.',
+    ],
+    callout: null,
+    target: null,
+    keywords: ['whats in the qr code', 'what is in the qr code', 'saved code'],
+    broad: ['square'],
+    actions: ['cn'],
+    names: [],
   },
 ]

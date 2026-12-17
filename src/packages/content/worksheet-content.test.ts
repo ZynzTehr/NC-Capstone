@@ -106,8 +106,9 @@ describe('assistanceWorksheet', () => {
       'jpy8',
       'release-pay',
       'assistance-worksheet',
+      'human-help',
     ])
-    expect(ids).toHaveLength(72)
+    expect(ids).toHaveLength(73)
     const found = register.find((record) => record.id === 'assistance-worksheet')
     expect(found).toMatchObject({
       kind: 'worksheet',

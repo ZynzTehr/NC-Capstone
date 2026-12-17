@@ -145,6 +145,12 @@ const ADDRESSES_CARD_GUIDE = [
   'https://juicefin.com/wp-content/uploads/2025/12/JPY8-11122025-002.pdf',
   'https://releasepay.com/',
 ]
+const ADDRESSES_HUMAN_HELP = [
+  'https://www.211.org/',
+  'https://www.lawhelp.org/',
+  'https://www.lawhelpca.org/',
+  'https://www.nfcc.org/',
+]
 const CHOOSER_LINE_ONE = 'Open the USAGov state agency directory. Local steps are not reviewed here.'
 const CHOOSER_LINE_TWO = 'This choice is for places outside California.'
 
@@ -174,11 +180,15 @@ describe('the shipped register', () => {
       'jpy8',
       'release-pay',
       'assistance-worksheet',
+      'human-help',
     ])
-    expect(ids).toHaveLength(72)
+    expect(ids).toHaveLength(73)
     for (const record of register) {
       const entryOnly =
-        record.id === 'somewhere-else' || record.id === 'hardship-request' || record.id === 'assistance-worksheet'
+        record.id === 'somewhere-else' ||
+        record.id === 'hardship-request' ||
+        record.id === 'assistance-worksheet' ||
+        record.id === 'human-help'
       expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
       expect(record.status, record.id).toBe(entryOnly ? 'directoryEntry' : 'currentGuidance')
     }
@@ -199,6 +209,7 @@ describe('the shipped register', () => {
       'jpy8-agreement',
       'release-pay-site',
       'state-directory',
+      'united-way-211',
     ])
   })
 
@@ -225,9 +236,10 @@ describe('the shipped register', () => {
         ...ADDRESSES_HARDSHIP,
         ...ADDRESSES_CARD_GUIDE,
         ADDRESS_DIRECTORY,
+        ...ADDRESSES_HUMAN_HELP,
       ].toSorted(),
     )
-    expect(new Set(addresses).size).toBe(11)
+    expect(new Set(addresses).size).toBe(15)
     expect(validateRegister(register)).toEqual([])
   })
 
@@ -270,7 +282,7 @@ describe('the shipped register', () => {
       '',
     )
     expect(texts.length).toBeGreaterThan(5)
-    for (const text of texts) expect(text.replaceAll(/jpy8/gi, ''), text).not.toMatch(/\d/)
+    for (const text of texts) expect(text.replaceAll(/jpy8|211/gi, ''), text).not.toMatch(/\d/)
   })
 
   test('RG6 no county repeats the phone, mail or fax value of another, except the state line', () => {

@@ -3,7 +3,7 @@
 // Stage F of ticket 58 places the six credit-word targets and "?" marks when creditReader(today) is ready (decision 21).
 import type { ReactElement } from 'react'
 import type { CreditReaderView } from '../../../packages/content/index'
-import { CREDIT_WORD_IDS } from '../../wren/answers'
+import { CREDIT_WORD_IDS } from '../../wren/credit-word-ids'
 import { HelpMark } from '../../wren/help-mark'
 import { helpAttr } from '../../wren/targets'
 import styles from './credit.module.css'
