@@ -219,7 +219,10 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((item) => {
     const path = join(dir, item.name)
     if (item.isDirectory()) return sourceFiles(path)
-    return /\.(ts|tsx)$/.test(item.name) && !/\.(test|spec)\./.test(item.name) && !item.name.startsWith('zz-planted')
+    return /\.(ts|tsx)$/.test(item.name) &&
+      !/\.(test|spec)\./.test(item.name) &&
+      !item.name.startsWith('zz-planted') &&
+      !/[-.]planted\./.test(item.name)
       ? [path]
       : []
   })

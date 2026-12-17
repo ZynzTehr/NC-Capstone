@@ -7,7 +7,11 @@ import { describe, expect, test } from 'vite-plus/test'
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? walk(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`],
+    entry.isDirectory()
+      ? walk(`${dir}/${entry.name}`)
+      : /zz-planted[-.]|[-.]planted\./.test(entry.name)
+        ? []
+        : [`${dir}/${entry.name}`],
   )
 }
 

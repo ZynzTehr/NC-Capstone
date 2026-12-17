@@ -1,5 +1,8 @@
 // scripts/source-bans.ts
-// The bans that Oxlint cannot hold, read from raw text. A banned form inside a comment or a string also fails.
+// Non-AST privacy, DOM-mutation, CSS, import-boundary, and E2E-fixture bans.
+// Bare global/property bans (localStorage, sessionStorage, indexedDB, caches, cookieStore, fetch, XHR, WebSocket,
+// FontFace, clientInformation, history, location, navigation, eval, Function, document.write, DOMParser, postMessage)
+// are enforced at the AST level by Oxlint in vite.config.ts and verified by scripts/planted-violations.test.ts.
 import { posix } from 'node:path'
 
 export type BanHit = { id: string; path: string; line: number; text: string }
@@ -92,9 +95,8 @@ const SCAN_PANEL = 'src/features/resume/scan-panel.tsx'
 const LAZY_LOADERS = new Set(['src/app/screens.ts', 'src/features/wren/wren.tsx'])
 
 const RULES: Rule[] = [
-  { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE, skip: (path) => path === PRIVATE_SAVE_FILE },
-  // In the single encrypted-save adapter, localStorage may be named only as a bare identifier calling getItem, setItem, or
-  // removeItem on the single constant key PRIVATE_PLAN_KEY. clear(), dynamic keys, brackets, holders, aliasing and escapes fail.
+  // In the single encrypted-save adapter (where Oxlint lifts bare localStorage), hold localStorage strictly to
+  // getItem / setItem / removeItem on the single constant key PRIVATE_PLAN_KEY.
   {
     id: 'B1',
     patterns: [
@@ -105,51 +107,15 @@ const RULES: Rule[] = [
     kinds: CODE,
     only: (path) => path === PRIVATE_SAVE_FILE,
   },
-  { id: 'B2', patterns: [/\bsessionStorage\b/], kinds: CODE },
-  { id: 'B3', patterns: [/\bindexedDB\b/], kinds: CODE },
-  { id: 'B5', patterns: [/\bcaches\b/], kinds: CODE },
-  { id: 'B6', patterns: [/\bcookieStore\b/], kinds: CODE },
-  {
-    id: 'B8',
-    patterns: [
-      /(?<![\w$.])fetch\s*\(/,
-      /\b(XMLHttpRequest|WebSocket|EventSource|WebTransport|RTCPeerConnection|SharedWorker|MessageChannel|DOMParser|ReportingObserver)\b/,
-      /\bnew\s+(Worker|Audio)\b/,
-      /(?<![\w$.])(postMessage|Audio)\s*\(/,
-    ],
-    kinds: CODE,
-  },
-  {
-    id: 'B31',
-    patterns: [/\bFontFace\b/],
-    kinds: CODE,
-  },
-  // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
-  // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
-  // blocking side: that whole-file form reads raw text, so a sentence that ends a line with "navigator." and is followed by a line
-  // that starts with a letter is a hit too. Reword the sentence; the per-line forms are not loosened to spare it.
+  // Arbitrary-object .navigator / ['navigator'] / .sendBeacon outside NAVIGATOR_FILES (bare navigator is held by Oxlint).
   {
     id: 'B17',
-    patterns: [/\b(navigator|sendBeacon)(\.(?=[A-Za-z_$])|\?\.|\[)/, /=\s*(navigator|sendBeacon)\b/, /\bsendBeacon\(/],
-    across: [/\bnavigator[ \t]*\.[ \t]*\r?\n\s*[A-Za-z_$]/, /\bnavigator[ \t]*\r?\n\s*(?:\?\.|\.(?=[A-Za-z_$])|\[)/],
-    kinds: CODE,
-    skip: hasNavigatorRow,
-  },
-  // navigator read as a property of any other value (an event's target cast to Window, a function's result, an object's field) or
-  // by its name as a key: outside the table it is a hit, whatever holds it, and read across lines (the tier 3 review of ticket 62
-  // stage 2, finding F1). The table files have their own rule for the same forms.
-  {
-    id: 'B17',
-    patterns: [/\[\s*["'\x60]navigator["'\x60]\s*\]/],
+    patterns: [/\bsendBeacon\s*\(/, /\bsendBeacon\b\s*(?:\?\.|\.|\[)/, /\[\s*["'\x60]navigator["'\x60]\s*\]/],
     across: [/\.\s*navigator\b/],
     kinds: CODE,
     skip: hasNavigatorRow,
   },
   ...NAVIGATOR_FILE_RULES,
-  // clientInformation is the same object as navigator under another name (lib.dom declares it as a Navigator; Chromium, WebKit and
-  // Firefox set window.clientInformation to navigator), so the word is a hit in every file, the files of the table included. A word
-  // in authored text is not code and stays free.
-  { id: 'B17', patterns: [/\bclientInformation\b/], kinds: CODE },
   { id: 'B22', patterns: [/\.cookie\b/, /\[\s*["']cookie["']\s*\]/], kinds: CODE },
   {
     id: 'B23',
@@ -167,21 +133,13 @@ const RULES: Rule[] = [
   },
   {
     id: 'B44',
-    patterns: [
-      ASCII_UNICODE_ESCAPE,
-      /\b(top|parent)\s*\.\s*(localStorage|sessionStorage|indexedDB|caches|cookieStore|navigator|history|location|document|name|open|fetch)\b/,
-      /\b(top|parent)\s*\[\s*["'\x60]/,
-    ],
+    patterns: [ASCII_UNICODE_ESCAPE, /\b(top|parent)\s*\[\s*["'\x60]/],
     across: [/\b(window|self|globalThis|frames|document)\s*\[/],
     kinds: CODE,
   },
   {
-    // A holder of the globals behind a type assertion, in every file, the shell and the two navigator files included: a cast
-    // hides the holder from the dot and bracket forms above, and a key built from pieces (`['navi' + 'gator']`) hides the name
-    // from every other row. Read across lines, because the formatter can put the holder and its `as` on lines of their own.
     id: 'B44',
     patterns: [/\b(window|self|globalThis|top|parent|frames|document)\s*!(?!=)/],
-    // Only where code puts a value (after a bracket, an equals sign, a comma, return, or logical operators), so prose in comments is not a hit.
     across: [
       /(?:[(=,]|\breturn\b|&&|\|\||\?\?)\s*(window|self|globalThis|top|parent|frames|document)\s+(?:as|satisfies)\b/,
       /\(\s*(?:[^()]*?(?:&&|\|\||\?\?)\s*)?(window|self|globalThis|top|parent|frames|document)\s*\)\s+(?:as|satisfies)\b/,
@@ -189,14 +147,8 @@ const RULES: Rule[] = [
     kinds: CODE,
   },
   {
-    // A holder of the globals handed on as a value, in every file, the table files included (the tier 3 review of ticket 62 stage
-    // 2, finding F2): returned, put in an array or an object, chosen by a condition, spread, or assigned across lines. Once a holder
-    // is a plain value, a key built from pieces reaches any global with no name to match. A holder followed by a dot is a property
-    // read, which the rows above judge; a key named window (the forecast's length in days) is not the global. Anything cast to
-    // Window or to the type of a holder is a hit for the same reason. Building code from text (eval, Function, a constructor) is a
-    // hit too: the policy blocks it on the live site, and this keeps it out of the source as well (finding F4).
     id: 'B44',
-    patterns: [/\beval\s*\(/, /\bnew\s+Function\b/, /(?<![\w$.])Function\s*\(/, /\.\s*constructor\s*\(/],
+    patterns: [/\.\s*constructor\s*\(/],
     across: [/\bas\s+(?:Window\b|typeof\s+(?:globalThis|window|self)\b)/],
     kinds: CODE,
   },
@@ -269,10 +221,7 @@ const RULES: Rule[] = [
   { id: 'B28', patterns: [/["']use server["']/, /\b(action|formAction|method)=["'{]/, /\.submit\s*\(/], kinds: CODE },
   {
     id: 'B29',
-    patterns: [
-      /\b(innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|srcdoc|srcDoc)\b/,
-      /\bdocument\s*\.\s*write(ln)?\b/,
-    ],
+    patterns: [/\b(innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|srcdoc|srcDoc)\b/],
     kinds: CODE,
   },
   {
@@ -347,11 +296,11 @@ const RULES: Rule[] = [
   },
   { id: 'B40', patterns: [/\b(oxlint|eslint)-disable/], kinds: BOTH },
   // Ticket 37 (row S3): ban hand-built markup, DOM parsing, risky attribute writes and cross-window messages.
-  // Narrowed strictly per-file around the audited inert uses already in src/ (canvas in camera.ts, literal data-*/aria-* setAttribute).
+  // (DOMParser, postMessage, MessageChannel are held by Oxlint AST; this keeps DOM-method and attribute bans.)
   {
     id: 'B47',
     patterns: [
-      /\b(createElementNS|createContextualFragment|DOMParser|parseFromString|setHTML|setHTMLUnsafe|parseHTMLUnsafe|XSLTProcessor|importNode|adoptNode|postMessage|MessageChannel|onmessage)\b/,
+      /\b(createElementNS|createContextualFragment|parseFromString|setHTML|setHTMLUnsafe|parseHTMLUnsafe|XSLTProcessor|importNode|adoptNode|onmessage)\b/,
     ],
     across: [
       /\.(setAttributeNS|setAttributeNode|insertAdjacentElement|appendChild|replaceChild|insertBefore|replaceWith|prepend|cloneNode)\s*\(/,
@@ -510,19 +459,12 @@ function importProblems(path: string, text: string): { id: string; specifier: st
   return problems
 }
 
-const ADDRESS_FORMS = [
-  /\b(history|location|navigation)(\.(?!(?:test\.)?tsx?\b)(?=[A-Za-z_$])|\?\.|\[)/,
-  /=\s*(history|location|navigation)\b/,
-  /\{[^}]*\}\s*=\s*(history|location|navigation)\b/,
-  /\.\s*(history|location|navigation)\s*(\.(?=[A-Za-z_$])|\?\.|\[|=(?!=))/,
-]
 const tokens = (names: string): RegExp => new RegExp(`(?<![\\w$/.-])(${names})\\b(?!\\.(?:test\\.)?tsx?\\b)`, 'g')
 
-/** Every ban the scan holds that this file breaks. path is relative to the repository root, with forward slashes. */
+/** Every non-AST ban the scan holds that this file breaks. path is relative to the repository root, with forward slashes. */
 export function findBans(path: string, text: string): BanHit[] {
   const kindOrOther = kindOf(path)
   if (kindOrOther === null) return []
-  // A file type the scan does not know fails closed, and is read as code as well.
   const kind = kindOrOther === 'other' ? 'code' : kindOrOther
   const hits: BanHit[] = []
   const lines = text.split('\n')
@@ -548,13 +490,7 @@ export function findBans(path: string, text: string): BanHit[] {
   }
 
   const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
-  // The address tokens. A token in an import path or a file name (history.ts, '../app/history') is not a use.
-  if (kind === 'code' && !path.startsWith('src/app/')) {
-    // Code forms only: the global followed by a dot, a bracket or an optional chain, or assigned from.
-    lines.forEach((line, index) => {
-      if (ADDRESS_FORMS.some((pattern) => pattern.test(line))) hit('B34', index)
-    })
-  }
+  // Narrow path/method pins for history, location, navigation, and window inside src/app/ (outside src/app/, Oxlint bans them).
   if (kind === 'code' && path.startsWith('src/app/')) {
     const after = (match: RegExpMatchArray) => text.slice((match.index ?? 0) + match[0].length)
     for (const match of text.matchAll(tokens('history'))) {
@@ -630,20 +566,25 @@ export function testFileProblems(path: string, text: string): string[] {
   if (
     text.includes('autoCheck') &&
     path !== 'e2e/privacy-guard.ts' &&
-    path !== 'e2e/privacy-guard.spec.ts' &&
-    path !== 'e2e/pen-policy.spec.ts'
+    path !== 'e2e/11-privacy-security-and-a11y.spec.ts'
   ) {
     problems.push(`T2 ${path}: autoCheck`)
   }
   if (
     text.includes('extraPaths') &&
-    !['e2e/privacy-guard.ts', 'e2e/privacy-guard.spec.ts', 'e2e/smoke.spec.ts'].includes(path)
+    ![
+      'e2e/privacy-guard.ts',
+      'e2e/01-cover-and-navigation.spec.ts',
+      'e2e/11-privacy-security-and-a11y.spec.ts',
+    ].includes(path)
   ) {
     problems.push(`T3 ${path}: extraPaths`)
   }
   if (
     text.includes('allowEncryptedSave') &&
-    !['e2e/privacy-guard.ts', 'e2e/privacy-guard.spec.ts', 'e2e/encrypted-save.spec.ts'].includes(path)
+    !['e2e/privacy-guard.ts', 'e2e/09-encrypted-save.spec.ts', 'e2e/11-privacy-security-and-a11y.spec.ts'].includes(
+      path,
+    )
   ) {
     problems.push(`T5 ${path}: allowEncryptedSave`)
   }

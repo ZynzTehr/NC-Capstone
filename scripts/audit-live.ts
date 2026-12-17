@@ -18,7 +18,9 @@ try {
       'test',
       '--project=chromium',
       '--project=webkit',
-      'e2e/privacy-audit.spec.ts',
+      'e2e/11-privacy-security-and-a11y.spec.ts',
+      '--grep',
+      '@live-audit',
     ],
     { stdio: 'inherit', env: { ...process.env, PRIVACY_AUDIT_URL: siteUrl } },
   )

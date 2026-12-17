@@ -1,4 +1,4 @@
-// e2e/card-bill-journey.spec.ts
+// e2e/05-hardship-request.spec.ts
 // Browser suite card-bill-journey: rows J1 to J29 (with J3b), K1, K2, L2 and P1 to P4 of ticket 19,
 // migrated to the third-build 3-step Credit Card Payments chapter (prepare -> script -> pending).
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
@@ -147,7 +147,7 @@ async function enterReneeBalancesAndEssentials(page: Page, cash = '150', card: s
   await submitEnter(page)
 }
 
-test('J1 to J6 Renee from Start: bill, pending, balances, proposed, confirmed, refused and food help', async ({
+test('J1 to J6 Renee from Start: bill, pending, balances, proposed, confirmed, refused and food help @fast', async ({
   page,
   a11y,
 }) => {

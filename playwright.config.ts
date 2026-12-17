@@ -11,10 +11,8 @@ if (liveUrl !== undefined && liveUrl !== siteUrl) {
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch:
-    liveUrl === undefined
-      ? '**/*.spec.ts'
-      : ['**/privacy-audit.spec.ts', '**/pen-policy.spec.ts', '**/pen-host.spec.ts'],
+  testMatch: liveUrl === undefined ? '**/*.spec.ts' : ['**/11-privacy-security-and-a11y.spec.ts'],
+  grep: liveUrl === undefined ? undefined : /@(?:live-audit|pen-live)/,
   outputDir: 'artifacts/test-results',
   fullyParallel: true,
   forbidOnly: true,
@@ -30,7 +28,9 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        launchOptions: { args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] },
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        },
       },
     },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },

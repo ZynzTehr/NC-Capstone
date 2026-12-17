@@ -1,4 +1,4 @@
-// e2e/credit.spec.ts
+// e2e/06-credit-and-identity.spec.ts
 // Browser suite credit: rows QS1 to QS6, RS1 to RS15, RD1 to RD4, CE1 to CE12 and PR1 to PR5 of ticket 57,
 // migrated to the third-build Credit & identity tabbed spread + step-by-step CreditRoute screens.
 import { name } from '../app.config.ts'
@@ -152,7 +152,7 @@ async function loadDana(page: Page, day = TODAY): Promise<void> {
   await expect(heading(page, CREDIT_HEADING)).toBeFocused()
 }
 
-test('QS1 and QS2 the credit topic opens Credit & identity with live tabs, sample report and page title', async ({
+test('QS1 and QS2 the credit topic opens Credit & identity with live tabs, sample report and page title @fast', async ({
   page,
   a11y,
 }) => {
@@ -191,7 +191,7 @@ test('QS4 each live tab opens its route at step 1 of its total, with focus on th
   await a11y.check('credit-route/empty')
 })
 
-test('RS1 to RS8 each live route is walked from step 1 to the done screen without a new history entry', async ({
+test('RS1 to RS8 each live route is walked from step 1 to the done screen without a new history entry @fast', async ({
   page,
   a11y,
 }) => {

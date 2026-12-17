@@ -10,7 +10,8 @@ import { shippedRegister } from '../src/content/shipped-register.ts'
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name)
-    return entry.isDirectory() ? walk(full) : [full.split('\\').join('/')]
+    if (entry.isDirectory()) return walk(full)
+    return /zz-planted[-.]|[-.]planted\./.test(entry.name) ? [] : [full.split('\\').join('/')]
   })
 }
 

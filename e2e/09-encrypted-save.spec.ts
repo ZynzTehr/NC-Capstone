@@ -1,4 +1,4 @@
-// e2e/encrypted-save.spec.ts
+// e2e/09-encrypted-save.spec.ts
 // Browser verification of consent-gated encrypted personal-device saving in Chromium and WebKit
 // (all 7 rows of docs/third-build/PRIVATE-SAVE.md + dirty-modal discard guard + shared-device print defaults).
 import { webcrypto } from 'node:crypto'
@@ -175,7 +175,7 @@ async function addPurchaseFromPlan(page: Page, amount: string): Promise<void> {
 }
 
 test.describe('row 1: zero storage reads and writes on all non-consent paths', () => {
-  test('default paths stay 100% memory-only with zero storage reads or writes and dirty-modal discard guard works', async ({
+  test('default paths stay 100% memory-only with zero storage reads or writes and dirty-modal discard guard works @fast', async ({
     page,
     guard,
     a11y,
@@ -295,7 +295,7 @@ test.describe('row 1: zero storage reads and writes on all non-consent paths', (
 test.describe('rows 2–7: authorized encrypted personal-device saving', () => {
   test.use({ allowEncryptedSave: true })
 
-  test('row 2: confirm and save with seeded data, edit twice with fresh IVs, decrypt and verify allowlist, clean reload, explicit unlock restores exact plan', async ({
+  test('row 2: confirm and save with seeded data, edit twice with fresh IVs, decrypt and verify allowlist, clean reload, explicit unlock restores exact plan @fast', async ({
     page,
     guard,
     a11y,

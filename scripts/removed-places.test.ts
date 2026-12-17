@@ -8,7 +8,11 @@ const OWN_FILE = 'scripts/removed-places.test.ts'
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? walk(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`],
+    entry.isDirectory()
+      ? walk(`${dir}/${entry.name}`)
+      : /zz-planted[-.]|[-.]planted\./.test(entry.name)
+        ? []
+        : [`${dir}/${entry.name}`],
   )
 }
 
@@ -38,8 +42,7 @@ const ASSERTS_ABSENCE = new Set([
   'src/sheets/county-card.test.ts',
   'src/sheets/route-card.test.ts',
   'scripts/county-card-addresses.test.ts',
-  'e2e/assistance-worksheet.spec.ts',
-  'e2e/food-california.spec.ts',
+  'e2e/04-food-assistance.spec.ts',
 ])
 
 function matches(text: string): string[] {

@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - second-build
   pull_request:
     branches:
       - main
@@ -32,7 +31,7 @@ jobs:
       - name: Set up project
         uses: ./.github/actions/setup-project
         with:
-          cache-save: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') }}
+          cache-save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Lint and typecheck
         run: |
@@ -44,18 +43,73 @@ jobs:
           set -euo pipefail
           vp test run
 
-      - name: Build and verify static export
+      - name: Build and verify static exports
         run: |
           set -euo pipefail
           vp run build
           vp run build:withdrawn
           vp run check:export
 
+      - name: Upload built exports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-exports-${{ github.run_id }}
+          path: |
+            out
+            artifacts/withdrawn-export
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e-fast:
+    name: E2E Chromium fast PR gate
+    if: github.event_name == 'pull_request'
+    needs: lint-unit-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up project
+        uses: ./.github/actions/setup-project
+        with:
+          cache-save: 'false'
+
+      - name: Set up Chromium
+        uses: ./.github/actions/setup-playwright
+        with:
+          browsers: chromium
+          cache-tag: chromium
+          save-cache: 'false'
+
+      - name: Download built exports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-exports-${{ github.run_id }}
+
+      - name: Run fast Chromium suite
+        run: |
+          set -euo pipefail
+          vp exec playwright test --project=chromium --grep @fast
+
+      - name: Upload failure traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-fast-${{ github.run_id }}
+          path: artifacts/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   e2e-chromium:
     name: E2E Chromium (${{ matrix.shard }}/3)
+    if: github.event_name != 'pull_request'
     needs: lint-unit-build
-    runs-on: macos-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -70,23 +124,22 @@ jobs:
       - name: Set up project
         uses: ./.github/actions/setup-project
         with:
-          cache-save: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') && matrix.shard == 1 }}
+          cache-save: 'false'
 
       - name: Set up Chromium
         uses: ./.github/actions/setup-playwright
         with:
           browsers: chromium
           cache-tag: chromium
-          save-cache: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') && matrix.shard == 1 }}
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.shard == 1 }}
 
-      - name: Build static exports
-        run: |
-          set -euo pipefail
-          vp run build
-          vp run build:withdrawn
+      - name: Download built exports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-exports-${{ github.run_id }}
 
       - name: Run Chromium E2E shard
-        timeout-minutes: 35
+        timeout-minutes: 25
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -113,6 +166,7 @@ jobs:
 
   a11y-verify:
     name: Verify accessibility coverage
+    if: github.event_name != 'pull_request'
     needs: e2e-chromium
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -149,6 +203,7 @@ jobs:
 
   e2e-webkit:
     name: E2E WebKit (${{ matrix.shard }}/3)
+    if: github.event_name != 'pull_request'
     needs: lint-unit-build
     runs-on: macos-latest
     timeout-minutes: 40
@@ -165,19 +220,20 @@ jobs:
 
       - name: Set up project
         uses: ./.github/actions/setup-project
+        with:
+          cache-save: 'false'
 
       - name: Set up WebKit
         uses: ./.github/actions/setup-playwright
         with:
           browsers: webkit
           cache-tag: webkit
-          save-cache: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/second-build') && matrix.shard == 1 }}
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.shard == 1 }}
 
-      - name: Build static exports
-        run: |
-          set -euo pipefail
-          vp run build
-          vp run build:withdrawn
+      - name: Download built exports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-exports-${{ github.run_id }}
 
       - name: Run WebKit E2E shard
         timeout-minutes: 35

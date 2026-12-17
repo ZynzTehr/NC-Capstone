@@ -44,25 +44,23 @@ describe('audit-live-checks', () => {
     expect(`${run.stdout}${run.stderr}`).toContain('PRIVACY_AUDIT_URL')
   })
 
-  test('L6 the config accepts siteUrl and lists the audit file', () => {
-    const run = listTests(siteUrl, 'e2e/privacy-audit.spec.ts')
+  test('L6 the config accepts siteUrl and lists the live-audit block', () => {
+    const run = listTests(siteUrl, 'e2e/11-privacy-security-and-a11y.spec.ts', '--grep', '@live-audit')
     expect(run.status).toBe(0)
-    expect(run.stdout).toContain('privacy-audit.spec.ts')
+    expect(run.stdout).toContain('11-privacy-security-and-a11y.spec.ts')
+    expect(run.stdout).toContain('privacy-audit @live-audit')
+    expect(run.stdout).not.toContain('privacy-guard')
   })
 
-  test('L7 with the variable set only the three live-safe suites are matched', () => {
+  test('L7 with the variable set only the three live-safe blocks in suite 11 are matched', () => {
     const run = listTests(siteUrl)
     expect(run.status).toBe(0)
-    expect(run.stdout).toContain('privacy-audit.spec.ts')
-    expect(run.stdout).toContain('pen-policy.spec.ts')
-    expect(run.stdout).toContain('pen-host.spec.ts')
-    expect(run.stdout).not.toContain('privacy-guard.spec.ts')
-    expect(run.stdout).not.toContain('pen-injection.spec.ts')
+    expect(run.stdout).toContain('privacy-audit @live-audit')
+    expect(run.stdout).toContain('pen-policy @pen-live')
+    expect(run.stdout).toContain('pen-host @pen-live')
+    expect(run.stdout).not.toContain('privacy-guard')
+    expect(run.stdout).not.toContain('pen-injection')
     const files = new Set([...run.stdout.matchAll(/[\w-]+\.spec\.ts/g)].map((match) => match[0]))
-    expect([...files].toSorted((a, b) => a.localeCompare(b))).toEqual([
-      'pen-host.spec.ts',
-      'pen-policy.spec.ts',
-      'privacy-audit.spec.ts',
-    ])
+    expect([...files].toSorted((a, b) => a.localeCompare(b))).toEqual(['11-privacy-security-and-a11y.spec.ts'])
   })
 })

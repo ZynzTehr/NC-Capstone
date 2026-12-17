@@ -19,8 +19,9 @@ try {
       'test',
       '--project=chromium',
       '--project=webkit',
-      'e2e/pen-policy.spec.ts',
-      'e2e/pen-host.spec.ts',
+      'e2e/11-privacy-security-and-a11y.spec.ts',
+      '--grep',
+      '@pen-live',
     ],
     { stdio: 'inherit', env: { ...process.env, PRIVACY_AUDIT_URL: siteUrl } },
   )
