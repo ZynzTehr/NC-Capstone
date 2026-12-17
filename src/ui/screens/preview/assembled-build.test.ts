@@ -35,7 +35,6 @@ import { footerRoom, footerText } from '../../parts/footer-text'
 import { createCardBillHolder } from '../../shell/card-bill-slot'
 import { createContinueHolder } from '../../shell/continue-slot'
 import { createEntryHolder } from '../../shell/entry-slot'
-import { createGuidedHolder } from '../../shell/guided-slot'
 import { dropWork } from '../../shell/memory'
 import { createQuestionHolder } from '../../shell/question-slot'
 import { createUpdateHolder } from '../../shell/update-slot'
@@ -45,7 +44,6 @@ import { billOf, modeOf } from '../card-bill/card-bill-state'
 import { clearWork } from '../clear/clear-work'
 import { newContinueDraft } from '../continue/continue-form'
 import { submitEntry, toEntryDraft, type EntryDraft } from '../enter/entry-form'
-import { emptyAnswers } from '../guided/guided-form'
 import { newUpdateDraft } from '../update/update-form'
 import { sectionOptionsFor, startSectionsFor } from '../week-sheet/section-options'
 import { buildSheet } from './build-sheet'
@@ -527,11 +525,10 @@ const make = () => {
   const entry = createEntryHolder()
   const continueDraft = createContinueHolder()
   const update = createUpdateHolder()
-  const guided = createGuidedHolder()
   const cardBill = createCardBillHolder()
   const question = createQuestionHolder()
   const wren = createWrenHolder()
-  return { entry, continueDraft, update, guided, cardBill, question, wren }
+  return { entry, continueDraft, update, cardBill, question, wren }
 }
 
 describe('assembled build, the entry and the screens that read the session', () => {
@@ -601,14 +598,13 @@ describe('assembled build, the entry and the screens that read the session', () 
     expect(forecast(refused)).toEqual(forecast(original))
   })
 
-  test('U19 Clear my work, a hidden page and a restored page empty all seven holders of unsaved typing, each alone and all together', () => {
+  test('U19 Clear my work, a hidden page and a restored page empty all six holders of unsaved typing, each alone and all together', () => {
     const write = {
       entry: (h: ReturnType<typeof make>) =>
         h.entry.write({ draft: toEntryDraft(emptySession, '2026-12-01'), session: emptySession, added: 0 }),
       continueDraft: (h: ReturnType<typeof make>) => h.continueDraft.write({ draft: newContinueDraft(), stored: null }),
       update: (h: ReturnType<typeof make>) =>
         h.update.write({ draft: newUpdateDraft(danaExampleSession, '2026-12-07'), session: danaExampleSession }),
-      guided: (h: ReturnType<typeof make>) => h.guided.write({ answers: emptyAnswers(), step: 2 }),
       cardBillDraft: (h: ReturnType<typeof make>) =>
         h.cardBill.writeDraft({ draft: toCardBillDraft(emptySession, null), session: emptySession }),
       cardBillWording: (h: ReturnType<typeof make>) =>
@@ -620,7 +616,6 @@ describe('assembled build, the entry and the screens that read the session', () 
       entry: h.entry.read() !== null,
       continueDraft: h.continueDraft.holds(),
       update: h.update.holds(),
-      guided: h.guided.holds(),
       cardBill: h.cardBill.holds(),
       question: h.question.holds(),
       wren: h.wren.read().log.length > 0,
@@ -631,7 +626,6 @@ describe('assembled build, the entry and the screens that read the session', () 
       entry: true,
       continueDraft: true,
       update: true,
-      guided: true,
       cardBill: true,
       question: true,
       wren: true,
@@ -641,7 +635,6 @@ describe('assembled build, the entry and the screens that read the session', () 
       entry: false,
       continueDraft: false,
       update: false,
-      guided: false,
       cardBill: false,
       question: false,
       wren: false,

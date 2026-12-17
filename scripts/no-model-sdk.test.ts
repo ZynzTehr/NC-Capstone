@@ -4,13 +4,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 
-// Ticket 59 stage B: gsap (ScrollTrigger ships inside it) for the opening page's film, approved by the owner by name on
-// 2026-12-06 ("assets and libraries.. you can bring this into the app itself too") and recorded in the ticket's Comments. It
-// loads only in the landing's motion chunk, and scripts/source-bans.ts lets only that one file import it.
 // Ticket 60 stage D (the owner's word of 2026-12-08, "yes, build stage D"): qrcode (MIT) draws the resume code's square and
-// jsqr (Apache-2.0) reads it from the camera. qrcode is in the first load, only its encoder; jsqr loads on the press of Scan a
-// code, by a dynamic import in one file. scripts/source-bans.ts lets only the named files import either.
-const RUNTIME = ['react', 'react-dom', 'gsap', 'qrcode', 'jsqr']
+// jsqr (Apache-2.0) reads it from the camera. scripts/source-bans.ts lets only the named files import either.
+const RUNTIME = ['react', 'react-dom', 'qrcode', 'jsqr']
 const DEVELOPMENT = [
   'vite-plus',
   '@vitejs/plugin-react',
@@ -20,9 +16,6 @@ const DEVELOPMENT = [
   '@types/react-dom',
   '@playwright/test',
   '@axe-core/playwright',
-  // Record 0003: Tailwind for layout scaffolding, approved by the owner on 2026-12-05.
-  'tailwindcss',
-  '@tailwindcss/vite',
 ]
 const MODEL_PACKAGES = [
   'openai',

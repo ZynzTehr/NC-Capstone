@@ -7,10 +7,11 @@ import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING } from './support/a11y-states.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const ROUTES_HEADING = 'Help with essentials.'
 const FOOD_HEADING = 'Start food assistance.'
 const DIRECTORY = 'https://www.usa.gov/state-social-services'

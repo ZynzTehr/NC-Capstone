@@ -34,9 +34,9 @@ describe('the tabs', () => {
       ['credit', 'Credit and ID'],
     ])
   })
-  test('TB2 with nothing held: Enter opens the guided start, Food opens the routes, and Calendar and Week sheet are hidden', () => {
+  test('TB2 with nothing held: Enter opens enter, Food opens the routes, and Calendar and Week sheet are hidden', () => {
     expect(ids(nothing, screens)).toEqual(['enter', 'food', 'credit'])
-    expect(tabTarget('enter', emptySession, screens, false)).toBe('guided')
+    expect(tabTarget('enter', emptySession, screens, false)).toBe('enter')
     expect(tabTarget('food', emptySession, screens, false)).toBe('routes')
   })
   test('TB3 an Enter draft that was not reviewed sends Enter to Enter, as Work on my money does', () => {
@@ -44,13 +44,9 @@ describe('the tabs', () => {
     expect(tabTarget('enter', emptySession, screens, true)).toBe('enter')
   })
   test('TB9 the tab of the section a person is already in keeps them where they are', () => {
-    // After "Skip the questions and enter my money" nothing is held yet, so "Work on my money" would reopen the guided start. The
-    // Enter tab is the current tab on Enter and must not send the person back to the questions they skipped.
     expect(tabTarget('enter', emptySession, screens, false, 'enter')).toBe('enter')
-    expect(tabTarget('enter', emptySession, screens, false, 'guided')).toBe('guided')
-    // From any other screen the Enter tab still goes where "Work on my money" goes.
-    expect(tabTarget('enter', emptySession, screens, false, 'routes')).toBe('guided')
-    expect(tabTarget('enter', emptySession, screens, false, 'start')).toBe('guided')
+    expect(tabTarget('enter', emptySession, screens, false, 'routes')).toBe('enter')
+    expect(tabTarget('enter', emptySession, screens, false, 'start')).toBe('enter')
     // The other tabs always open their own screen.
     expect(tabTarget('food', emptySession, screens, false, 'food')).toBe('routes')
   })
@@ -82,7 +78,6 @@ describe('the tabs', () => {
     const parents: Record<ScreenId, TabId | null> = {
       start: null,
       enter: 'enter',
-      guided: 'enter',
       picture: 'calendar',
       update: 'calendar',
       record: 'calendar',

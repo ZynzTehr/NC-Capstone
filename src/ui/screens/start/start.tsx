@@ -148,8 +148,6 @@ export function Start(): ReactElement {
       : []),
   ]
 
-  const canGuide = screens.guided?.canShow(memory) === true
-
   return (
     <div className={`${spread.spread} ${styles.coverGrid}`}>
       <div className={`${spread.paperLayer} ${styles.paperLayer}`} aria-hidden="true">
@@ -277,7 +275,6 @@ export function Start(): ReactElement {
       <WhereToStartDialog
         open={whereOpen}
         planReady={planReady}
-        canGuide={canGuide}
         onClose={() => setWhereOpen(false)}
         onNavigate={navigate}
         onOpenHumanHelp={chrome.openHumanHelp}

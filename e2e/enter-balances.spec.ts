@@ -13,8 +13,9 @@ import { openEnter } from './support/open-enter.ts'
 import { editFromPicture, openTodayBreakdown, submitEnter } from './support/picture-helpers.ts'
 import { chooseLength, openPlanDates } from './support/plan-end.ts'
 import { ensureCheck } from './support/typed-dana.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const DAY_ONE = 'Day 1, Tue Dec 1'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })

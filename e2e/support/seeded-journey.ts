@@ -38,34 +38,8 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
   expect(state).toEqual({ app: true, screen: 'start', load: expect.stringMatching(/^[0-9a-f]{16}$/) })
   await a11y.check('start/empty')
 
-  await guard.step('open the guided start, look at step 2, and skip to the entry screen', async () => {
-    await page.getByRole('button', { name: 'Where do I start?', exact: true }).click()
-    await page.getByRole('button', { name: 'Walk through step by step', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'A few questions first' })).toBeFocused()
-    await page.getByRole('button', { name: 'Next', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Release card', exact: true })).toBeFocused()
-  })
-  // Step 2 arrives with Release card open, so the check sees its fields.
-  await expect(page.getByRole('button', { name: 'Release card', exact: true })).toHaveAttribute('aria-expanded', 'true')
-  await a11y.check('guided/empty')
-  await guard.step('type a seed into the income step, and go back to the first step', async () => {
-    for (let step = 2; step < 5; step += 1) await page.getByRole('button', { name: 'Next', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toBeFocused()
-    // The income step arrives with Pay from a job open.
-    await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
-    await page
-      .getByRole('group', { name: 'Pay from a job', exact: true })
-      .getByRole('group', { name: 'Amount', exact: true })
-      .getByLabel('Amount in dollars')
-      .fill('412.77')
-    for (let step = 5; step > 1; step -= 1) await page.getByRole('button', { name: 'Back', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Taking stock' })).toBeFocused()
-  })
   await guard.step('open the entry screen', async () => {
-    await page.getByRole('button', { name: 'Skip the questions and enter my money', exact: true }).click()
+    await page.getByRole('button', { name: /Plan my money/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: ENTER_HEADING })).toBeFocused()
   })
   await a11y.check('enter/empty')
@@ -97,6 +71,13 @@ export async function seededJourney(...[page, guard, a11y, origin]: JourneyArgs)
       .getByRole('group', { name: 'Amount each payment', exact: true })
       .getByLabel('Amount in dollars')
       .fill('538.61')
+    await page.getByRole('button', { name: 'Add pay I expect', exact: true }).click()
+    const third = page.getByRole('group', { name: 'Pay I expect, 3 of 3', exact: true })
+    await chooseIncomeKind(third, 'Pay from a job', 'Every week')
+    await third
+      .getByRole('group', { name: 'Amount each payment', exact: true })
+      .getByLabel('Amount in dollars')
+      .fill('412.77')
     await ensureCheck(page, 'chk-bills')
     await page.getByRole('button', { name: 'Add a cost', exact: true }).click()
     const cost = page.getByRole('group', { name: 'Cost', exact: true })

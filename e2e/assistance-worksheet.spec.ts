@@ -10,10 +10,11 @@ import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { pickOption, selectControl } from './support/entry-count.ts'
 import { backToStart, editFromPicture } from './support/picture-helpers.ts'
 import { openPlanDates } from './support/plan-end.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const ROUTES_HEADING = 'Help with essentials.'
 const FOOD_HEADING = 'Start food assistance.'
 const WORKSHEET_TITLE = 'Blank assistance worksheet'

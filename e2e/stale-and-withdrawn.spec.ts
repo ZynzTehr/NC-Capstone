@@ -16,11 +16,12 @@ import { backToStart, openDailyPlan, openWeekSheet } from './support/picture-hel
 import { registerAddresses } from './support/register-addresses.ts'
 import { fillBill, openBillDetails, saveBillForm } from './support/typed-card-bill.ts'
 import { press } from './support/typed-dana.ts'
+import { E2E_ORIGIN, E2E_WITHDRAWN_ORIGIN, E2E_WITHDRAWN_URL } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const MAIN_ORIGIN = 'http://127.0.0.1:4173/'
-const WITHDRAWN_ORIGIN = 'http://127.0.0.1:4175/'
+const MAIN_ORIGIN = E2E_ORIGIN
+const WITHDRAWN_ORIGIN = E2E_WITHDRAWN_ORIGIN
 const CARD_BILL_HEADING = 'A lower payment.'
 const ROUTES_HEADING = 'Help with essentials.'
 const FOOD_HEADING = 'Start food assistance.'
@@ -657,7 +658,7 @@ test('L1 every outside link across food, guide, bank and card-bill screens has l
 })
 
 test.describe('withdrawn second export: rows V1 to V8', () => {
-  test.use({ baseURL: 'http://127.0.0.1:4175', siteFolder: 'artifacts/withdrawn-export' })
+  test.use({ baseURL: E2E_WITHDRAWN_URL, siteFolder: 'artifacts/withdrawn-export' })
 
   test('V1 withdrawn document carries meta test-register and the same policy header as out/', async ({
     page,

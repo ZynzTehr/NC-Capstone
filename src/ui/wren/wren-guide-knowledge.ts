@@ -144,7 +144,7 @@ const ROWS: readonly Row[] = [
     'Count the bills and coins you can spend today. Leave out checks you cannot cash yet and money someone may send later.',
     ['what counts as cash', 'cash on hand', 'count as cash'],
     ['cash'],
-    'enter guided',
+    'enter',
     ['en'],
   ],
   [
@@ -532,7 +532,7 @@ const ROWS: readonly Row[] = [
     'Enter what you expect after taxes and deductions for one payment. Leave an unknown amount blank — you can still add the payment, and it stays out of your totals until you know how much you can use and when.',
     ['take home pay', 'take home', 'net pay', 'after taxes', 'unknown pay amount', 'leave the pay amount blank'],
     ['how much pay to enter', 'pay amount blank'],
-    'enter guided',
+    'enter',
   ],
   [
     'If payday is late',
@@ -693,7 +693,7 @@ const ROWS: readonly Row[] = [
       'meals and rides',
     ],
     ['daily costs', 'daily spending', 'daily', 'rides', 'meals', 'estimate'],
-    'enter guided',
+    'enter',
     ['en'],
   ],
   [
@@ -739,7 +739,7 @@ const ROWS: readonly Row[] = [
     'Choose “Not sure” or “I don’t know” where offered, or leave optional amounts blank. Use 0 only if you know the amount is zero — this site never defaults an unknown number to $0.',
     ['missing amount', 'leave blank', 'use zero'],
     ['zero'],
-    'enter guided',
+    'enter',
   ],
   [
     'What a payment pause is',

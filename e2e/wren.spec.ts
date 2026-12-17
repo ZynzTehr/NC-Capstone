@@ -27,17 +27,7 @@ import { openEnter } from './support/open-enter.ts'
 import { pinMotion } from './support/motion.ts'
 import { editFromPicture, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
 import { addCost, costBox, DANA_COSTS, press, typeBalances, typePay } from './support/typed-dana.ts'
-import {
-  arrived,
-  fillCost,
-  fillIncome,
-  next,
-  openGuided,
-  openOption,
-  panel as fieldsOf,
-  stepHeading,
-  typeAmount,
-} from './support/typed-guided.ts'
+import { addEnterPay, fillEnterPayAt } from './support/typed-income.ts'
 import {
   askWren,
   box,
@@ -86,35 +76,26 @@ async function danaWithPay(page: Page): Promise<void> {
 
 /** $100 cash, Food $10 a day in cash from Day 1, and $50 of pay expected and usable on Day 12, counted. */
 async function ringPicture(page: Page): Promise<void> {
-  await openGuided(page)
-  await next(page)
-  await arrived(page, 'What I have')
-  await openOption(page, 'Cash')
-  await typeAmount(page, 'Cash', '100')
-  await next(page)
-  await arrived(page, 'Everyday costs')
-  await openOption(page, 'Food')
-  await fillCost(fieldsOf(page, 'Food'), {
+  await enterEmpty(page)
+  const counter = entryCounter()
+  await typeBalances(page, counter, '100', null)
+  await addCost(page, counter, {
+    label: 'Food',
     amount: '10',
-    often: 'Every day',
+    when: 'Every day',
     first: 'Day 1, Tue Dec 1',
-    way: 'Cash only',
+    permitted: 'Cash only',
   })
-  await next(page)
-  await arrived(page, 'Payments I owe')
-  await next(page)
-  await arrived(page, 'Income')
-  await openOption(page, 'Pay from a job')
-  await fillIncome(fieldsOf(page, 'Pay from a job'), {
+  await addEnterPay(page)
+  await fillEnterPayAt(page, 1, 1, {
+    kind: 'Pay from a job',
+    often: 'Just once',
     expected: 'Day 12, Sat Dec 12',
     amount: '50',
     usable: 'Day 12, Sat Dec 12',
-    how: 'Cash',
+    method: 'Cash',
   })
-  await next(page)
-  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-  await press(page, 'See my money picture')
-  await expectPicture(page)
+  await submitEnter(page)
 }
 
 /** The first chip of a screen, as its words. */
@@ -1249,10 +1230,6 @@ test.describe('every screen and the targets', () => {
   const REACH: { screen: WrenScreen; reach: (page: Page) => Promise<void> }[] = [
     { screen: 'start', reach: openStart },
     { screen: 'enter', reach: enterEmpty },
-    {
-      screen: 'guided',
-      reach: openGuided,
-    },
     { screen: 'picture', reach: z1 },
     {
       screen: 'week-sheet',

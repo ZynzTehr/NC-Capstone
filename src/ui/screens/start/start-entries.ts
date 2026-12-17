@@ -1,6 +1,6 @@
 // src/ui/screens/start/start-entries.ts
 import { creditStartWords } from '../../../packages/content/index'
-import { isEmptySession, type Session } from '../../../packages/domain'
+import type { Session } from '../../../packages/domain'
 import type { Memory, Subject } from '../../shell/memory'
 import type { Registry, ScreenId } from '../../shell/screens'
 
@@ -69,10 +69,12 @@ export function visibleEntries(entries: StartEntry[], registry: Registry, memory
   })
 }
 
-/** Where an entry opens. "Work on my money" opens the guided start while the session is empty, no Enter draft is held
- *  and the screen is registered, and Enter otherwise, so the guided start never sits over work already typed. */
-export function targetOf(entry: StartEntry, session: Session, registry: Registry, enterDraftHeld: boolean): ScreenId {
-  return entry.id === 'money' && isEmptySession(session) && !enterDraftHeld && registry.guided !== undefined
-    ? 'guided'
-    : entry.to
+/** Where an entry opens. */
+export function targetOf(
+  entry: StartEntry,
+  _session: Session,
+  _registry: Registry,
+  _enterDraftHeld: boolean,
+): ScreenId {
+  return entry.to
 }

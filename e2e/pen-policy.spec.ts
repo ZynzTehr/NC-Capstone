@@ -21,6 +21,7 @@ import {
   type Attack,
 } from './support/policy-attacks.ts'
 import { addCost, press, typeBalances } from './support/typed-dana.ts'
+import { E2E_BASE_URL } from './support/ports.ts'
 
 test.use({ autoCheck: false })
 
@@ -51,7 +52,7 @@ for (const attack of ATTACKS) {
     browserName,
   }) => {
     test.skip(target === 'live', 'export attack+control pair; live target runs A27a to A27d')
-    const origin = baseURL ?? 'http://127.0.0.1:4173'
+    const origin = baseURL ?? E2E_BASE_URL
     await installViolationRecorder(page)
     await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
     await page.goto('/')
@@ -99,7 +100,7 @@ test('A25 cross-origin framing is blocked by frame-ancestors and allowed when fr
   browserName,
 }) => {
   test.skip(target === 'live', 'export framing+control pair; live target runs A27c')
-  const origin = (baseURL ?? 'http://127.0.0.1:4173').replace(/\/$/, '')
+  const origin = (baseURL ?? E2E_BASE_URL).replace(/\/$/, '')
   const attackerUrl = 'http://attacker.example/'
   await page.route(attackerUrl, async (route) => {
     await route.fulfill({
@@ -130,9 +131,7 @@ test('A25 cross-origin framing is blocked by frame-ancestors and allowed when fr
 
   await withPolicy(page, loosenDirective(CONTENT_SECURITY_POLICY, 'frame-ancestors'), origin)
   await page.goto(attackerUrl)
-  await expect(
-    page.frameLocator('#f').getByRole('heading', { level: 1, name: 'The door opens ahead of you.' }),
-  ).toBeVisible()
+  await expect(page.frameLocator('#f').getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
 })
 
 test('A26 top-level navigation and meta refresh are not governed by CSP (Finding F1 Info)', async ({ page, guard }) => {
@@ -170,7 +169,7 @@ for (const [row, ids] of [
     baseURL,
   }) => {
     test.skip(target === 'live', 'negative CSP-stripped proofs run on export only')
-    const origin = baseURL ?? 'http://127.0.0.1:4173'
+    const origin = baseURL ?? E2E_BASE_URL
     await withPolicy(page, null, origin)
     const log = logRequests(page)
     for (const id of ids) {
@@ -234,16 +233,11 @@ test('N4 planted markup is caught by domProblems and blocked from running by CSP
   ).toEqual([])
 })
 
-test.describe('N5 query and hash on landing', () => {
-  test.use({ landing: true })
-
+test.describe('N5 query and hash on root', () => {
   test('N5 hostile query string and hash fragment execute nothing and inject no DOM', async ({ page, guard }) => {
     test.skip(target === 'live', 'query/hash test runs on export only')
     await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
     await page.goto('/?q=<script>window.__pwn=1</script>#<img src=x onerror=window.__pwn=1>')
-    await expect(page.getByRole('heading', { level: 1, name: 'The door opens ahead of you.' })).toBeVisible()
-    expect(await sentinelProblems(page)).toEqual([])
-    await page.getByRole('button', { name: 'Skip to the app' }).click()
     await expect(page.getByRole('heading', { level: 1, name: START_HEADING })).toBeVisible()
     expect(await domProblems(page)).toEqual([])
     expect(await sentinelProblems(page)).toEqual([])

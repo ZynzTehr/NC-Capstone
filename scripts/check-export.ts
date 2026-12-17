@@ -12,7 +12,7 @@ import {
   firstLoadAssets,
   FIRST_LOAD_LIMIT_BYTES,
   inlineProblems,
-  landingProblems,
+  lazyChunkProblems,
   scanChunkProblems,
   staticLoads,
   testRegisterProblems,
@@ -94,20 +94,9 @@ for (const path of loaded) {
 console.log(`${String(total).padStart(8)} B gzip  total (limit ${FIRST_LOAD_LIMIT_BYTES})`)
 if (total > FIRST_LOAD_LIMIT_BYTES)
   problems.push(`first load is ${total} bytes, over the ${FIRST_LOAD_LIMIT_BYTES} limit`)
-problems.push(
-  ...landingProblems(
-    loaded.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
-    assets,
-    files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) })),
-  ),
-)
-
-problems.push(
-  ...scanChunkProblems(
-    assets,
-    files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) })),
-  ),
-)
+const gzipSizes = files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) }))
+problems.push(...lazyChunkProblems(assets, gzipSizes))
+problems.push(...scanChunkProblems(assets, gzipSizes))
 
 problems.push(...brandFileProblems(files.map((path) => ({ path }))))
 problems.push(...exportFileProblems(files))

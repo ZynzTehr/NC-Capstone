@@ -41,6 +41,7 @@ import { openPlanDates } from './support/plan-end.ts'
 import { openBillDetails, openCardBill } from './support/typed-card-bill.ts'
 import { addCost, press, typeDana } from './support/typed-dana.ts'
 import { squash } from './support/pdf-text.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 const SHEET_PREVIEW = 'Sheet preview'
 const WEEK = 'My week sheet'
@@ -279,7 +280,7 @@ for (const size of SIZES) {
       await guard.step('D1 open Start', async () => {
         await openStart(page)
         await expect(heading(page, START_HEADING)).toBeVisible()
-        expect(page.url()).toBe('http://127.0.0.1:4173/')
+        expect(page.url()).toBe(E2E_ORIGIN)
         await a11y.check('start/empty')
       })
 

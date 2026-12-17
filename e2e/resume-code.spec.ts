@@ -13,6 +13,7 @@ import { dateControl, entryCounter } from './support/entry-count.ts'
 import { openEnter } from './support/open-enter.ts'
 import { backToStart, editFromPicture, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
 import { costBox, ensureCheck, press, typeBalances, typeDana } from './support/typed-dana.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -29,7 +30,7 @@ const DAY7_UNPAID =
   'beeswax balloon oriole hallway airy leek gust chowder secure anew pickle canvas drawer omelet marsh filbert aroma carrot bottle drawer lookout silk dogwood lintel valid sheep build kiln closet boot abalone gypsum'
 
 const MINUS = '−'
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const SHEET_SECTION = 'section[aria-labelledby="sheet-resumeCode"]'
 
 const linesOf = (text: string): string[] => {

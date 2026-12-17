@@ -22,30 +22,8 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.txt': 'text/plain; charset=utf-8',
   '.webp': 'image/webp',
-  '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
-}
-
-/** The one byte range a request asks for, as inclusive first and last bytes, or 'unsatisfiable', or null when the request
- *  carries no range this server answers (a missing, malformed or multiple range gets the whole file, as a plain server does). */
-function byteRange(header: string | undefined, size: number): { first: number; last: number } | 'unsatisfiable' | null {
-  const match = /^bytes=(\d*)-(\d*)$/.exec((header ?? '').trim())
-  if (match === null || (match[1] === '' && match[2] === '')) return null
-  let first: number
-  let last: number
-  if (match[1] === '') {
-    // The last N bytes.
-    const count = Number(match[2])
-    if (count === 0) return 'unsatisfiable'
-    first = Math.max(0, size - count)
-    last = size - 1
-  } else {
-    first = Number(match[1])
-    last = match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1)
-  }
-  if (first >= size || first > last) return 'unsatisfiable'
-  return { first, last }
 }
 
 if (!existsSync(resolve(OUT, 'index.html'))) {
@@ -140,30 +118,6 @@ const server = createServer((request, response) => {
   } catch {
     send(500, 'text/plain; charset=utf-8', 'Read error', headersFor('/404.html'))
     return
-  }
-  // WebKit will not play a film from a server that cannot answer a byte range, so a film's file does. Nothing else is ranged.
-  if (extname(target).toLowerCase() === '.mp4') {
-    headers['Accept-Ranges'] = 'bytes'
-    const range = byteRange(request.headers.range, body.length)
-    if (range === 'unsatisfiable') {
-      response.writeHead(416, {
-        ...headers,
-        'Content-Range': `bytes */${body.length}`,
-        'Content-Type': 'text/plain; charset=utf-8',
-      })
-      response.end(method === 'HEAD' ? undefined : 'Range not satisfiable')
-      return
-    }
-    if (range !== null) {
-      response.writeHead(206, {
-        ...headers,
-        'Content-Type': type,
-        'Content-Range': `bytes ${range.first}-${range.last}/${body.length}`,
-        'Content-Length': String(range.last - range.first + 1),
-      })
-      response.end(method === 'HEAD' ? undefined : body.subarray(range.first, range.last + 1))
-      return
-    }
   }
   send(200, type, body, headers)
 })

@@ -21,17 +21,6 @@ import {
 } from './support/picture-helpers.ts'
 import { setPlanEnd } from './support/plan-end.ts'
 import { press } from './support/typed-dana.ts'
-import {
-  fillBill,
-  fillCost,
-  next,
-  openGuided,
-  openOption,
-  option,
-  panel,
-  stepHeading,
-  toStep,
-} from './support/typed-guided.ts'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
@@ -270,15 +259,13 @@ test.describe('Light, Still and reduced motion on Start and Routes', () => {
 test.describe('the device asks for less motion', () => {
   test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
 
-  test('G7 Start, guided steps and food places make no animation at all, and focus is on the heading at once', async ({
+  test('G7 Start, Enter and food places make no animation at all, and focus is on the heading at once', async ({
     page,
     a11y,
   }) => {
     a11y.notApplicable('G7 reads the animations of the screens')
-    await openGuided(page)
-    expect(await movingOf(page)).toEqual([])
-    await next(page)
-    await option(page, 'Release card').click()
+    await openStart(page)
+    await openEnter(page)
     expect(await movingOf(page)).toEqual([])
     await page.goto('/')
     await openRoutes(page)
@@ -293,34 +280,6 @@ test.describe('the Polished motion of the screens, at Full', () => {
   test.use({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 800 } })
   test.beforeEach(async ({ page }) => {
     await stubDevice(page, FAST_DEVICE)
-  })
-
-  test('MB15 a guided step slides in from the side the person travelled from, and an option opens by growing its height', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('MB15 reads the animations of the guided start')
-    await page.goto('/')
-    await openGuided(page)
-    let found = await clickAndMoving(page.getByRole('button', { name: 'Next', exact: true }))
-    const forward = found.filter((one) => one.name === 'step-in-next')
-    expect(forward.length).toBeGreaterThan(0)
-    for (const one of forward) expect([one.duration, one.properties]).toEqual([240, ['opacity', 'transform']])
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    found = await clickAndMoving(page.getByRole('button', { name: 'Back', exact: true }))
-    expect(found.filter((one) => one.name === 'step-in-back').length).toBeGreaterThan(0)
-    // The header with its bar, and the Back and Next row, stay where they are.
-    expect(found.filter((one) => one.name.startsWith('step-in')).map((one) => one.target)).not.toContain('output')
-    await next(page)
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await option(page, 'Cash')
-      .click()
-      .catch(() => option(page, 'Release card').click())
-    const grown = (await movingOf(page, 'main')).filter((one) => one.name === 'panel-grow')
-    expect(grown).toHaveLength(1)
-    expect(grown[0]?.duration).toBe(220)
-    // The one movement that is not opacity or transform: the panel's height, with its padding, margin and border widths (recorded).
-    expect(grown[0]?.properties).toEqual(expect.arrayContaining(['height', 'opacity']))
   })
 
   test('MB15 a dialog opens with a 200 ms fade and a 6 pixel rise, and a pressed primary button and a door sink', async ({
@@ -340,51 +299,6 @@ test.describe('the Polished motion of the screens, at Full', () => {
     })
     expect(rises.join(' ')).toMatch(/translateY\(6px\)/u)
     await closeAbout(page)
-  })
-
-  test('MB15 a refused finish shows its errors at once: the summary and the field error make no sliding animation', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('MB15 reads the animations of the guided start; QE5 runs axe on this refusal')
-    await openGuided(page)
-    await toStep(page, 4, 'Payments I owe')
-    await openOption(page, 'Rent or housing')
-    await fillBill(panel(page, 'Rent or housing'), { amount: '600', due: '2026-11-30', way: 'Cash only' })
-    await next(page)
-    await next(page)
-    await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await page.getByRole('button', { name: 'See my money picture', exact: true }).click()
-    await expect(stepHeading(page, 'Payments I owe')).toBeVisible()
-    await expect(page.getByText('This date is before Day 1. Choose Day 1 or later.', { exact: true })).toBeVisible()
-    const found = await movingOf(page, 'main')
-    expect(found.filter((one) => one.name.startsWith('step-in')).map((one) => one.target)).toEqual([])
-    for (const one of found) expect(one.properties, `${one.name} ${one.target}`).not.toContain('transform')
-    // A step that is travelled to by Next still slides.
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
-    expect((await movingOf(page, 'main')).filter((one) => one.name === 'step-in-back').length).toBeGreaterThan(0)
-  })
-
-  test('MB15 an option that holds a field in error opens at once: pressing it open does not grow its panel', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('MB15 reads the animations; QB15 runs axe on this screen')
-    await openGuided(page)
-    await toStep(page, 3, 'Everyday costs')
-    await openOption(page, 'Food')
-    await fillCost(panel(page, 'Food'), { amount: '6' })
-    await openOption(page, 'Bus or transport')
-    await fillCost(panel(page, 'Bus or transport'), { amount: '4' })
-    await next(page)
-    await expect(option(page, 'Bus or transport')).toContainText('Needs a change')
-    await expect(option(page, 'Bus or transport')).toHaveAttribute('aria-expanded', 'false')
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await option(page, 'Bus or transport').click()
-    await expect(option(page, 'Bus or transport')).toHaveAttribute('aria-expanded', 'true')
-    expect((await movingOf(page, 'main')).filter((one) => one.name === 'panel-grow')).toEqual([])
   })
 
   test('MB16 a field takes its edge and halo with a 160 to 200 ms ease while the focus ring is there at once', async ({
@@ -654,110 +568,26 @@ test.describe('the Polished motion of the screens, at Full', () => {
   })
 })
 
-test.describe('the opening page ends', () => {
-  test.use({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 800 }, landing: true })
-  test.beforeEach(async ({ page }) => {
-    await stubDevice(page, FAST_DEVICE)
-  })
-
-  test('MB15 the opening page ends and the app arrives: the bar settles, the screen rises and the foot fades up', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('MB15 reads the animations the landing exit starts')
-    await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
-    await page.goto('/')
-    await page.locator('[data-landing-open] > [data-landing-chrome] button').first().click()
-    const found = await movingOf(page)
-    const by = (name: string) => found.filter((one) => one.name === name)
-    expect(by('frame-in')).toMatchObject([{ duration: 260, properties: ['opacity', 'transform'] }])
-    expect(by('foot-in')).toMatchObject([{ duration: 320, delay: 140, properties: ['opacity'] }])
-    expect(by('screen-in').length).toBeGreaterThan(0)
-    for (const one of by('screen-in')) {
-      expect(one.duration).toBe(220)
-      expect(one.properties).toEqual(['opacity', 'transform'])
-    }
-    await expect(heading(page, START_HEADING)).toBeFocused()
-  })
-})
-
-test.describe('the opening film ends by scrolling', () => {
-  test.use({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 800 }, landing: true })
-  test.beforeEach(async ({ page }) => {
-    await stubDevice(page, FAST_DEVICE)
-  })
-
-  test('MB15 when the film is finished by scrolling, the Start that is on view stays: no screen rise, bar settle or foot fade replays it', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('MB15 reads the animations the film end starts or does not start')
-    test.setTimeout(60_000)
-    await page.clock.setFixedTime(new Date('2026-12-01T09:00:00'))
-    await page.goto('/')
-    await expect(page.locator('[data-landing-open] > [data-landing-chrome] button').first()).toBeVisible()
-    await page.waitForFunction(() => document.querySelector('main > div[data-landing-chrome]') !== null)
-    await page.evaluate(() => {
-      const after: { names: string[]; opacity: number }[] = []
-      Reflect.set(window, 'afterFilm', after)
-      let frames = 0
-      const look = (): void => {
-        if (document.querySelector('[data-landing-open]') === null) {
-          const names = document
-            .getAnimations()
-            .filter((animation) => animation instanceof CSSAnimation || animation.id !== '')
-            .map((animation) => (animation instanceof CSSAnimation ? animation.animationName : animation.id))
-            .filter((name) => /^(screen-in|frame-in|foot-in)$/u.test(name))
-          const first = document.querySelector('main > *')
-          after.push({ names, opacity: first === null ? -1 : Number(getComputedStyle(first).opacity) })
-          frames += 1
-        }
-        if (frames < 40) requestAnimationFrame(look)
-      }
-      requestAnimationFrame(look)
-    })
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight - innerHeight))
-    await expect(page.locator('[data-landing-open]')).toHaveCount(0, { timeout: 30_000 })
-    await expect(heading(page, START_HEADING)).toBeFocused()
-    await page.waitForTimeout(600)
-    const after: { names: string[]; opacity: number }[] = await page.evaluate(() => Reflect.get(window, 'afterFilm'))
-    expect(after.length).toBeGreaterThan(5)
-    for (const frame of after) {
-      expect(frame.names).toEqual([])
-      expect(frame.opacity).toBe(1)
-    }
-  })
-})
-
 test.describe('Light keeps to fades', () => {
   test.use({ reducedMotion: 'no-preference', viewport: { width: 1280, height: 800 } })
 
-  test('MB16 at Light a guided step, an option, a dialog and a screen are opacity fades of 150 ms or less with no delay', async ({
+  test('MB16 at Light a dialog and a screen are opacity fades of 150 ms or less with no delay', async ({
     page,
     a11y,
   }) => {
     a11y.notApplicable('MB16 reads the animations at Light')
     await stubDevice(page, FAST_DEVICE)
-    await page.goto('/')
-    await openGuided(page)
+    await openStart(page)
     await chooseMotion(page, 'Light')
-    await next(page)
-    const read = async (): Promise<void> => {
-      for (const one of await movingOf(page)) {
-        if (one.target === 'html' || one.name === '') continue
-        expect(one.properties, `${one.name} ${one.target}`).toEqual(['opacity'])
-        expect(one.duration, one.name).toBeLessThanOrEqual(150)
-        expect(one.delay, one.name).toBe(0)
-      }
+    await openEnter(page)
+    for (const one of await movingOf(page)) {
+      if (one.target === 'html' || one.name === '') continue
+      expect(one.properties, `${one.name} ${one.target}`).toEqual(['opacity'])
+      expect(one.duration, one.name).toBeLessThanOrEqual(150)
+      expect(one.delay, one.name).toBe(0)
     }
-    await read()
     await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    await option(page, 'Release card')
-      .click()
-      .catch(() => undefined)
-    await read()
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
-    const found = await clickAndMoving(aboutButton(page), 'dialog')
+    const found = await clickAndMoving(aboutButton(page), 'dialog[open]')
     await expect(aboutDialog(page)).toBeVisible()
     for (const one of found) {
       if (one.name === '') continue
@@ -864,9 +694,16 @@ test.describe('the weeks sheet and Wren at Full', () => {
         found.push(`${event.violatedDirective} ${event.blockedURI}`)
       })
     })
-    await openGuided(page)
-    await next(page)
-    await option(page, 'Release card').click()
+    await openStart(page)
+    await press(page, 'Try an example')
+    await press(page, "Load John's example")
+    await expectPicture(page)
+    await openWeekSheet(page)
+    const boxes = page.getByRole('group', { name: 'What prints on my sheet' }).getByRole('checkbox')
+    const ticked = boxes.and(page.locator(':checked')).last()
+    const name = (await ticked.getAttribute('id')) ?? ''
+    await ticked.uncheck()
+    await page.locator(`[id="${name}"]`).check()
     await page.waitForTimeout(600)
     expect(await page.evaluate(() => window.violations)).toEqual([])
     expect(await page.evaluate(() => document.querySelectorAll('[style], style').length)).toBe(0)

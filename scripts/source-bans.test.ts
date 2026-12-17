@@ -66,9 +66,14 @@ describe('B22 to B33 scan rows', () => {
       expect(ids(UI, text)).toEqual([])
     }
   })
-  test("B32 lets the layout stylesheet import Tailwind's theme and utilities, and nothing else", () => {
-    expect(ids(CSS, "@import 'tailwindcss/theme.css' layer(theme);")).toEqual([])
-    expect(ids(CSS, "@import 'tailwindcss/utilities.css' layer(utilities) source(none);")).toEqual([])
+  test('B32 allows @font-face and root-relative /guide/ url(), while rejecting @import, image-set(, and external urls', () => {
+    expect(
+      ids(CSS, "@font-face { font-family: 'Anton'; src: url('/guide/anton-latin.woff2') format('woff2'); }"),
+    ).toEqual([])
+    expect(ids(CSS, ".paper { background-image: url('/guide/paper.webp'); }")).toEqual([])
+    expect(count(CSS, "@import 'tailwindcss/theme.css' layer(theme);", 'B32')).toBe(1)
+    expect(count(CSS, "a { background-image: url('https://evil.example/x.webp'); }", 'B32')).toBe(1)
+    expect(count(CSS, 'a { background-image: image-set(url("/guide/paper.webp") 1x); }', 'B32')).toBe(1)
   })
 })
 
@@ -407,127 +412,13 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
   })
 })
 
-describe('LR3 gsap in the motion chunk only (ticket 59, stage B)', () => {
-  const MOTION = 'src/ui/landing/landing-motion.tsx'
-  const GSAP = "import { gsap } from 'gsap'"
-  const TRIGGER = "import { ScrollTrigger } from 'gsap/ScrollTrigger'"
-
-  test('LR3 gsap and gsap/ScrollTrigger pass in landing-motion.tsx, with neither I4 nor I5 raised', () => {
-    expect(ids(MOTION, GSAP)).toEqual([])
-    expect(ids(MOTION, TRIGGER)).toEqual([])
-    expect(ids(MOTION, `${GSAP}\n${TRIGGER}`)).toEqual([])
-  })
-  test('LR3 the same imports fail I4 and I5 in the page and in a screen', () => {
-    for (const path of [
-      'src/ui/landing/landing.tsx',
-      'src/ui/screens/start/start.tsx',
-      'src/ui/landing/landing-film.ts',
-    ]) {
-      for (const text of [GSAP, TRIGGER]) {
-        expect(caught(path, text, 'I4'), `${path} ${text}`).toBe(true)
-        expect(caught(path, text, 'I5'), `${path} ${text}`).toBe(true)
-      }
-    }
-  })
-  test('LR3 another gsap file and every other package fail I4 and I5 in landing-motion.tsx', () => {
-    for (const text of [
-      "import x from 'gsap/Flip'",
-      "import x from 'gsap/all'",
-      "import x from 'gsap/dist/gsap'",
-      "import x from 'gsap/ScrollTrigger.js'",
-      "import x from 'three'",
-      "import x from 'motion'",
-      "import x from 'lodash'",
-    ]) {
-      expect(caught(MOTION, text, 'I4'), text).toBe(true)
-      expect(caught(MOTION, text, 'I5'), text).toBe(true)
-    }
-  })
-  test('LR3 any other package under src/ui/landing/ fails, and so does gsap in a file with a similar name', () => {
-    for (const path of [
-      'src/ui/landing/light-canvas.tsx',
-      'src/ui/landing/landing-motion.ts',
-      'src/ui/landing/landing-motion.test.tsx',
-    ]) {
-      expect(caught(path, GSAP, 'I4'), path).toBe(true)
-      expect(caught(path, GSAP, 'I5'), path).toBe(true)
-    }
-  })
-})
-
-describe('LR1 and LR4 the narrow lifts of the opening page (ticket 59)', () => {
-  const GATE = 'src/ui/shell/landing-gate.tsx'
-  const PAGE = 'src/ui/landing/landing.tsx'
-  const LAZY = "const Landing = lazy(() => import('../landing/landing'))"
-
-  test('LR1 a planted import() in Start fails B27, and the real ones in the gate and the page pass', () => {
-    expect(count('src/ui/screens/start/start.tsx', "const m = import('./x')", 'B27')).toBe(1)
-    expect(ids(GATE, LAZY)).toEqual([])
-    expect(ids(PAGE, "const Motion = lazy(() => import('./landing-motion'))")).toEqual([])
-  })
-  test('LR1b a third file with import() fails B27, a neighbour of the page included', () => {
-    for (const path of [
-      'src/ui/shell/shell.tsx',
-      'src/ui/landing/landing-motion.tsx',
-      'src/ui/landing/light-canvas.tsx',
-    ]) {
-      expect(count(path, LAZY, 'B27'), path).toBe(1)
-    }
-  })
-  test('LR1d in the gate and the page only a literal relative path may be imported', () => {
-    for (const path of [GATE, PAGE]) {
-      for (const text of [
-        'const m = import(path)',
-        'const m = import(`./x${value}`)',
-        "const m = import('./a' + b)",
-        "const m = import('https://x.example/a.js')",
-        "const m = import('/x')",
-        "const m = import('pkg')",
-      ]) {
-        expect(count(path, text, 'B27'), `${path} ${text}`).toBeGreaterThan(0)
-      }
-      expect(ids(path, 'const m = import("../landing/landing")')).toEqual([])
-    }
-  })
-  test('LR1c the real gate and page files hold no ban', () => {
-    for (const path of [GATE, PAGE]) expect(findBans(path, readFileSync(path, 'utf8')), path).toEqual([])
-  })
-  test('LR4 picture, source, srcSet, a style attribute and url( stay banned under src/ui/landing/', () => {
-    const tsx = 'src/ui/landing/landing.tsx'
-    expect(count(tsx, '<source src="/a" />', 'B31')).toBe(1)
-    expect(count(tsx, '<picture>x</picture>', 'B31')).toBe(1)
-    expect(count(tsx, '<span srcSet="a" />', 'B31')).toBe(1)
-    expect(count(tsx, "<p style={{ color: 'red' }}>x</p>", 'B30')).toBe(1)
-    expect(count('src/ui/landing/landing.module.css', 'a { background: url(/a.png) }', 'B32')).toBe(1)
-  })
-})
-
-describe('LR2 pictures and films under src/ui/landing/ only, and only from the manifest (ticket 59, stage C)', () => {
-  const LANDING = 'src/ui/landing/landing.tsx'
-  test('a src that is not a manifest entry fails, a literal path and a variable alike', () => {
-    expect(count(LANDING, '<video src={userPath} muted />', 'B31')).toBe(1)
-    expect(count(LANDING, '<img src="/other.png" alt="" />', 'B31')).toBe(1)
-    expect(count(LANDING, '<img src={`/landing/${name}.webp`} alt="" />', 'B31')).toBe(1)
-    expect(count(LANDING, '<video poster="/landing/a.webp" muted />', 'B31')).toBe(1)
-    expect(count(LANDING, '<img src={path} alt="" />', 'B31')).toBe(1)
-    expect(count(LANDING, '<img src={OTHER_FILES.doorOpenFirst2048} alt="" />', 'B31')).toBe(1)
-  })
-  test('a src or poster read from LANDING_FILES passes, by name or by key', () => {
-    expect(ids(LANDING, '<img src={LANDING_FILES.doorOpenLast1024} alt="" />')).toEqual([])
-    expect(ids(LANDING, '<img src={LANDING_FILES[picture.base]} alt="" />')).toEqual([])
-    expect(
-      ids(LANDING, '<video src={LANDING_FILES.doorOpen1080} poster={LANDING_FILES.doorOpenFirst2048} muted />'),
-    ).toEqual([])
-  })
-  test('an image or a film anywhere else fails B31, even with a manifest entry', () => {
+describe('guide-art.tsx and guide-fonts.ts narrow media lifts (ADR 0005)', () => {
+  test('an image or a film anywhere outside audited files fails B31', () => {
     for (const path of ['src/ui/screens/start/start.tsx', 'src/ui/shell/frame.tsx', 'src/ui/parts/sheet-view.tsx']) {
-      expect(count(path, '<img src={LANDING_FILES.doorOpenLast1024} alt="" />', 'B31'), path).toBe(1)
-      expect(count(path, '<video src={LANDING_FILES.doorOpen1080} muted />', 'B31'), path).toBe(1)
+      expect(count(path, '<img src="/guide/pocket.webp" alt="" />', 'B31'), path).toBe(1)
+      expect(count(path, '<video src="/a.mp4" muted />', 'B31'), path).toBe(1)
     }
     expect(count('src/ui/screens/about/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
-  })
-  test('createElement of an image stays banned under src/ui/landing/', () => {
-    expect(count(LANDING, "const a = document.createElement('img')", 'B31')).toBe(1)
   })
   test('guide-art.tsx may render <img> strictly from GUIDE_FILES and guide-fonts.ts may construct FontFace only', () => {
     const ART = 'src/ui/guide/guide-art.tsx'
@@ -659,10 +550,8 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       expect(caught(CAMERA, "import type { QRCode } from 'jsqr'", 'B27')).toBe(true)
       expect(caught(CAMERA, "export { default } from 'jsqr'", 'B27')).toBe(true)
     })
-    test('the gate and the page keep their own narrow lift, and camera.ts does not give it to anyone', () => {
-      expect(ids('src/ui/shell/landing-gate.tsx', "const L = lazy(() => import('../landing/landing'))")).toEqual([])
-      expect(caught('src/ui/shell/landing-gate.tsx', LAZY, 'B27')).toBe(true)
-      expect(caught(CAMERA, "const L = lazy(() => import('../landing/landing'))", 'B27')).toBe(true)
+    test('camera.ts cannot dynamically import anything other than jsqr', () => {
+      expect(caught(CAMERA, "const L = lazy(() => import('./other'))", 'B27')).toBe(true)
     })
   })
 
@@ -717,8 +606,7 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
         expect(caught(CAMERA, text, 'I5'), `${CAMERA} ${text}`).toBe(true)
       }
     })
-    test('the gsap lift is untouched', () => {
-      expect(ids('src/ui/landing/landing-motion.tsx', "import { gsap } from 'gsap'")).toEqual([])
+    test('gsap is banned everywhere', () => {
       expect(caught(CAMERA, "import { gsap } from 'gsap'", 'I5')).toBe(true)
       expect(caught(SQUARE, "import { gsap } from 'gsap'", 'I5')).toBe(true)
     })
@@ -767,8 +655,8 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       expect(ids(UI, '<image-box />')).toEqual([])
       expect(ids(UI, '<imgs />')).toEqual([])
     })
-    test('createElement of a video or an audio fails B31 in every file, the scan panel and the landing folder too', () => {
-      for (const path of [UI, PANEL, CAMERA, 'src/ui/landing/landing.tsx']) {
+    test('createElement of a video or an audio fails B31 in every file', () => {
+      for (const path of [UI, PANEL, CAMERA]) {
         expect(caught(path, "const v = document.createElement('video')", 'B31'), path).toBe(true)
         expect(caught(path, 'const a = document.createElement("audio")', 'B31'), path).toBe(true)
       }
@@ -792,10 +680,6 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       ]) {
         expect(caught(PANEL, text, 'B31'), text).toBe(true)
       }
-    })
-    test('the opening page keeps its own lift', () => {
-      expect(ids('src/ui/landing/landing.tsx', '<video src={LANDING_FILES.doorOpen1080} muted />')).toEqual([])
-      expect(caught('src/ui/landing/landing.tsx', '<video src="/a.mp4" muted />', 'B31')).toBe(true)
     })
   })
 
@@ -1278,7 +1162,7 @@ describe('PS-05 audit bypass probes, app.config.ts and SiteFileLink', () => {
     }
     // Each sub-form inside the multi-statement probes is also caught on its own.
     expect(ids(UI, 'void new FontFace("f", "url(/leak)").load()').length).toBeGreaterThan(0)
-    expect(ids('src/ui/landing/landing.tsx', 'const face = new FontFace("Anton", `url(${path})`)')).toEqual([])
+    expect(ids('src/ui/guide/guide-fonts.ts', 'const face = new FontFace("Anton", `url(${path})`)')).toEqual([])
     expect(ids(UI, 'void new Audio("/leak")').length).toBeGreaterThan(0)
     expect(ids(UI, 'el.style.backgroundImage = "url(/leak)"').length).toBeGreaterThan(0)
     expect(ids(UI, '<input type="image" src="/leak" />').length).toBeGreaterThan(0)
@@ -1334,8 +1218,6 @@ describe('pen-test B47 and T2 allowlist (ticket 37, rows S3, S4 and S6)', () => 
     expect(caught('src/ui/motion/grow-into.ts', "document.createElement('canvas')", 'B47')).toBe(false)
     expect(caught('src/ui/motion/grow-into.ts', 'document.body.append(surface)', 'B47')).toBe(false)
     expect(caught('src/ui/motion/grow-into.ts', "el.setAttribute('class', x)", 'B47')).toBe(false)
-    expect(caught('src/ui/shell/handoff-focus.ts', "heading.setAttribute(QUIET_ATTRIBUTE, '')", 'B47')).toBe(false)
-    expect(caught('src/ui/shell/handoff-focus.ts', "heading.setAttribute('onclick', '')", 'B47')).toBe(true)
     expect(caught(UI, "el.setAttribute('data-seen', '')", 'B47')).toBe(false)
     expect(caught(UI, "el.setAttribute('aria-label', name)", 'B47')).toBe(false)
   })

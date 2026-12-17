@@ -12,10 +12,11 @@ import {
   openDailyPlan,
   openTodayBreakdown,
 } from './support/picture-helpers.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const AFTER_PRINT =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 

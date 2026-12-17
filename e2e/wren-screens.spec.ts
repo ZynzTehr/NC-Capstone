@@ -9,10 +9,9 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { ENTER_HEADING, heading, z0, z1, z4 } from './support/a11y-states.ts'
-import { editFromPicture, openWeekSheet } from './support/picture-helpers.ts'
+import { openWeekSheet } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
-import { arrived, next, openGuided, openOption, stepHeading, toStep, typeAmount } from './support/typed-guided.ts'
 import {
   askWren,
   boxOf,
@@ -79,13 +78,6 @@ async function danaRecord(page: Page): Promise<void> {
 
 /** The screens stage C marks, each in a state that shows its targets. */
 const STAGES: Stage[] = [
-  {
-    screen: 'guided',
-    reach: openGuided,
-    chip: 'W12',
-    targets: [...EVERY, 'guided-skip', 'guided-day1'],
-    tab: false,
-  },
   {
     screen: 'update',
     reach: async (page) => {
@@ -244,12 +236,7 @@ test.describe('the labels the answers name, on the rest of the screens', () => {
     }) => {
       a11y.notApplicable('ST3 reads the text of the screen; the sweeps check each screen')
       await stage.reach(page)
-      let text = await readable(page)
-      // The guided start names "I don't know" in the card access of its second step, whose first option opens on arrival.
-      if (stage.screen === 'guided') {
-        await toStep(page, 2, 'What I have')
-        text += `\n${await readable(page)}`
-      }
+      const text = await readable(page)
       const missing: string[] = []
       const isSpread =
         stage.screen === 'routes' ||
@@ -279,7 +266,6 @@ test.describe('every target of the rest of the screens is on the page once, with
       // Every id of this screen that the state does not show is one the state is not meant to show, and each is named here.
       const owed = listed(stage.screen).filter((id) => !stage.targets.includes(id))
       const absent: Record<string, string[]> = {
-        guided: ['tab-week-sheet', 'guided-owed', 'guided-income', 'guided-bank'],
         sheet: ['tab-week-sheet'],
         continue: ['tab-week-sheet'],
         examples: ['tab-week-sheet'],
@@ -298,57 +284,6 @@ test.describe('every target of the rest of the screens is on the page once, with
       for (const id of owed) expect(await target(page, id).count(), id).toBeLessThanOrEqual(1)
     })
   }
-
-  test('TG3 the guided start has each of its targets on its own step, and the skip on the last step while nothing is answered', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('TG3 reads marks; the sweeps check the screen')
-    await openGuided(page)
-    await expect(target(page, 'guided-skip')).toHaveCount(1)
-    await expect(target(page, 'guided-day1')).toBeVisible()
-    await next(page)
-    await arrived(page, 'What I have')
-    // The bank option is a button of the step, and the skip is on the first step only.
-    await expect(target(page, 'guided-bank')).toHaveCount(1)
-    await expect(target(page, 'guided-bank')).toHaveText('Bank account')
-    await expect(target(page, 'guided-day1')).toHaveCount(0)
-    await expect(target(page, 'guided-skip')).toHaveCount(0)
-    await next(page)
-    await arrived(page, 'Everyday costs')
-    await next(page)
-    await arrived(page, 'Payments I owe')
-    await expect(target(page, 'guided-owed')).toHaveCount(1)
-    await expect(target(page, 'guided-owed')).toHaveText('Payments I owe')
-    await expect(target(page, 'guided-bank')).toHaveCount(0)
-    await next(page)
-    await arrived(page, 'Income')
-    await expect(target(page, 'guided-income')).toHaveCount(1)
-    await expect(target(page, 'guided-income')).toBeVisible()
-    await expect(target(page, 'guided-owed')).toHaveCount(0)
-    await next(page)
-    await expect(page.getByRole('heading', { level: 2, name: 'Ready to check' })).toBeFocused()
-    await expect(target(page, 'guided-skip')).toHaveCount(1)
-    await expect(target(page, 'guided-skip')).toHaveText('Skip the questions and enter my money')
-  })
-
-  test('TG3 the guided start has no skip on the last step once something is answered', async ({ page, a11y }) => {
-    a11y.notApplicable('TG3 reads marks; the sweeps check the screen')
-    await openGuided(page)
-    await next(page)
-    await arrived(page, 'What I have')
-    await openOption(page, 'Cash')
-    await page.getByRole('group', { name: 'Cash', exact: true }).getByLabel('Amount in dollars').fill('20')
-    await next(page)
-    await arrived(page, 'Everyday costs')
-    await next(page)
-    await arrived(page, 'Payments I owe')
-    await next(page)
-    await arrived(page, 'Income')
-    await next(page)
-    await expect(page.getByRole('heading', { level: 2, name: 'Ready to check' })).toBeFocused()
-    await expect(target(page, 'guided-skip')).toHaveCount(0)
-  })
 
   test('TG3 Record shows its choose button once a record is saved, and not before', async ({ page, a11y }) => {
     a11y.notApplicable('TG3 reads marks; the sweeps check the screen')
@@ -423,55 +358,8 @@ function pointOf(stage: Stage): string {
 }
 
 test.describe('another screen, from the rest of the screens', () => {
-  test('CX7 Dana is entered, on Enter, asking to skip the questions gets the answer and says the screen cannot open', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('CX7 reads the answer; CX8 checks the hop')
-    await z1(page)
-    await editFromPicture(page)
-    await openWren(page)
-    await askWren(page, 'skip questions')
-    await expect(log(page)).toContainText(entryById('W12')?.answer[0] ?? 'missing')
-    await expect(log(page)).toContainText('That screen cannot open from here right now.')
-    expect(
-      await panel(page)
-        .getByRole('button', { name: /^Take me to/ })
-        .count(),
-    ).toBe(0)
-    expect(await showMe(page).count()).toBe(0)
-  })
-
-  test('CX8 an empty session on Enter, asking to skip the questions and pressing the button opens the guided start and rings the skip', async ({
-    page,
-    a11y,
-  }) => {
-    await openGuided(page)
-    await press(page, 'Skip the questions and enter my money')
-    await expect(heading(page, ENTER_HEADING)).toBeFocused()
-    const entries = await page.evaluate(() => history.length)
-    await openWren(page)
-    await askWren(page, 'skip questions')
-    await expect(log(page)).toContainText(entryById('W12')?.answer[0] ?? 'missing')
-    const hop = panel(page).getByRole('button', { name: 'Take me to A few questions first and show me', exact: true })
-    await expect(hop).toHaveCount(1)
-    await a11y.check('enter/wren-answer')
-    await hop.click()
-    await expect(heading(page, 'A few questions first')).toBeVisible()
-    await expect(card(page)).toBeVisible()
-    await expect(card(page)).toContainText('Press this to skip the questions.')
-    await expect(panel(page)).toBeHidden()
-    expect(await page.evaluate(() => history.length)).toBe(entries + 1)
-    expect(new URL(page.url()).pathname).toBe('/')
-    await expect(target(page, 'guided-skip')).toBeInViewport()
-    await page.keyboard.press('Escape')
-    await expect(panel(page)).toBeVisible()
-    await expect(log(page).locator('[data-turn]')).toHaveCount(1)
-    await expect(showMe(page)).toBeFocused()
-  })
-
   test('CX1 a hop from the money picture to My week sheet rings what prints', async ({ page, a11y }) => {
-    a11y.notApplicable('CX1 reads the hop; CX8 checks it on the guided start')
+    a11y.notApplicable('CX1 reads the hop')
     await z1(page)
     await openWren(page)
     await askWren(page, 'what is on my week sheet')
@@ -487,7 +375,7 @@ test.describe('another screen, from the rest of the screens', () => {
     page,
     a11y,
   }) => {
-    a11y.notApplicable('CX10 reads the hop; CX8 checks the guided start')
+    a11y.notApplicable('CX10 reads the hop')
     await z0(page)
     await openWren(page)
     await askWren(page, 'bank')
@@ -496,31 +384,6 @@ test.describe('another screen, from the rest of the screens', () => {
     await expect(heading(page, ENTER_HEADING)).toBeVisible()
     await expect(card(page)).toContainText('Bank money is your choice.')
     await expect(target(page, 'enter-bank')).toBeInViewport()
-  })
-
-  test('CX13 the guided start reopens on the step the person left, so asking about day 1 from another tab hops to Enter, which has the line', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('CX13 reads the hop')
-    await openGuided(page)
-    await next(page)
-    await openOption(page, 'Cash')
-    await typeAmount(page, 'Cash', '40')
-    await next(page)
-    await expect(stepHeading(page, 'Everyday costs')).toBeVisible()
-    // Leaving by a tab holds the answers and the step, and the session is still empty.
-    await page.getByRole('navigation', { name: 'Screens', exact: true }).getByRole('button', { name: 'Food' }).click()
-    await expect(heading(page, ROUTES_HEADING)).toBeVisible()
-    await openWren(page)
-    await askWren(page, 'what does day 1 mean')
-    await expect(log(page)).toContainText(entryById('W13')?.answer[0] ?? 'missing')
-    await expect(panel(page).getByRole('button', { name: 'Take me to A few questions first and show me' })).toHaveCount(
-      0,
-    )
-    await panel(page).getByRole('button', { name: 'Take me to Enter money and costs and show me', exact: true }).click()
-    await expect(heading(page, ENTER_HEADING)).toBeVisible()
-    await expect(target(page, 'enter-day1')).toBeInViewport()
   })
 
   test('CX11 from Start with no work held, asking about Clear my work gives the answer and no button, because Clear would show none', async ({

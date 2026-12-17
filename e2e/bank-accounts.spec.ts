@@ -10,24 +10,13 @@ import { openEnter } from './support/open-enter.ts'
 import { openTodayBreakdown, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
 import { openContinue, returnLinesOf, typeReturn, type ReturnSpec } from './support/typed-continue.ts'
 import { DAY_1, addCost, amountIn, ensureCheck, press, typeBalances } from './support/typed-dana.ts'
-import {
-  fillCost,
-  next,
-  openGuided,
-  openOption,
-  option,
-  panel,
-  stepHeading,
-  typeAmount,
-} from './support/typed-guided.ts'
+import { E2E_BASE_URL } from './support/ports.ts'
 import { count, openUpdate, pressUpdate } from './support/update-dana.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const COUNT = 'Count this money toward my plan'
 const FIXED_CLOCK = new Date('2026-12-01T12:00:00')
-const GREEN = 'rgb(31, 107, 74)'
-const NOT_COUNTED_NOTE = 'Not counted. This money is listed and is in no figure.'
 const COST_NOTE = 'Bank money is not counted, so it cannot pay this yet.'
 const UNRESOLVED_FOOD = 'Food: set to bank, and no bank money is counted.'
 const HEX16 = /^[0-9a-f]{16}$/
@@ -80,63 +69,6 @@ async function reviewed(page: Page, bank: { checking?: Account; savings?: Accoun
   await addCost(page, c, FOOD_BANK)
   await submitEnter(page)
 }
-
-test('KB1 the guided start takes both accounts, counts one, and the picture lists them', async ({ page, a11y }) => {
-  a11y.notApplicable('KB8 checks the guided start with a bank account')
-  await openGuided(page)
-  await next(page)
-  await openOption(page, 'Bank account')
-  await typeAmount(page, 'Checking', '200')
-  await tick(page, 'checking').check()
-  await typeAmount(page, 'Savings', '500')
-  await expect(page.getByText(NOT_COUNTED_NOTE, { exact: true })).toHaveCount(1)
-  await openOption(page, 'Cash')
-  await typeAmount(page, 'Cash', '40')
-  await next(page)
-  await openOption(page, 'Food')
-  await fillCost(panel(page, 'Food'), { amount: '10', often: 'Every day', first: DAY_1, way: 'Cash only' })
-  await next(page)
-  await next(page)
-  await next(page)
-  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-  const lines = page.getByRole('listitem')
-  await expect(lines.filter({ hasText: /^Checking: \$200, counted$/ })).toHaveCount(1)
-  await expect(lines.filter({ hasText: /^Savings: \$500, not counted$/ })).toHaveCount(1)
-  await press(page, 'See my money picture')
-  await expectPicture(page)
-  await expect(page.locator('main h1')).toHaveText(/^(Up to )?\$240$/)
-  await expect(page.locator('main aside')).toContainText('Cash runs short first: Sat Dec 5')
-  const dlg = await openTodayBreakdown(page)
-  await expect(dlg).toContainText('Checking account')
-  await expect(dlg).toContainText('$200')
-  await expect(dlg).toContainText('Savings account')
-  await expect(dlg).toContainText('$500 · Not counted')
-})
-
-test('KB2 the Bank account option is green with has answers, and Remove Bank account clears it', async ({
-  page,
-  a11y,
-}) => {
-  a11y.notApplicable('KB8 checks the guided start with a bank account')
-  await openGuided(page)
-  await next(page)
-  await expect(option(page, 'Bank account')).toHaveAccessibleName('Bank account')
-  await openOption(page, 'Bank account')
-  await tick(page, 'checking').check()
-  await expect(option(page, 'Bank account')).toHaveAccessibleName('Bank account')
-  await typeAmount(page, 'Checking', '200')
-  await openOption(page, 'Cash')
-  await expect(option(page, 'Bank account')).toHaveAccessibleName('Bank account has answers')
-  const fill = (label: string) => option(page, label).evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(await fill('Bank account')).toBe(GREEN)
-  await openOption(page, 'Bank account')
-  await page.getByRole('button', { name: 'Remove Bank account', exact: true }).click()
-  await expect(option(page, 'Bank account')).toBeFocused()
-  await expect(option(page, 'Bank account')).toHaveAccessibleName('Bank account')
-  await openOption(page, 'Bank account')
-  await expect(page.getByRole('textbox', { name: 'Checking: Amount in dollars', exact: true })).toHaveValue('')
-  await expect(tick(page, 'checking')).not.toBeChecked()
-})
 
 test('KB3 a cost set to Bank only is paid from counted checking', async ({ page, a11y }) => {
   a11y.notApplicable('KB8 checks Enter with a bank account')
@@ -256,24 +188,16 @@ async function expectQuiet(page: Page, watch: { problems(): Promise<string[]> },
   expect(state).toEqual({ app: true, screen: expect.any(String), load: expect.stringMatching(HEX16) })
 }
 
-test('KB7 the bank amounts and the choice live in memory only, through Enter, the guided start, Update and Continue', async ({
+test('KB7 the bank amounts and the choice live in memory only, through Enter, Update and Continue', async ({
   page,
   a11y,
   guard,
   baseURL,
 }) => {
   a11y.notApplicable('KB8 checks these screens')
-  const origin = `${new URL(baseURL ?? 'http://127.0.0.1:4173').origin}/`
-  await openGuided(page)
-  await next(page)
-  await openOption(page, 'Bank account')
-  await typeAmount(page, 'Checking', CHECKING_SEED)
-  await tick(page, 'checking').check()
-  await typeAmount(page, 'Savings', SAVINGS_SEED)
-  await expectQuiet(page, guard, origin)
-  expect(await seedsOnPage(page)).toEqual([CHECKING_SEED, SAVINGS_SEED])
-  await press(page, 'Back')
-  await press(page, 'Skip the questions and enter my money')
+  const origin = `${new URL(baseURL ?? E2E_BASE_URL).origin}/`
+  await openStart(page)
+  await openEnter(page)
   await expect(heading(page, ENTER_HEADING)).toBeFocused()
   const c = entryCounter()
   await typeBalances(page, c, '40', null)
@@ -282,6 +206,7 @@ test('KB7 the bank amounts and the choice live in memory only, through Enter, th
     savings: { amount: SAVINGS_SEED, counted: false },
   })
   await expectQuiet(page, guard, origin)
+  expect(await seedsOnPage(page)).toEqual([CHECKING_SEED, SAVINGS_SEED])
   await submitEnter(page)
   const dlg = await openTodayBreakdown(page)
   await expect(dlg).toContainText(`$${CHECKING_SEED}`)
@@ -323,7 +248,7 @@ test('KB7 the bank amounts and the choice live in memory only, through Enter, th
   await expectQuiet(page, guard, origin)
 })
 
-test('KB8 axe finds nothing on Enter, the guided start and Update with a bank account', async ({ page, a11y }) => {
+test('KB8 axe finds nothing on Enter and Update with a bank account', async ({ page, a11y }) => {
   page.on('dialog', (dialog) => {
     void dialog.accept()
   })
@@ -341,14 +266,6 @@ test('KB8 axe finds nothing on Enter, the guided start and Update with a bank ac
   await amountIn(page, 'Checking').fill('150')
   await tick(page, 'checking').check()
   await a11y.check('update/filled')
-  await page.goto('/')
-  await openGuided(page)
-  await next(page)
-  await openOption(page, 'Bank account')
-  await typeAmount(page, 'Checking', '200')
-  await tick(page, 'checking').check()
-  await typeAmount(page, 'Savings', '500')
-  await a11y.check('guided/filled')
 })
 
 test('KB9 the keyboard reaches both amounts and both ticks in page order, each ring visible, no sideways scroll', async ({

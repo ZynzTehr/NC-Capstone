@@ -33,11 +33,11 @@ const shown = (entry: Entry): string[] => [
 ]
 
 describe('the written answers', () => {
-  test('AN2 the ids are W01 to W58 (without removed W43/W44), W61 to W67 (stage F) and W70 to W73 (stage answers-2), once each', () => {
+  test('AN2 the ids are W01 to W58 (without removed guided/split entries), W61 to W67 (stage F) and W70 to W74', () => {
     const ids = ENTRIES.map((entry) => entry.id)
     expect(ids).toEqual([
       ...Array.from({ length: 58 }, (_, at) => `W${String(at + 1).padStart(2, '0')}`).filter(
-        (id) => id !== 'W43' && id !== 'W44',
+        (id) => !['W11', 'W12', 'W15', 'W43', 'W44'].includes(id),
       ),
       'W61',
       'W62',
@@ -91,7 +91,6 @@ describe('the written answers', () => {
   test('AN4 each screen has four suggested questions, as the table says', () => {
     const table: Record<string, string[]> = {
       start: ['W06', 'W07', 'W08', 'W02'],
-      guided: ['W11', 'W12', 'W14', 'W15'],
       enter: ['W18', 'W14', 'W23', 'W22'],
       picture: ['W26', 'W28', 'W30', 'W34'],
       update: ['W39', 'W40', 'W14', 'W02'],
@@ -124,7 +123,6 @@ describe('the written answers', () => {
   })
   test('AN5 and AN6 every term entry belongs to a screen word list, at most six per screen, with exact stage D and F counts', () => {
     const expectedTerms: Partial<Record<WrenScreen, string[]>> = {
-      guided: ['W13'],
       enter: ['W13', 'W18', 'W21', 'W22'],
       picture: ['W27', 'W29', 'W30'],
       'credit-route': ['W61', 'W62', 'W63', 'W64', 'W65', 'W66'],
@@ -172,12 +170,11 @@ describe('the written answers', () => {
     const w46 = entryById('W46')
     const w02 = entryById('W02')
     expect(w13 && targetFor(w13, 'enter')).toBe('enter-day1')
-    expect(w13 && targetFor(w13, 'guided')).toBe('guided-day1')
     expect(w13 && targetFor(w13, 'picture')).toBeNull()
     expect(w46 && targetFor(w46, 'sheet')).toBe('sheet-print')
     expect(w46 && targetFor(w46, 'enter')).toBeNull()
     expect(w02 && targetFor(w02, 'picture')).toBe('foot-saved')
-    expect(w13 && pointedScreens(w13)).toEqual(['guided', 'enter'])
+    expect(w13 && pointedScreens(w13)).toEqual(['enter'])
   })
 })
 
@@ -281,12 +278,11 @@ describe('the words of the answers', () => {
   })
   test('ST6 no string says a person qualifies, is eligible, is approved, is safe, owes, or should pay or acknowledge', () => {
     const patterns = /qualif|eligib|approv|\bowe|must pay|should pay|acknowledge|\bsafe\b/i
-    const allowed = ['W15', 'W56']
+    const allowed = ['W56']
     for (const { id, text, entry } of all) {
       if (allowed.includes(entry.id)) continue
       expect(text, id).not.toMatch(patterns)
     }
-    expect(entryById('W15')?.answer.join(' ')).toContain('does not say you owe it')
     expect(entryById('W56')?.answer.join(' ')).toBe('The agency decides eligibility and timing. This site does not.')
   })
   test('ST7 no string says the app', () => {

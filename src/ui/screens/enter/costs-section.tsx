@@ -20,7 +20,6 @@ import { StatusChoice } from '../../parts/status-choice'
 import { TextField } from '../../parts/text-field'
 import { growIn } from '../../motion/play'
 import { helpAttr } from '../../wren/targets'
-import { EVERYDAY_OPTIONS, OWED_OPTIONS } from '../guided/guided-words'
 import { lockedNote, openHere, openHereFor } from '../card-bill/card-bill-words'
 import {
   BANK_COST_NOTE,
@@ -82,10 +81,8 @@ const LOCK_WORDS: Record<CostLockKind, { note: string; open: string; openName: (
 export const DAY_OF_MONTH_LABEL = 'Day of the month on my sheet'
 export const DAY_OF_MONTH_HINT =
   'Leave empty unless my sheet says a different day than this date, such as the 31st for a first due date of Feb 28.'
-/** The quick names above a cost that is being added: the guided start's own names for an everyday cost and a bill. Each only
- *  fills the Name box. Rent or housing, Child support, Collection payment and Credit card bill are left out: on the guided start
- *  each of them settles what kind of cost it is, and a name alone cannot. */
-const QUICK_NAMES = [EVERYDAY_OPTIONS.food, EVERYDAY_OPTIONS.transport, OWED_OPTIONS.phone]
+/** The quick names above a cost that is being added. Each only fills the Name box. */
+const QUICK_NAMES = ['Food', 'Bus or transport', 'Phone']
 const UNRESOLVED_LINE = 'Neither pocket can be shown to pay this. It stays unresolved and still counts in the gap.'
 const CARD_NOT_COUNTED = 'Card is not counted, so it cannot pay this yet.'
 

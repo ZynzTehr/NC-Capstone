@@ -9,7 +9,6 @@ import { ENTER_HEADING, START_HEADING, heading, openAt, z0, z1 } from './support
 import { openEnter } from './support/open-enter.ts'
 import { fillBill, saveBillForm } from './support/typed-card-bill.ts'
 import { press } from './support/typed-dana.ts'
-import { openGuided } from './support/typed-guided.ts'
 import { askWren, card, closeButton, log, openWren, panel, showMe, target, wrenHeading } from './support/wren.ts'
 
 test.use({ viewport: { width: 1280, height: 900 } })
@@ -38,10 +37,7 @@ async function openGlossary(page: Page, day = '2026-12-06'): Promise<void> {
 }
 
 test.describe('stage D "?" word marks and Words on this screen', () => {
-  test('HM1 and AN6 exact "?" counts and accessible names on Enter, picture and guided start', async ({
-    page,
-    a11y,
-  }) => {
+  test('HM1 and AN6 exact "?" counts and accessible names on Enter and picture', async ({ page, a11y }) => {
     a11y.notApplicable('HM1 counts marks; HM2 and AX1 run axe on the screens and open panel')
     await openEnterWithCost(page)
     const enterMarks = marks(page)
@@ -56,11 +52,6 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
     await z1(page)
     // Third-build Spending Plan uses the (i) info button and Wren dock rather than inline "?" marks.
     await expect(marks(page)).toHaveCount(0)
-
-    await openGuided(page)
-    const guidedMarks = marks(page)
-    await expect(guidedMarks).toHaveCount(1)
-    await expect(guidedMarks.first()).toHaveAttribute('aria-label', 'What does Day 1 mean?')
   })
 
   test('HM2, HM3, HM4, HM5 and AX1 pressing a "?" opens Wren with Word tag, focuses heading, returns focus on close, clicking label focuses input, and second "?" adds to same panel', async ({
@@ -113,7 +104,6 @@ test.describe('stage D "?" word marks and Words on this screen', () => {
 
     for (const [label, reach, count] of [
       ['enter', openEnterWithCost, 4],
-      ['guided', openGuided, 1],
       ['credit-route', openGlossary, 6],
     ] as const) {
       await reach(page)

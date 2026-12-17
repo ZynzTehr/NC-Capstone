@@ -6,9 +6,7 @@
 import { describe, expect, test } from 'vite-plus/test'
 import fieldErrorCss from '../parts/field-error.module.css?raw'
 import moneyCss from '../parts/money-field.module.css?raw'
-import optionCss from '../parts/option-row.module.css?raw'
 import statusCss from '../parts/status-choice.module.css?raw'
-import guidedCss from '../screens/guided/guided.module.css?raw'
 import startCss from '../screens/start/start.module.css?raw'
 import frameCss from '../shell/frame.module.css?raw'
 import baseCss from './base.css?raw'
@@ -19,8 +17,6 @@ import moneyPictureCss from '../screens/money/money.module.css?raw'
 import trayCss from '../screens/money/tray.module.css?raw'
 
 const SHEETS: Record<string, string> = {
-  'guided.module.css': guidedCss,
-  'option-row.module.css': optionCss,
   'status-choice.module.css': statusCss,
   'money-field.module.css': moneyCss,
   'field-error.module.css': fieldErrorCss,

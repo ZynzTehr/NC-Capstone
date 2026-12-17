@@ -7,12 +7,13 @@ import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { openWeekSheet } from './support/picture-helpers.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
 const AFTER_PRINT =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const HEADINGS = [
   'Balances and plan dates',
   'Costs and day by day',

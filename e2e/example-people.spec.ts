@@ -16,18 +16,8 @@ import {
   openWeekSheet,
   submitEnter,
 } from './support/picture-helpers.ts'
-import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
-import {
-  amount as moneyBox,
-  arrived,
-  fillCost,
-  fillIncome,
-  next,
-  openGuided,
-  openOption,
-  panel,
-  typeAmount,
-} from './support/typed-guided.ts'
+import { DAY_1, addCost, amountIn, ensureCheck, press, typeBalances } from './support/typed-dana.ts'
+import { addEnterPay, fillEnterPayAt } from './support/typed-income.ts'
 
 const MINUS = '−'
 const PEOPLE = ['Dana', 'John', 'Renee', 'Alma', 'Tomas', 'Wendell', 'Noor', 'Lena', 'Gus'] as const
@@ -443,43 +433,35 @@ test('CD3 a day with two one-off costs shows both in the day receipt at 390 and 
   await a11y.check('picture/filled')
 })
 
-// ------------------------------------------------------------------------------------------------------ guided start pay run
+// ------------------------------------------------------------------------------------------------------ enter pay run
 
 async function typeNp1(page: Page, how: string | null): Promise<void> {
-  await openGuided(page)
-  await next(page)
-  await arrived(page, 'What I have')
-  await openOption(page, 'Release card')
-  await typeAmount(page, 'Money on my release card', '40')
-  await page
-    .getByRole('radiogroup', { name: 'Card access', exact: true })
-    .getByRole('radio', { name: 'Not available', exact: true })
-    .check()
-  await openOption(page, 'Cash')
-  await typeAmount(page, 'Cash', '80')
-  await next(page)
-  await arrived(page, 'Everyday costs')
-  await openOption(page, 'Food')
-  await fillCost(panel(page, 'Food'), { amount: '8', often: 'Every day', first: DAY_1, way: 'Cash only' })
-  await next(page)
-  await arrived(page, 'Payments I owe')
-  await next(page)
-  await arrived(page, 'Income')
-  await openOption(page, 'Pay from a job')
-  await fillIncome(panel(page, 'Pay from a job'), {
+  await openStart(page)
+  await openEnter(page)
+  const c = entryCounter()
+  await ensureCheck(page, 'chk-cash')
+  await c.fill(amountIn(page, 'Cash'), '80')
+  await ensureCheck(page, 'chk-card')
+  await c.fill(amountIn(page, 'Money on my release card'), '40')
+  await c.check(
+    page
+      .getByRole('radiogroup', { name: 'Card access', exact: true })
+      .getByRole('radio', { name: 'Not available', exact: true }),
+  )
+  await addCost(page, c, { label: 'Food', amount: '8', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
+  await addEnterPay(page)
+  await fillEnterPayAt(page, 1, 1, {
+    kind: 'Pay from a job',
     often: 'Just once',
     expected: 'Day 13, Sun Dec 13',
     amount: '100',
-    ...(how === null ? {} : { how }),
+    ...(how === null ? {} : { method: how }),
   })
-  await expect(moneyBox(page, 'Pay from a job')).toHaveCount(0)
-  await next(page)
-  await press(page, 'See my money picture')
-  await expectPicture(page)
+  await submitEnter(page)
   await expect(tag(page)).toHaveCount(0)
 }
 
-test('NP1 guided start with Cash pay: Day 11 -$8 short, With pay lifts Day 13 to $76 left and Day 14 to $68 left', async ({
+test('NP1 Enter with Cash pay: Day 11 -$8 short, With pay lifts Day 13 to $76 left and Day 14 to $68 left', async ({
   page,
   a11y,
 }) => {

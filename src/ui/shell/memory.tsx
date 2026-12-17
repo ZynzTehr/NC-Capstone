@@ -5,7 +5,6 @@ import type { SheetKind, WeekSheetOptions } from '../../packages/sheets/index'
 import { createCardBillHolder, type CardBillHolder } from './card-bill-slot'
 import { createContinueHolder, type ContinueDraftHolder } from './continue-slot'
 import { createEntryHolder, type EntryDraftHolder } from './entry-slot'
-import { createGuidedHolder, type GuidedHolder } from './guided-slot'
 import { createQuestionHolder, type QuestionHolder } from './question-slot'
 import { useLatestSession, useSession } from './session-store'
 import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
@@ -44,7 +43,6 @@ export type Memory = { subject: Subject; session: Session }
 export type { EntryDraftSlot } from './entry-slot'
 export type { ContinueDraftSlot } from './continue-slot'
 export type { UpdateDraftSlot } from './update-slot'
-export type { GuidedSlot } from './guided-slot'
 export type { CardBillSlot } from './card-bill-slot'
 export type { QuestionHolder } from './question-slot'
 
@@ -53,7 +51,6 @@ export type WorkHolders = {
   entry: EntryDraftHolder
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
-  guided: GuidedHolder
   cardBill: CardBillHolder
   question: QuestionHolder
   /** What was typed to Wren, the helper in the corner (ticket 58). It is not work: it arms no leave prompt. */
@@ -65,7 +62,6 @@ export function dropWork(holders: WorkHolders): void {
   holders.entry.drop()
   holders.continueDraft.drop()
   holders.update.drop()
-  holders.guided.drop()
   holders.wren.drop()
   holders.cardBill.drop()
   holders.question.drop()
@@ -77,7 +73,6 @@ type Holder = {
   entry: EntryDraftHolder
   continueDraft: ContinueDraftHolder
   update: UpdateDraftHolder
-  guided: GuidedHolder
   cardBill: CardBillHolder
   question: QuestionHolder
   wren: WrenHolder
@@ -115,21 +110,15 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   const [holders] = useState<WorkHolders>(() => {
     const sync = (): void =>
       setDraftHeld(
-        entry.read() !== null ||
-          continueDraft.holds() ||
-          update.holds() ||
-          guided.holds() ||
-          cardBill.holds() ||
-          question.holds(),
+        entry.read() !== null || continueDraft.holds() || update.holds() || cardBill.holds() || question.holds(),
       )
     const entry = createEntryHolder(sync)
     const continueDraft = createContinueHolder(sync)
     const update = createUpdateHolder(sync)
-    const guided = createGuidedHolder(sync)
     const cardBill = createCardBillHolder(sync)
     const question = createQuestionHolder(sync)
     const wren = createWrenHolder()
-    return { entry, continueDraft, update, guided, cardBill, question, wren }
+    return { entry, continueDraft, update, cardBill, question, wren }
   })
   // An accepted Clear my work, a hidden document and a restored page forget the entire subject (sheet, place, county,
   // costId, credit, day, editCost) and bump dropCount so earlier Back/Forward entries resolve to Start (PS-02, CE8).
@@ -149,7 +138,7 @@ export function useMemory(): Memory {
   return useHolder().memory
 }
 
-/** True while any draft holder (Enter, Continue, Update, Guided, CardBill, CardGuide) holds unsaved typing. */
+/** True while any draft holder (Enter, Continue, Update, CardBill, CardGuide) holds unsaved typing. */
 export function useDraftHeld(): boolean {
   return useHolder().draftHeld
 }
@@ -177,11 +166,6 @@ export function useContinueDraft(): ContinueDraftHolder {
 /** The draft slot of the Update from today screen. */
 export function useUpdateDraft(): UpdateDraftHolder {
   return useHolder().update
-}
-
-/** The holder of the guided start's answers and step. */
-export function useGuidedDraft(): GuidedHolder {
-  return useHolder().guided
 }
 
 /** The holder of the Ask about my card bill screen's draft and wording. */

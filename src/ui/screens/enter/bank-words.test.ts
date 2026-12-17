@@ -16,7 +16,6 @@ import { blankWeekSheet } from '../../../packages/sheets/blank-week-sheet'
 import { updateMessages } from '../update/update-form'
 import { updateWords } from '../update/update-words'
 import { continueWords } from '../continue/continue-words'
-import { BANK_PANEL_LEAD, BANK_ACCOUNT_LEGENDS } from '../guided/guided-words'
 import { COUNT_LABEL, leaveBlank } from './bank-section'
 import {
   BANK_COST_NOTE,
@@ -51,8 +50,6 @@ describe('the strings of ticket 46', () => {
       describeMissing({ reason: 'bankAmountMissing', account: 'checking' }, noLabel),
       describeMissing({ reason: 'bankAmountMissing', account: 'savings' }, noLabel),
     ]).toEqual(['the checking amount', 'the savings amount']) // N13
-    expect(BANK_PANEL_LEAD).toBe('Money in a bank account is counted only if you choose to count it.') // N14
-    expect([...BANK_ACCOUNT_LEGENDS]).toEqual(['Checking', 'Savings']) // N15
     expect(bankAccountLine('checking', { amount: { kind: 'known', cents: 20000 }, counted: true })).toBe(
       'Checking: $200, counted',
     ) // N16, N17
@@ -96,7 +93,6 @@ describe('the strings of ticket 46', () => {
       assignedWords.bank,
       BANK_COST_NOTE,
       unresolvedWords.bankNotCounted,
-      BANK_PANEL_LEAD,
       MONEY_LINE_BANK,
       updateMessages.bankNeedsAmount('checking'),
       updateMessages.bankNeedsAmount('savings'),
@@ -114,7 +110,6 @@ describe('the strings of ticket 46', () => {
       COUNT_LABEL,
       BANK_COST_NOTE,
       unresolvedWords.bankNotCounted,
-      BANK_PANEL_LEAD,
       MONEY_LINE_BANK,
     ]
     for (const text of texts) {

@@ -126,7 +126,7 @@ test('EP4b at 320 wide with text at 200 percent no word of the error heading is 
 })
 
 test.describe('with scripts turned off', () => {
-  test.use({ javaScriptEnabled: false, landing: true })
+  test.use({ javaScriptEnabled: false })
 
   for (const size of SIZES) {
     test(`EP5 at ${size.width} wide the note is drawn on a card in the site look, and no task button shows`, async ({
@@ -177,8 +177,6 @@ test.describe('with scripts turned off', () => {
 
 test.describe('a load that did not finish', () => {
   test.describe('with app script blocked', () => {
-    test.use({ landing: true })
-
     for (const size of SIZES) {
       test(`EP7 at ${size.width} wide nothing shows at first, and a screen reader meets nothing, until about 8 seconds, then the words and a button-like link`, async ({
         page,

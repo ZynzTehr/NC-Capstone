@@ -2,6 +2,7 @@
 import { readdirSync } from 'node:fs'
 import { test as base, expect, type Page, type Request, type Response } from '@playwright/test'
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, REFERRER_POLICY } from '../scripts/policy.ts'
+import { E2E_BASE_URL } from './support/ports.ts'
 import { seeds, seedSearchForms } from './seeds.ts'
 
 export type StorageOp = {
@@ -68,7 +69,6 @@ export function seedFormsIn(text: string): string[] {
 
 const STATE_KEYS = ['app', 'screen', 'load']
 const LOAD_ID_PATTERN = /^[0-9a-f]{16}$/
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function stateProblem(state: unknown): string | null {
   if (state === null) return null
@@ -171,12 +171,8 @@ export const test = base.extend<{
   extraPaths: [[], { option: true }],
   siteFolder: ['out', { option: true }],
   guard: [
-    async (
-      { context, page, baseURL, autoCheck, allowEncryptedSave, extraPaths, siteFolder, browserName },
-      use,
-      testInfo,
-    ) => {
-      const siteOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin
+    async ({ context, page, baseURL, autoCheck, allowEncryptedSave, extraPaths, siteFolder }, use, testInfo) => {
+      const siteOrigin = new URL(baseURL ?? E2E_BASE_URL).origin
       const isSiteOrigin = (url: string): boolean => {
         try {
           return new URL(url).origin === siteOrigin
@@ -269,16 +265,7 @@ export const test = base.extend<{
           const headers = await request.allHeaders()
           if (headers['referer'] !== undefined) add('request-referer', url)
           if (headers['cookie'] !== undefined) add('request-cookie', url)
-          // The one header skipped (PS-06): WebKit's own random UUID on a /landing/*.mp4 media request only, which the page does
-          // not set and cannot fill; its hex digits can spell a numeric seed by chance (2026-12-09, '…6F1B8C412770' and 412.77).
-          const isWebkitFilm =
-            browserName === 'webkit' &&
-            parsed !== null &&
-            sameOrigin &&
-            parsed.pathname.startsWith('/landing/') &&
-            parsed.pathname.endsWith('.mp4')
-          for (const [name, value] of Object.entries(headers)) {
-            if (isWebkitFilm && name.toLowerCase() === 'x-playback-session-id' && UUID_PATTERN.test(value)) continue
+          for (const [, value] of Object.entries(headers)) {
             scanSeeds('a request header', value)
           }
         })
@@ -295,14 +282,7 @@ export const test = base.extend<{
           }
           const allowed404 =
             parsed !== null && (parsed.pathname === '/favicon.ico' || extraPaths.includes(parsed.pathname))
-          // A film is answered in ranges (ticket 59, stage C, the owner's word of 2026-12-07): a 206 is no problem for a .mp4 under
-          // /landing/, and for nothing else.
-          const rangedFilm =
-            parsed !== null &&
-            response.status() === 206 &&
-            parsed.pathname.startsWith('/landing/') &&
-            parsed.pathname.endsWith('.mp4')
-          if (response.status() !== 200 && !rangedFilm && !(response.status() === 404 && allowed404)) {
+          if (response.status() !== 200 && !(response.status() === 404 && allowed404)) {
             add('response-status', `${response.status()} ${url}`)
           }
           const headers = await response.allHeaders()

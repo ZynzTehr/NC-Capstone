@@ -120,18 +120,13 @@ async function oneRun(browser: Awaited<ReturnType<typeof chromium.launch>>): Pro
       }).observe(eventOptions)
     })
 
-    // 5. The first load: the opening page, which the person sees first. The page is read when its own button is there and the network
-    //    has settled, then for a second more.
+    // 5. The first load: Start cover, which the person sees first. Read when its heading is there and network settled.
     await page.goto(ORIGIN)
-    const skip = page.getByRole('button', { name: 'Skip to the app', exact: true })
-    await skip.waitFor({ state: 'visible', timeout: 30_000 })
+    await page.getByRole('heading', { level: 1, name: START_HEADING }).waitFor({ state: 'visible', timeout: 30_000 })
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(1000)
     const loaded = await gathered(page)
     counting = false
-    // The opening page is passed with its own button, then the eight taps begin on Start.
-    await skip.tap()
-    await page.getByRole('heading', { level: 1, name: START_HEADING }).waitFor({ state: 'visible' })
     await page.waitForTimeout(300)
 
     // 6. The eight taps.

@@ -1,11 +1,7 @@
 // scripts/export-checks.ts
-// Raised on owner authorization (2026-12-13) from 345_000 to 360_000 to accommodate full third-build parity features.
 export const FIRST_LOAD_LIMIT_BYTES = 400_000
-/** The still chunk of the opening page: its script and its stylesheet together, gzipped (row LX8a). */
-export const STILL_CHUNK_LIMIT_BYTES = 20_000
-/** The motion chunk of the opening page: GSAP with ScrollTrigger and the film's code, script and stylesheet together, gzipped
- *  (row LX8b). It loads only at level full, after the still chunk. */
-export const MOTION_CHUNK_LIMIT_BYTES = 80_000
+/** Maximum gzipped size for any lazy-loaded route/feature script or stylesheet chunk under out/assets/. */
+export const LAZY_CHUNK_LIMIT_BYTES = 60_000
 
 interface Tag {
   tag: string
@@ -76,12 +72,20 @@ export function testRegisterProblems(file: string, html: string): string[] {
   return found ? [`${file}: carries the test-register marker`] : []
 }
 
-/** Problems in one built stylesheet. Empty when clean. */
+const ALLOWED_CSS_URL = /^\/guide\/[a-z0-9-]+\.(webp|woff2|ttf)$/
+
+/** Problems in one built stylesheet. Empty when clean.
+ *  Allows @font-face and root-relative /guide/ url(...) references; rejects @import and every other URL. */
 export function cssProblems(file: string, css: string): string[] {
   const problems: string[] = []
   const lower = css.toLowerCase()
-  for (const text of ['url(', '@import', '@font-face']) {
-    if (lower.includes(text)) problems.push(`${file}: stylesheet holds ${text}`)
+  if (lower.includes('@import')) problems.push(`${file}: stylesheet holds @import`)
+  if (lower.includes('image-set(')) problems.push(`${file}: stylesheet holds image-set(`)
+  for (const match of css.matchAll(/url\(\s*(['"]?)([^)'"]*)\1\s*\)/gi)) {
+    const target = (match[2] ?? '').trim()
+    if (!ALLOWED_CSS_URL.test(target)) {
+      problems.push(`${file}: stylesheet holds disallowed url(${target})`)
+    }
   }
   return problems
 }
@@ -166,85 +170,30 @@ export function scanChunkProblems(loaded: string[], sizes: { path: string; bytes
   return problems
 }
 
-/** The motion chunk's files: `landing-motion-<hash>.js` and `landing-motion-<hash>.css` under assets/. */
-export function isMotionChunk(path: string): boolean {
-  return /(^|\/)assets\/landing-motion-[A-Za-z0-9_-]+\.(js|css)$/.test(path)
-}
-
-/** The still chunk's files: `landing-<hash>.js` and `landing-<hash>.css` under assets/. The motion chunk, `landing-motion-...`,
- *  is another chunk with its own limit. */
-export function isStillChunk(path: string): boolean {
-  return /(^|\/)assets\/landing-[A-Za-z0-9_-]+\.(js|css)$/.test(path) && !/\/landing-motion-/.test(path)
-}
-
-/** Problems with the opening page's loads (rows LX2, LX8a and LX8b). `firstLoad` is each file the document loads first, with its
- *  text; `sizes` is every built file with its gzipped size. */
-export function landingProblems(
-  firstLoad: { path: string; text: string }[],
-  assets: string[],
-  sizes: { path: string; bytes: number }[],
-): string[] {
+/** Problems with lazy-loaded route/feature chunks under assets/: every chunk not in the first load and not the scan chunk
+ *  is measured against LAZY_CHUNK_LIMIT_BYTES (ADR 0005). */
+export function lazyChunkProblems(assets: string[], sizes: { path: string; bytes: number }[]): string[] {
   const problems: string[] = []
-  for (const { path, text } of firstLoad) {
-    for (const word of ['gsap', 'ScrollTrigger']) {
-      if (text.includes(word)) problems.push(`${path}: the first load holds the text ${word}`)
-    }
-  }
-  for (const asset of assets) {
-    if (/\/landing(-|\.)/.test(asset)) problems.push(`${asset}: the first load lists a landing chunk`)
-  }
-  const still = sizes.filter(({ path }) => isStillChunk(path))
-  // A renamed chunk must not slip past the limit unmeasured.
-  if (!still.some(({ path }) => path.endsWith('.js')))
-    problems.push('no still chunk (assets/landing-<hash>.js) is in the export, so the limit measured nothing')
-  const total = still.reduce((sum, { bytes }) => sum + bytes, 0)
-  if (total > STILL_CHUNK_LIMIT_BYTES)
-    problems.push(
-      `the still chunk is ${total} bytes, over the ${STILL_CHUNK_LIMIT_BYTES} limit (${still.map(({ path }) => path).join(', ')})`,
-    )
-  const motion = sizes.filter(({ path }) => isMotionChunk(path))
-  if (!motion.some(({ path }) => path.endsWith('.js')))
-    problems.push('no motion chunk (assets/landing-motion-<hash>.js) is in the export, so the limit measured nothing')
-  const motionTotal = motion.reduce((sum, { bytes }) => sum + bytes, 0)
-  if (motionTotal > MOTION_CHUNK_LIMIT_BYTES)
-    problems.push(
-      `the motion chunk is ${motionTotal} bytes, over the ${MOTION_CHUNK_LIMIT_BYTES} limit (${motion.map(({ path }) => path).join(', ')})`,
-    )
-  // Every other script and stylesheet under assets/ must be one that the document loads first. A shared piece that the bundler
-  // later splits out of the motion chunk (gsap or ScrollTrigger on its own) would otherwise escape both limits.
-  for (const { path } of sizes) {
-    if (!/(^|\/)assets\/[^/]+\.(js|css)$/.test(path) || isStillChunk(path) || isMotionChunk(path) || isScanChunk(path))
-      continue
+  for (const { path, bytes } of sizes) {
+    if (!/(^|\/)assets\/[^/]+\.(js|css)$/.test(path) || isScanChunk(path)) continue
     if (assets.some((asset) => path.endsWith(asset))) continue
-    problems.push(`${path}: a lazy chunk that is neither the still chunk nor the motion chunk, so no limit measures it`)
+    if (bytes > LAZY_CHUNK_LIMIT_BYTES) {
+      problems.push(`${path}: lazy chunk is ${bytes} bytes, over the ${LAZY_CHUNK_LIMIT_BYTES} limit`)
+    }
   }
   return problems
 }
 
-/** The limits of the opening page's files (rows LX3 to LX5), in bytes as they lie on disk: pictures and films are compressed
- *  already, so a gzip of them measures nothing. */
-// Raised on the owner's word of 2026-12-11 for dense-keyframe scroll-scrubbed films (-g 4 -bf 0 -crf 24): the 1080 film from
-// 6,000,000 to 16,000,000 (library-walk-1080 is 15,367,380), the 540 film from 1,400,000 to 6,000,000 (library-walk-540 is
-// 5,351,731), the one-file limit to 16,000,000, and the folder limit from 10,000,000 to 30,000,000 (the folder is 27,865,775).
-export const STILL_2048_LIMIT_BYTES = 260_000
-export const STILL_1024_LIMIT_BYTES = 90_000
-export const CLIP_1080_LIMIT_BYTES = 16_000_000
-export const CLIP_540_LIMIT_BYTES = 6_000_000
-export const LANDING_FILE_LIMIT_BYTES = 16_000_000
-export const LANDING_FOLDER_LIMIT_BYTES = 30_000_000
-/** Closed limits for immutable third-build guide media and fonts under `out/guide/`. */
+/** Closed limits for guide media and fonts under `out/guide/`. */
 export const GUIDE_FILE_LIMIT_BYTES = 800_000
 export const GUIDE_FOLDER_LIMIT_BYTES = 3_100_000
 
-/** The kinds of file the export may hold (row LX6): the kinds it held before ticket 59. */
+/** The kinds of file the export may hold. */
 export const EXPORT_KINDS: readonly string[] = ['html', 'js', 'css', 'json', 'txt']
-/** The only kinds under `out/landing/`, and the only place they may be (rows LX6 and LX7). */
-export const LANDING_KINDS: readonly string[] = ['webp', 'mp4', 'woff2']
 /** The only kinds under `out/guide/`: verified guide WebPs and bundled guide fonts. */
 export const GUIDE_KINDS: readonly string[] = ['webp', 'woff2', 'ttf']
-/** The brand files, the only image files outside `out/landing/` (the owner's name and assets of 2026-12-09, ticket 61): the favicons the
- *  browser tab reads, the touch icon and the card that a shared link shows. Each lies at the root of the export under this exact
- *  name, within its limit in bytes as it lies on disk. */
+/** The brand files, the only image files outside `out/guide/`: the favicons the browser tab reads, the touch icon and the card
+ *  that a shared link shows. Each lies at the root of the export under this exact name, within its limit in bytes on disk. */
 export const BRAND_FILES: Readonly<Record<string, number>> = {
   'out/favicon.svg': 10_000,
   'out/favicon-32.png': 10_000,
@@ -287,19 +236,16 @@ function kindOf(path: string): string {
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 }
 
-/** Problems with the kinds, sizes and places of the export's files (rows LX3 to LX7). `files` is every file of `out/`, with its
- *  path from the repository root (`out/landing/door-open-first-2048.webp`) and its size on disk. */
+/** Problems with the kinds, sizes and places of the export's files. `files` is every file of `out/`, with its
+ *  path from the repository root (`out/guide/pocket.webp`) and its size on disk. */
 export function fileProblems(files: { path: string; bytes: number }[]): string[] {
   const problems: string[] = []
-  let folder = 0
   let guideFolder = 0
   for (const { path: raw, bytes } of files) {
     const path = raw.split('\\').join('/')
-    const inside = path.startsWith('out/landing/')
     const insideGuide = path.startsWith('out/guide/')
     const kind = kindOf(path)
-    // Any dotfile or hidden directory is never part of the export (PS-07). Finder writes a .DS_Store into a folder it has shown,
-    // so a clip dropped into public/landing/ that way can bring one; say what to do instead of naming a kind.
+    // Any dotfile or hidden directory is never part of the export (PS-07). Finder writes a .DS_Store into a folder it has shown.
     const segments = path.startsWith('out/') ? path.slice('out/'.length).split('/') : path.split('/')
     if (segments.some((segment) => segment.startsWith('.'))) {
       problems.push(
@@ -307,23 +253,7 @@ export function fileProblems(files: { path: string; bytes: number }[]): string[]
       )
       continue
     }
-    if (inside) {
-      folder += bytes
-      if (!LANDING_KINDS.includes(kind))
-        problems.push(`${path}: a .${kind} file under out/landing/, which holds only .webp, .mp4 and .woff2`)
-      if (bytes > LANDING_FILE_LIMIT_BYTES)
-        problems.push(
-          `${path}: ${bytes} bytes, over the ${LANDING_FILE_LIMIT_BYTES} limit for a file under out/landing/`,
-        )
-      if (path.endsWith('-2048.webp') && bytes > STILL_2048_LIMIT_BYTES)
-        problems.push(`${path}: a still at 2048 is ${bytes} bytes, over the ${STILL_2048_LIMIT_BYTES} limit`)
-      if (path.endsWith('-1024.webp') && bytes > STILL_1024_LIMIT_BYTES)
-        problems.push(`${path}: a still at 1024 is ${bytes} bytes, over the ${STILL_1024_LIMIT_BYTES} limit`)
-      if (path.endsWith('-1080.mp4') && bytes > CLIP_1080_LIMIT_BYTES)
-        problems.push(`${path}: a 1080 clip is ${bytes} bytes, over the ${CLIP_1080_LIMIT_BYTES} limit`)
-      if (path.endsWith('-540.mp4') && bytes > CLIP_540_LIMIT_BYTES)
-        problems.push(`${path}: a 540 clip is ${bytes} bytes, over the ${CLIP_540_LIMIT_BYTES} limit`)
-    } else if (insideGuide) {
+    if (insideGuide) {
       guideFolder += bytes
       if (!GUIDE_KINDS.includes(kind))
         problems.push(`${path}: a .${kind} file under out/guide/, which holds only .webp, .woff2 and .ttf`)
@@ -333,13 +263,11 @@ export function fileProblems(files: { path: string; bytes: number }[]): string[]
       const limit = BRAND_FILES[path] ?? 0
       if (bytes > limit) problems.push(`${path}: ${bytes} bytes, over the ${limit} limit for a brand file`)
     } else if (MEDIA_KINDS.includes(kind)) {
-      problems.push(`${path}: an image, film or font file (.${kind}) outside out/landing/ and out/guide/`)
+      problems.push(`${path}: an image, film or font file (.${kind}) outside out/guide/`)
     } else if (!EXPORT_KINDS.includes(kind)) {
       problems.push(`${path}: a .${kind || 'extensionless'} file, and the export holds only ${EXPORT_KINDS.join(', ')}`)
     }
   }
-  if (folder > LANDING_FOLDER_LIMIT_BYTES)
-    problems.push(`out/landing/ holds ${folder} bytes, over the ${LANDING_FOLDER_LIMIT_BYTES} limit for the folder`)
   if (guideFolder > GUIDE_FOLDER_LIMIT_BYTES)
     problems.push(`out/guide/ holds ${guideFolder} bytes, over the ${GUIDE_FOLDER_LIMIT_BYTES} limit for the folder`)
   return problems
@@ -374,7 +302,6 @@ export function exportFileProblems(files: string[]): string[] {
       .replace(/^out\//, '')
     if (ALLOWED_ROOT_FILES.has(rel)) continue
     if (/^assets\/[^/]+\.(js|css)$/.test(rel)) continue
-    if (/^landing\/[^/]+\.(webp|mp4|woff2)$/.test(rel)) continue
     if (/^guide\/[^/]+\.(webp|woff2|ttf)$/.test(rel)) continue
     problems.push(`${raw}: B1 unexpected file in export`)
   }
@@ -382,10 +309,8 @@ export function exportFileProblems(files: string[]): string[] {
 }
 
 /** Audited public addresses that legitimately appear in built bundles: San Diego and Solano Counties' official
- *  CalFresh verification emails (src/packages/content/records/counties/), plus GSAP's author banner inside the
- *  lazy motion chunk only. Every other email shape still fails B4. */
+ *  CalFresh verification emails (src/packages/content/records/counties/). Every other email shape still fails B4. */
 const ALLOWED_COUNTY_EMAILS = new Set(['dpc.hhsa@sdcounty.ca.gov', 'eefax@solanocounty.gov'])
-const ALLOWED_MOTION_EMAILS = new Set(['jack@greensock.com'])
 
 const BUNDLE_RULES: readonly { id: string; pattern: RegExp; jsOnly?: boolean }[] = [
   { id: 'B2 source map reference', pattern: /sourceMappingURL/ },
@@ -415,11 +340,9 @@ export function bundleProblems(file: string, text: string): string[] {
     if (rule.pattern.test(text)) problems.push(`${file}: ${rule.id}`)
   }
   const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-  const inMotion = isMotionChunk(file.split('\\').join('/'))
   for (const match of text.matchAll(emailPattern)) {
     const email = match[0].toLowerCase()
-    const allowed = ALLOWED_COUNTY_EMAILS.has(email) || (inMotion && ALLOWED_MOTION_EMAILS.has(email))
-    if (!allowed) {
+    if (!ALLOWED_COUNTY_EMAILS.has(email)) {
       problems.push(`${file}: B4 email address in built output`)
       break
     }

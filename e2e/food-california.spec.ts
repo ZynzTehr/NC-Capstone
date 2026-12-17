@@ -11,6 +11,7 @@ import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { pickOption, selectControl } from './support/entry-count.ts'
 import { backToStart } from './support/picture-helpers.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -679,7 +680,7 @@ test('K16 the route card of San Mateo County previews and prints', async ({ page
   await zipBox(page).pressSequentially('94401')
   await expect(card(page, 'San Mateo County')).toBeVisible()
   await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-  expect(page.url()).toBe('http://127.0.0.1:4173/')
+  expect(page.url()).toBe(E2E_ORIGIN)
   const parts = [
     SAN_MATEO_TITLE,
     'Checked steps for applying',
@@ -826,7 +827,7 @@ test('K20 a typed ZIP is in no address, state, title, cookie, storage or request
     session: JSON.stringify(Object.entries(sessionStorage)),
     databases: JSON.stringify(await indexedDB.databases()),
   }))
-  expect(read.href).toBe('http://127.0.0.1:4173/')
+  expect(read.href).toBe(E2E_ORIGIN)
   for (const [name, value] of Object.entries(read)) expect(value, name).not.toContain('94401')
   expect(read.local).toBe('[]')
   expect(read.session).toBe('[]')

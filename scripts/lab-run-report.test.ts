@@ -9,8 +9,8 @@ const GOOD_REQUESTS: RunResult['requests'] = [
   { type: 'document', path: '/' },
   { type: 'script', path: '/assets/a.js' },
   { type: 'stylesheet', path: '/assets/a.css' },
-  { type: 'image', path: '/landing/a.webp' },
-  { type: 'font', path: '/landing/a.woff2' },
+  { type: 'image', path: '/guide/a.webp' },
+  { type: 'font', path: '/guide/a.woff2' },
 ]
 
 function run(over: Partial<RunResult> = {}): RunResult {
@@ -71,14 +71,13 @@ describe('judge', () => {
 
   test('J4 requests: the document, a script, a stylesheet, images and a font are clean up to fifteen; a fetch, a second document, a sixteenth or none is not', () => {
     expect(requestsClean(GOOD_REQUESTS)).toBe(true)
-    expect(requestsClean([...GOOD_REQUESTS, { type: 'media', path: '/landing/a.mp4' }])).toBe(true)
     const ten = [
       ...GOOD_REQUESTS,
-      ...Array.from({ length: 10 }, (_, index) => ({ type: 'image', path: `/landing/${index}.webp` })),
+      ...Array.from({ length: 10 }, (_, index) => ({ type: 'image', path: `/guide/${index}.webp` })),
     ]
     expect(ten).toHaveLength(15)
     expect(requestsClean(ten)).toBe(true)
-    expect(requestsClean([...ten, { type: 'image', path: '/landing/sixteen.webp' }])).toBe(false)
+    expect(requestsClean([...ten, { type: 'image', path: '/guide/sixteen.webp' }])).toBe(false)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'fetch', path: '/data.json' }])).toBe(false)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'xhr', path: '/data.json' }])).toBe(false)
     expect(requestsClean([...GOOD_REQUESTS, { type: 'other', path: '/ping' }])).toBe(false)

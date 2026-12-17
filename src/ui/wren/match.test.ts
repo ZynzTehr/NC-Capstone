@@ -148,7 +148,6 @@ function mock(id: string, screens: Entry['screens'], keywords: string[]): Entry 
 const SCREENS: readonly WrenScreen[] = [
   'start',
   'enter',
-  'guided',
   'picture',
   'update',
   'record',
@@ -200,8 +199,8 @@ describe('the guard', () => {
       }
     }
   })
-  test('OG2 do I owe this on guided is OO1', () => {
-    expect(answerFor('do I owe this', 'guided')).toEqual({ kind: 'refusal', id: 'OO1' })
+  test('OG2 do I owe this on enter is OO1', () => {
+    expect(answerFor('do I owe this', 'enter')).toEqual({ kind: 'refusal', id: 'OO1' })
   })
   test('OG3 am I eligible for food on start is OO2, though W07 matches food', () => {
     expect(answerFor('am I eligible for food', 'start')).toEqual({ kind: 'refusal', id: 'OO2' })
@@ -245,10 +244,10 @@ describe('the guard', () => {
     expect(allWords().length).toBeGreaterThan(0)
   })
   test('OG10 the exact label of a screen is mapped, and only on that screen', () => {
-    expect(entryOf('payments i owe', 'guided')).toBe('W15')
-    expect(entryOf('Payments I Owe', 'guided')).toBe('W15')
-    expect(answerFor('payments i owe now', 'guided')).toEqual({ kind: 'refusal', id: 'OO1' })
-    expect(answerFor('payments i owe', 'start')).toEqual({ kind: 'refusal', id: 'OO1' })
+    expect(entryOf('still owed', 'update')).toBe('W39')
+    expect(entryOf('Still Owed', 'update')).toBe('W39')
+    expect(answerFor('still owed now', 'update')).toEqual({ kind: 'refusal', id: 'OO1' })
+    expect(answerFor('still owed', 'start')).toEqual({ kind: 'refusal', id: 'OO1' })
   })
   test('OG11 the labels of Continue are mapped to W50, Fraud alert on credit screens to W66, and the same words elsewhere are refused', () => {
     expect(entryOf('costs i still owe', 'continue')).toBe('W50')

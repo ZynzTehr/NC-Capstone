@@ -3,11 +3,10 @@
 // to J27 of ticket 54). The choices and the kinds are the domain's own tables.
 import { MAX_INCOMES, type IncomeSource, type PayRepeat } from '../../../packages/domain'
 import { distinctNames } from '../../parts/distinct-names'
-import { ERROR_HOW_OFTEN, HOW_OFTEN } from '../guided/guided-words'
 
 /** J1: the legend of How often and its error. The choices are `payRepeatWords`. */
-export const INCOME_HOW_OFTEN = HOW_OFTEN
-export const MESSAGE_CHOOSE_HOW_OFTEN = ERROR_HOW_OFTEN
+export const INCOME_HOW_OFTEN = 'How often'
+export const MESSAGE_CHOOSE_HOW_OFTEN = 'Choose how often.'
 /** J2: the hint under Day I expect it when the income repeats. */
 export const HINT_FIRST_PAY_DAY = 'The first pay day.'
 /** J3: the hint under Day I can use it when the income repeats. */

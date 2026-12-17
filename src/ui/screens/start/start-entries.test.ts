@@ -76,8 +76,8 @@ describe('visibleEntries with the memory, rows ST2 and ST6 of ticket 57', () => 
 describe('targetOf, rows GL1 and GL2 of ticket 43', () => {
   const money = startEntries.find((entry) => entry.id === 'money')
   if (money === undefined) throw new Error('no money entry')
-  test('GL1 the money entry goes to the guided start when the session is empty', () => {
-    expect(targetOf(money, emptySession, screens, false)).toBe('guided')
+  test('GL1 the money entry opens Enter when the session is empty', () => {
+    expect(targetOf(money, emptySession, screens, false)).toBe('enter')
   })
   test('GL1b it goes to Enter when the guided start is not registered', () => {
     expect(targetOf(money, emptySession, built, false)).toBe('enter')

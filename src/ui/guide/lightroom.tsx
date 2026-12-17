@@ -3,7 +3,6 @@
 // Renders images via audited GuideArt (zero CSS url()) with solid fallback surfaces underneath.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { useMotionLevel } from '../motion/motion-provider'
-import { useLandingOpen } from '../shell/landing-gate'
 import { GuideArt } from './guide-art'
 import type { GuideSceneKey } from './guide-assets'
 import styles from './lightroom.module.css'
@@ -72,7 +71,6 @@ export function Lightroom(props: {
     className,
   } = props
   const { level } = useMotionLevel()
-  const landingOpen = useLandingOpen()
   const roomRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fadeLayerRef = useRef<HTMLDivElement>(null)
@@ -85,7 +83,7 @@ export function Lightroom(props: {
 
   const views = scenes ?? [scene]
   const focalClass = focal === 'top' ? styles.frameTop : focal === 'mid' ? styles.frameMid : ''
-  const allowLight = playLight && !landingOpen && level === 'full'
+  const allowLight = playLight && level === 'full'
 
   useLayoutEffect(() => {
     latestRef.current = { scene, isPocket, wasTable }
@@ -98,7 +96,7 @@ export function Lightroom(props: {
   // Mount handoff (S02, S03, S04) and unmount departure snapshot.
   useLayoutEffect(() => {
     const room = roomRef.current
-    if (!landingOpen && isFullMotion() && room !== null) {
+    if (isFullMotion() && room !== null) {
       const departure = readSceneDeparture()
       if (departure !== null) {
         const box = toSceneRect(room)
@@ -123,16 +121,16 @@ export function Lightroom(props: {
         wasTable: latestRef.current.wasTable,
       })
     }
-  }, [landingOpen])
+  }, [])
 
   // In-place scene swap on a stayed-mounted Lightroom (e.g. Hardship call -> night, A04 / S02).
   useLayoutEffect(() => {
     const prev = prevSceneRef.current
     prevSceneRef.current = scene
-    if (prev !== scene && !isPocket && !landingOpen && isFullMotion()) {
+    if (prev !== scene && !isPocket && isFullMotion()) {
       setFadingScene(prev)
     }
-  }, [scene, isPocket, landingOpen])
+  }, [scene, isPocket])
 
   useLayoutEffect(() => {
     if (fadingScene === null) return undefined

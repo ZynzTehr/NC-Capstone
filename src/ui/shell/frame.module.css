@@ -230,12 +230,6 @@
   padding-top: 1.375rem;
 }
 
-/* The guided start's heading keeps the mockup's smaller size, and the card sits straight under it. */
-.guided h1 {
-  margin-bottom: 0;
-  font-size: max(var(--floor-h1), min(2.125rem, 10.6vw));
-}
-
 /* The run table is around the screen only to repeat the FICTIONAL line at the top of every printed page (authored-content rule 5). On
    screen it is plain blocks and its header is not drawn. */
 .run,

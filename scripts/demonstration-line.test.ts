@@ -12,8 +12,8 @@ describe('the demonstration line', () => {
     expect(DEMONSTRATION_LINE).toBe(POLICY_LINE)
     expect(readFileSync('index.html', 'utf8')).toContain(`<p>${DEMONSTRATION_LINE}</p>`)
   })
-  test('LS3b the foot and the opening page read the shared module and keep no copy of the words', () => {
-    for (const path of ['src/ui/shell/frame.tsx', 'src/ui/landing/landing.tsx']) {
+  test('LS3b the foot reads the shared module and keeps no copy of the words', () => {
+    for (const path of ['src/ui/shell/frame.tsx']) {
       const text = readFileSync(path, 'utf8')
       expect(text, path).toContain('demonstration-line')
       expect(text, path).not.toContain('Demonstration build')

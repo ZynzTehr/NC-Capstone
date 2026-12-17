@@ -1,7 +1,6 @@
 // src/ui/screens/about/about.tsx
 import { useRef, useState, type ReactElement, type RefObject } from 'react'
 import { payRuleWords } from '../../../packages/domain'
-import { CREDIT_HEADING, CREDIT_LINE } from '../../landing/landing-words'
 import { MaterialBackdrop } from '../../guide/lightroom'
 import controls from '../../parts/controls.module.css'
 import { TopScrollbar } from '../../parts/top-scrollbar'
@@ -39,10 +38,6 @@ const SECTIONS: { heading: string; lines: readonly Line[]; licences?: true }[] =
       'It does not rank legal obligations or interpret court orders.',
       'It uses no AI.',
     ],
-  },
-  {
-    heading: CREDIT_HEADING,
-    lines: [CREDIT_LINE],
   },
   {
     heading: ABOUT_QR_HEADING,

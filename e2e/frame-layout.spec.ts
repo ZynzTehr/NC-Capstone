@@ -209,7 +209,7 @@ test('FR8 primary action buttons meet the 44px touch target at 390 wide', async 
   }
 })
 
-test('FR9 Start displays the five numbered topics and keeps decorative cover photography hidden from assistive tech', async ({
+test('FR9 Start displays five topics with tactile pocket objects hidden from assistive tech', async ({
   page,
   a11y,
 }) => {
@@ -218,13 +218,11 @@ test('FR9 Start displays the five numbered topics and keeps decorative cover pho
   await openStart(page)
   const topics = page.locator('main nav[aria-label="Choose a topic"] button')
   await expect(topics).toHaveCount(5)
-  await expect(topics.nth(0)).toContainText('01')
-  await expect(topics.nth(1)).toContainText('02')
-  await expect(topics.nth(2)).toContainText('03')
-  await expect(topics.nth(3)).toContainText('04')
-  await expect(topics.nth(4)).toContainText('05')
+  for (let i = 0; i < 5; i += 1) {
+    await expect(topics.nth(i).locator('[aria-hidden="true"] img')).toHaveCount(1)
+  }
   const hiddenPhotos = await page.locator('[aria-hidden="true"] img').count()
-  expect(hiddenPhotos).toBeGreaterThan(0)
+  expect(hiddenPhotos).toBeGreaterThan(5)
 })
 
 test('FR10 Start shows the resume links with 44px+ touch targets on desktop and phone', async ({ page, a11y }) => {

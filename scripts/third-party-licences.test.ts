@@ -106,12 +106,8 @@ function stylesheetPackages(): Set<string> {
   return names
 }
 
-/** Packages that a style sheet takes and that need no entry, each with the reason. tailwindcss is the build tool: its theme and
- *  utilities files are compiled away, and what is left in out/assets is the compiler's own output (the layer names and the --tw-*
- *  fallbacks), with no Tailwind source text or banner. The owner may decide that it needs an entry. */
-const STYLESHEET_PACKAGES_WITHOUT_ENTRY: Readonly<Record<string, string>> = {
-  tailwindcss: 'build tool; only its compiled output is in out/assets, with no source text or banner',
-}
+/** Packages that a style sheet takes and that need no entry, each with the reason. */
+const STYLESHEET_PACKAGES_WITHOUT_ENTRY: Readonly<Record<string, string>> = {}
 
 function fontFiles(dir: string): string[] {
   const found: string[] = []
@@ -153,7 +149,7 @@ describe('the licences file served with the site', () => {
   test('TL3 every package whose code the bundler puts in out/assets has an entry at each version it takes, and no entry names a package that is not shipped', async () => {
     const { packages } = await shippedBuild()
     // The packages that are known today. A new one fails the second half of this row and gets an entry and a line here.
-    expect([...packages.keys()].toSorted()).toEqual(['gsap', 'jsqr', 'qrcode', 'react', 'react-dom', 'scheduler'])
+    expect([...packages.keys()].toSorted()).toEqual(['dijkstrajs', 'jsqr', 'qrcode', 'react', 'react-dom', 'scheduler'])
     const text = committed()
     for (const [name, shipped] of packages) {
       expect(
@@ -182,7 +178,6 @@ describe('the licences file served with the site', () => {
       const found = packageOfId(source)
       if (found !== null) taken.add(found.name)
     }
-    expect(taken.size).toBeGreaterThan(0)
     for (const name of taken) {
       const covered = packageEntries.some((entry) => entry.name === name) || name in STYLESHEET_PACKAGES_WITHOUT_ENTRY
       expect(covered, `${name} reaches out/assets through a style sheet or an asset and has no entry`).toBe(true)
@@ -229,7 +224,7 @@ describe('the licences file served with the site', () => {
       expect(text, entry.name).toContain(own.text)
     }
     // The MIT and Apache texts are the package's own file, in full (the licence file's own text, line endings made one).
-    for (const name of ['react', 'react-dom', 'scheduler', 'qrcode', 'jsqr']) {
+    for (const name of ['react', 'react-dom', 'scheduler', 'qrcode', 'dijkstrajs', 'jsqr']) {
       const entry = ENTRIES.find((candidate) => candidate.name === name)
       expect(entry, name).toBeDefined()
       if (entry === undefined || entry.kind !== 'package' || entry.licenceFile === undefined) continue
@@ -257,18 +252,6 @@ describe('the licences file served with the site', () => {
     }
   })
 
-  test('TL7 gsap ships no licence file: its entry holds the package.json licence field word for word, and the address it names as plain text', () => {
-    const dir = packageDirOf('gsap')
-    const licenceFiles = readdirSync(dir).filter((file) => /^(licen[cs]e|notice|copying)/i.test(file))
-    expect(licenceFiles).toEqual([])
-    const field = readPackageJson(dir).license
-    expect(field).toBe("Standard 'no charge' license: https://gsap.com/standard-license.")
-    const text = committed()
-    expect(text).toContain(field)
-    expect(text).toContain('https://gsap.com/standard-license\n')
-    expect(text).toContain('Copyright: Copyright 2008-2026, GreenSock. All rights reserved.\n')
-  })
-
   test('TL8 the file is plain text: no markup, no link, one final newline, no tab or carriage return', () => {
     const text = committed()
     expect(text.endsWith('\n') && !text.endsWith('\n\n')).toBe(true)
@@ -280,7 +263,7 @@ describe('the licences file served with the site', () => {
   })
 
   test('TL9 the font entry reads its version and copyright from the font file itself, and the licence text is the one in docs/licences/', () => {
-    const names = woff2Names(readFileSync('public/landing/anton-latin.woff2'))
+    const names = woff2Names(readFileSync('public/guide/anton-latin.woff2'))
     expect(names.get(5)).toMatch(/^Version 2\.116/)
     expect(names.get(0)).toBe(readFileSync('docs/licences/anton-OFL.txt', 'utf8').split(/\r?\n/)[0])
     const text = committed()
@@ -304,16 +287,6 @@ describe('the licences file served with the site', () => {
     // No font file of it is in public/ (the entry is for outlines), so TL4 has nothing to hold it to.
     expect(fontFiles('public').filter((file) => /atkinson/i.test(file))).toEqual([])
   })
-
-  test('TL15 (PS-09) the built chunk that bundles gsap keeps the verbatim GreenSock license notice', async () => {
-    const { chunks } = await shippedBuild()
-    const gsapChunks = chunks.filter((chunk) => chunk.packages.has('gsap'))
-    expect(gsapChunks.length).toBeGreaterThan(0)
-    for (const chunk of gsapChunks) {
-      expect(chunk.code, chunk.fileName).toContain('@license Copyright 2008-2026, GreenSock. All rights reserved.')
-      expect(chunk.code, chunk.fileName).toContain('https://gsap.com/standard-license')
-    }
-  }, 60_000)
 
   test("TL10 About's link goes to the file, and its words pass the banned phrases", () => {
     expect(ABOUT_LICENCES_PATH).toBe('/third-party-licences.txt')

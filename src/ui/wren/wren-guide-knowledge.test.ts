@@ -183,7 +183,6 @@ describe('Wren guide knowledge coverage', () => {
       { q: 'what does day 1 mean', screen: 'enter', id: 'W13' },
       { q: 'plan end', screen: 'enter', id: 'W18' },
       { q: 'red circle', screen: 'picture', id: 'W26' },
-      { q: 'skip questions', screen: 'enter', id: 'W12' },
       { q: 'what is on my week sheet', screen: 'week-sheet', id: 'W45' },
       { q: 'bank', screen: 'start', id: 'W17' },
       { q: 'clear my work', screen: 'picture', id: 'W52' },

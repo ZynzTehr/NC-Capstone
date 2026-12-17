@@ -11,6 +11,7 @@ import { pressTab } from './support/keyboard.ts'
 import { chooseMotion, pinMotion } from './support/motion.ts'
 import { backToStart } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -210,7 +211,7 @@ test('RS1 to RS8 each live route is walked from step 1 to the done screen withou
       await expect(stepHeading(page, heading2)).toBeFocused()
       await expect(page.getByText(`Step ${index + 1} of ${total}`, { exact: true })).toBeVisible()
       expect(await entryCount(page)).toBe(entries)
-      expect(page.url()).toBe('http://127.0.0.1:4173/')
+      expect(page.url()).toBe(E2E_ORIGIN)
       const label = index === total - 1 ? 'Finish this route' : `Next: ${route.steps[index + 1] ?? ''}`
       await expect(next(page)).toHaveText(new RegExp(`^${label.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
       if (index > 0) await expect(page.getByRole('button', { name: /^.?\s?Back$/ })).toBeVisible()
@@ -537,7 +538,7 @@ test('CE1 and CE2 no field, no request, no storage, no address change on any cre
     await chooseRoute(page, route)
     for (let index = 0; index < route.steps.length; index += 1) {
       await expect(page.locator(FORM_CONTROLS)).toHaveCount(0)
-      expect(page.url()).toBe('http://127.0.0.1:4173/')
+      expect(page.url()).toBe(E2E_ORIGIN)
       expect(await page.title()).toBe(`Credit and identity route - ${name}`)
       await next(page).click()
     }

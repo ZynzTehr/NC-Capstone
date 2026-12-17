@@ -54,7 +54,6 @@ export function visibleTabs(memory: Memory, registry: Registry, enterDraftHeld: 
 /** The tab each screen sits under. A screen with no entry is under no tab. */
 const PARENT: Partial<Record<ScreenId, TabId>> = {
   enter: 'enter',
-  guided: 'enter',
   picture: 'calendar',
   update: 'calendar',
   record: 'calendar',

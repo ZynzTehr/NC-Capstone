@@ -115,7 +115,10 @@ test('EL2 below 56.25em the checklist and tally desk stack cleanly with no sidew
   expect(await scrollsSideways(page), '320 with folds open: no sideways scroll').toBe(0)
 })
 
-test('EL3 checklist headings keep semantic level-2 hierarchy and hidden chapter number', async ({ page, a11y }) => {
+test('EL3 checklist headings keep semantic level-2 hierarchy and decorative pocket object hidden from assistive tech', async ({
+  page,
+  a11y,
+}) => {
   a11y.notApplicable('EL3 reads the headings; EL4 checks the empty entry screen')
   await page.setViewportSize({ width: 1280, height: 800 })
   await openEntry(page)
@@ -124,7 +127,7 @@ test('EL3 checklist headings keep semantic level-2 hierarchy and hidden chapter 
     'Money coming in',
     'Expenses',
   ])
-  await expect(page.locator('main').getByText('02', { exact: true })).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.locator('main [aria-hidden="true"] img').first()).toBeVisible()
 })
 
 test('EL4 Also add is shut on an empty screen and holds time counted and cash withdrawals', async ({ page, a11y }) => {
@@ -275,4 +278,27 @@ test('EL11 an error summary appears at the top of the checklist when validation 
     ]
     expect(btnBox.y, `${width}: submit stays below error summary`).toBeGreaterThan(sumBox.y + sumBox.height)
   }
+})
+
+test('EL12 Enter marks a field in error with a visible 2px border and error tint', async ({ page, a11y }) => {
+  a11y.notApplicable('the Enter screen is checked by its own suites')
+  await openEntry(page)
+  await ensureCheck(page, 'chk-cash')
+  await amountIn(page, 'Cash').fill('abc')
+  await press(page, 'See my spending plan')
+  await expect(page.getByText('1 thing to fix. Nothing is kept yet.')).toBeVisible()
+  const found = await page.locator('[data-needs-change]').evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element)
+      return {
+        edges: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+        barColour: style.borderLeftColor,
+        tint: style.backgroundColor,
+      }
+    }),
+  )
+  expect(found.length).toBe(1)
+  expect(found[0]?.edges).toEqual(['2px', '2px', '2px', '2px'])
+  expect(found[0]?.barColour).toBe('rgb(179, 54, 27)')
+  expect(found[0]?.tint).toBe('rgb(255, 241, 236)')
 })

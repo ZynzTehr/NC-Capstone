@@ -32,7 +32,8 @@ export const GUIDE_FILES = {
   key: file('key.webp'),
   sprout: file('sprout.webp'),
   clip: file('clip.webp'),
-  // Guide fonts (Anton is reused from /landing/anton-latin.woff2)
+  // Guide fonts
+  antonLatin: file('anton-latin.woff2'),
   dmSans: file('dm-sans.ttf'),
   dmSansSemibold: file('dm-sans-semibold.ttf'),
   newsreader: file('newsreader.ttf'),
@@ -44,13 +45,14 @@ export type GuideFileKey = keyof typeof GUIDE_FILES
 
 export type GuideImageKey = Exclude<
   GuideFileKey,
-  'dmSans' | 'dmSansSemibold' | 'newsreader' | 'newsreaderItalic' | 'hand'
+  'antonLatin' | 'dmSans' | 'dmSansSemibold' | 'newsreader' | 'newsreaderItalic' | 'hand'
 >
 
 export type GuideSceneKey = 'ride' | 'table' | 'market' | 'call' | 'night' | 'lamp'
 
-/** Closed list of all 26 files expected under public/guide/. Pinned by scripts/guide-assets.test.ts. */
+/** Closed list of all 27 files expected under public/guide/. Pinned by scripts/guide-assets.test.ts. */
 export const KNOWN_GUIDE_FILE_NAMES: readonly string[] = [
+  'anton-latin.woff2',
   'call.webp',
   'chip.webp',
   'clip.webp',

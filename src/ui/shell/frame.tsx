@@ -22,7 +22,6 @@ import { nameRepeats } from '../parts/name-repeats'
 import { TopScrollbar } from '../parts/top-scrollbar'
 import styles from './frame.module.css'
 import { DEMONSTRATION_LINE } from './demonstration-line'
-import { useLandingOpen } from './landing-gate'
 import { ModalOpenContext, useModalDialog } from './modal-dialog'
 import { useDraftHeld, useEntryDraft, useMemory, type Memory, type Subject } from './memory'
 import { useNavigate, useScreen } from './shell'
@@ -111,11 +110,9 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
       : save.status === 'synced'
         ? 'Saved on this device (encrypted). Closing this tab locks access.'
         : SAVED_LINE
-  // Wren, the helper in the corner, is drawn on every screen but not while the opening page is open and not on the error screen.
-  const landingOpen = useLandingOpen()
-  const helper = wrenShown(screen, landingOpen, error)
-  // Load guide fonts and preload the fixed /guide/ art set once the opening film ends.
-  useGuideFonts(!landingOpen)
+  // Wren, the helper in the corner, is drawn on every screen except the error screen.
+  const helper = wrenShown(screen, error)
+  useGuideFonts()
   const [askSlot, setAskSlot] = useState<HTMLElement | null>(null)
   const guideChrome = useMemo(
     () => ({
@@ -130,7 +127,6 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
   const spread = !error && def?.spread === true
-  const guided = !error && screen === 'guided' ? ` ${styles.guided}` : ''
   const picture = !error && screen === 'picture' ? ` ${styles.picture}` : ''
   const withHelper = helper ? ` ${styles.withHelper}` : ''
   const fictional = memory.session.fictional !== null
@@ -146,12 +142,8 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
   )
   return (
     <GuideChromeContext value={guideChrome}>
-      {landingOpen ? null : (
-        <>
-          <GuidePreloader />
-          <TopScrollbar variant="page" />
-        </>
-      )}
+      <GuidePreloader />
+      <TopScrollbar variant="page" />
       {spread ? null : (
         <div className={`${styles.top} screen-only`} data-frame="top">
           <div className={styles.bar}>
@@ -170,7 +162,7 @@ export function Frame(props: { children: ReactNode; error?: true }): ReactElemen
           </div>
         </div>
       )}
-      <div className={spread ? styles.spreadColumn : `${styles.column}${guided}${picture}${withHelper}`}>
+      <div className={spread ? styles.spreadColumn : `${styles.column}${picture}${withHelper}`}>
         {plain ? (
           mainRegion
         ) : (

@@ -223,12 +223,6 @@
   gap: 0.5625rem;
 }
 
-.whereGuided {
-  padding: 0.25rem 0;
-  font-size: 0.875rem;
-  color: var(--g-muted);
-}
-
 @media screen and (min-width: 56.3125em) and (max-height: 49.7em) {
   .inside {
     padding-block: 0.25rem;

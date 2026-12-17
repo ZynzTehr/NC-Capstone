@@ -63,11 +63,11 @@ if (existsSync('out/assets')) {
     report(`lazy asset ${asset}`, assetProblems(await get(asset, 'HEAD')))
   }
 }
-if (existsSync('out/landing')) {
-  for (const entry of readdirSync('out/landing').toSorted()) {
+if (existsSync('out/guide')) {
+  for (const entry of readdirSync('out/guide').toSorted()) {
     if (entry.startsWith('.')) continue
-    const path = `/landing/${entry}`
-    report(`landing ${path}`, assetProblems(await get(path, 'HEAD')))
+    const path = `/guide/${entry}`
+    report(`guide ${path}`, assetProblems(await get(path, 'HEAD')))
   }
 }
 report('icon links', iconLinkProblems(doc.body))

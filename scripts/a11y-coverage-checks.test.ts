@@ -12,18 +12,17 @@ const everyVisited = (): Set<string> =>
   )
 
 describe('the table, rows T1 and T2', () => {
-  test('T1 SCREENS is the shell ids, about, landing, error-screen, fallback and the three static pages, each with its ten states in order', () => {
+  test('T1 SCREENS is the shell ids, about, error-screen, fallback and the three static pages, each with its ten states in order', () => {
     expect(SCREENS).toEqual([
       ...SCREEN_IDS,
       'about',
-      'landing',
       'error-screen',
       'fallback',
       'not-found',
       'no-script',
       'load-failed',
     ])
-    expect(SCREENS).toHaveLength(26)
+    expect(SCREENS).toHaveLength(24)
     for (const screen of SCREENS) expect(Object.keys(TABLE[screen] ?? {})).toEqual([...STATES])
     expect(Object.keys(TABLE)).toEqual(SCREENS)
   })
@@ -47,7 +46,6 @@ describe('the table, rows T1 and T2', () => {
       h: 'No control opens this state in a browser. It is proved at the package level.',
       j: 'This page has one state, its outside link.',
       k: 'With no work held, the error screen is the state error.',
-      n: 'The screen opens only when the session is empty, so it has no fictional state.',
       p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
       q: 'This static page has one state and holds nothing a person can change.',
     })
@@ -98,7 +96,6 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
   test('AX11 each screen Wren is on, and the About dialog, has the four states, and a full record is clean', () => {
     expect(WREN_SCREENS).toEqual([
       'start',
-      'guided',
       'enter',
       'picture',
       'update',
@@ -122,10 +119,10 @@ describe("Wren's own cells, row AX11 of ticket 58", () => {
   test('AX11 a state left unchecked and a label on a screen that has none are problems', () => {
     const visited = every()
     visited.delete('picture/wren-spotlight')
-    visited.add('landing/wren-panel')
+    visited.add('not-found/wren-panel')
     expect(wrenCoverageProblems(visited)).toEqual([
       'cell picture/wren-spotlight is a Wren state and was not checked',
-      'label landing/wren-panel is not a Wren cell',
+      'label not-found/wren-panel is not a Wren cell',
     ])
   })
 })

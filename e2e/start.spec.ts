@@ -9,10 +9,11 @@ import { aboutDialog, closeAbout } from './support/about-dialog.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { pinMotion } from './support/motion.ts'
 import { openWeekSheet } from './support/picture-helpers.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const HEX16 = /^[0-9a-f]{16}$/
 
 const entryState = (page: Page) => page.evaluate(() => history.state as unknown)
@@ -88,7 +89,6 @@ async function openErrorScreen(page: Page): Promise<void> {
 
 const ABOUT_HEADINGS = [
   'What this site does not do',
-  'The opening page',
   'Keep my place',
   'What happens to what you type',
   'What to keep off this site',
@@ -102,7 +102,6 @@ const ABOUT_LINES = [
   'It does not decide whether you are eligible for anything, and it does not promise help.',
   'It does not rank legal obligations or interpret court orders.',
   'It uses no AI.',
-  'The pictures and short films on the opening page were made with an AI tool. The site itself uses no AI.',
   'Squares are drawn with qrcode and dijkstrajs (MIT licence) and read with jsQR (Apache 2.0 licence).',
   'The licences of the code and the type this site uses (opens in a new tab)',
   'There is no account and no sign-in.',
@@ -453,28 +452,25 @@ test('a screen change scrolls the window to the top', async ({ page, a11y }) => 
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
 
-test('S19 from a framed screen Enter opens guided start and Food opens routes, each marked as current page', async ({
+test('S19 from a framed screen Enter opens Enter and Food opens routes, each cleanly navigating back', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('S19 repeats the guided start and the route chooser, which their suites check')
+  a11y.notApplicable('S19 repeats Enter and the route chooser, which their suites check')
   await page.goto('/')
   await expect(heading(page, START_HEADING)).toBeVisible()
-  await page.getByRole('button', { name: 'Where do I start?', exact: true }).click()
-  await page.getByRole('button', { name: 'Walk through step by step', exact: true }).click()
-  await expect(heading(page, 'A few questions first')).toBeFocused()
+  await page.getByRole('button', { name: 'Try an example', exact: true }).click()
   await expect(tab(page, 'Calendar')).toHaveCount(0)
   await expect(tab(page, 'Week sheet')).toHaveCount(0)
-  await expect(tab(page, 'Enter')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('[aria-current]')).toHaveCount(1)
-  expect(await field(page, 'screen')).toBe('guided')
+  await tab(page, 'Enter').click()
+  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  expect(await field(page, 'screen')).toBe('enter')
   const before = await entryCount(page)
+  await page.goBack()
   await tab(page, 'Food').click()
   await expect(heading(page, 'Help with essentials.')).toBeFocused()
-  expect(await entryCount(page)).toBe(before + 1)
+  expect(await entryCount(page)).toBe(before)
   expect(page.url()).toBe(ORIGIN)
-  await page.goBack()
-  await expect(heading(page, 'A few questions first')).toBeFocused()
 })
 
 test('S20 with a money picture held Start shows See my spending plan and framed screens show every tab', async ({
@@ -576,18 +572,6 @@ test('S23 Start stacks below 64em and splits into contents sheet plus pocket sce
       0,
     )
   }
-})
-
-test('S28 after skipping the guided questions, the Plan my money screen stays on Enter', async ({ page, a11y }) => {
-  a11y.notApplicable('S28 follows navigation; S1 checks Start')
-  await page.goto('/')
-  await expect(heading(page, START_HEADING)).toBeVisible()
-  await page.getByRole('button', { name: 'Where do I start?', exact: true }).click()
-  await page.getByRole('button', { name: 'Walk through step by step', exact: true }).click()
-  await expect(heading(page, 'A few questions first')).toBeFocused()
-  await page.getByRole('button', { name: 'Skip the questions and enter my money', exact: true }).click()
-  await expect(heading(page, ENTER_HEADING)).toBeFocused()
-  await expect(heading(page, 'A few questions first')).toHaveCount(0)
 })
 
 test('S24 each Start topic displays its visible subtitle inside its button', async ({ page, a11y }) => {

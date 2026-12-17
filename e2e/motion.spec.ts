@@ -30,6 +30,7 @@ import {
 } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
 import { addCost, press, typeBalances } from './support/typed-dana.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 const DEVICE_SENTENCE = 'Your device asks for less motion, so everything stays still.'
 const DEVICE_NOTE =
@@ -103,17 +104,9 @@ const animationCount = (page: Page): Promise<number> => page.evaluate(() => docu
 const SCREENS: { name: string; reach: (page: Page) => Promise<void> }[] = [
   { name: 'Start', reach: async () => undefined },
   {
-    name: 'the guided start, step 1',
-    reach: async (page) => {
-      await press(page, 'Where do I start?')
-      await press(page, 'Walk through step by step')
-      await expect(heading(page, 'A few questions first')).toBeFocused()
-    },
-  },
-  {
     name: 'Enter',
     reach: async (page) => {
-      await press(page, 'Skip the questions and enter my money')
+      await page.getByRole('button', { name: /Plan my money/ }).click()
       await expect(heading(page, ENTER_HEADING)).toBeFocused()
     },
   },
@@ -380,7 +373,7 @@ test.describe('motion is allowed by the device', () => {
       databases: 0,
       caches: 0,
       title: expect.stringMatching(/^Start - /u),
-      url: 'http://127.0.0.1:4173/',
+      url: E2E_ORIGIN,
     })
     await closeMotion(page)
   })

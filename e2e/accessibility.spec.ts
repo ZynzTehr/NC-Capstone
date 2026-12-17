@@ -35,6 +35,7 @@ import { openPlanDates } from './support/plan-end.ts'
 import { fillBill, openBillDetails, openCardBill, saveBillForm } from './support/typed-card-bill.ts'
 import { ensureCheck, press } from './support/typed-dana.ts'
 import { HELP_RECORD, saveRecord } from './support/typed-record.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -150,25 +151,11 @@ for (const { row, fault, html, styles, text } of FAULTS) {
   })
 }
 
-/** Rows FX1 to FX4 (ticket 59): the fixture's three narrow changes for the opening page, and what stays banned. */
 const FIXED = { position: 'fixed', bottom: '0', left: '0' }
-test('FX1 a fixed element with no chrome mark fails, as it always has', async ({ page, a11y }) => {
+test('FX1 a fixed element fails the fixed-element guard', async ({ page, a11y }) => {
   await openStart(page)
-  await plant(page, '<div data-landing-open></div><div id="planted">Planted</div>', FIXED)
+  await plant(page, '<div id="planted">Planted</div>', FIXED)
   await expect(a11y.check('start/empty')).rejects.toThrow(/fixed or sticky element: div/)
-})
-
-test('FX2 a fixed chrome element passes while the opening page is open and fails when it is not', async ({
-  page,
-  a11y,
-}) => {
-  await openStart(page)
-  await plant(page, '<div id="planted" data-landing-chrome>Planted</div>', FIXED)
-  await expect(a11y.check('start/empty')).rejects.toThrow(/fixed or sticky element: div/)
-  await page.evaluate(() =>
-    document.querySelector('main')?.insertAdjacentHTML('beforeend', '<div data-landing-open></div>'),
-  )
-  await a11y.check('start/empty')
 })
 
 test('FX3 a level 1 heading inside an inert layer is not counted, and a second live one fails', async ({
@@ -180,53 +167,6 @@ test('FX3 a level 1 heading inside an inert layer is not counted, and a second l
   await a11y.check('start/empty')
   await plant(page, '<h1>Second, live</h1>')
   await expect(a11y.check('start/empty')).rejects.toThrow(/2 level 1 headings, not 1/)
-})
-
-test('FX4 a chrome element over a focused button fails and names the button', async ({ page, a11y }) => {
-  await openStart(page)
-  await page.getByRole('button', { name: 'Blank worksheet', exact: true }).focus()
-  await plant(page, '<div data-landing-open></div><div id="planted" data-landing-chrome>Planted</div>', {
-    position: 'fixed',
-    top: '0',
-    left: '0',
-    width: '100vw',
-    height: '100vh',
-    // Like the page's own buttons the planted chrome has a z-index: the fixture judges what lies on top, not a box.
-    zIndex: '50',
-  })
-  await expect(a11y.check('start/empty')).rejects.toThrow(
-    /control covered by the opening page's chrome: button 'Blank worksheet'/,
-  )
-  // The same element under the button, as the film's stage is, covers nothing.
-  await page.evaluate(() => {
-    document.querySelector<HTMLElement>('#planted')?.style.setProperty('z-index', '-1')
-  })
-  await a11y.check('start/empty')
-})
-
-test('FX4b a chrome element with no pointer events in front of a focused button fails; behind it, it passes', async ({
-  page,
-  a11y,
-}) => {
-  await openStart(page)
-  await page.getByRole('button', { name: 'Blank worksheet', exact: true }).focus()
-  // Most of the opening page's own chrome has pointer events off, so a hit test would see straight through it.
-  await plant(page, '<div data-landing-open></div><div id="planted" data-landing-chrome>Planted</div>', {
-    position: 'fixed',
-    top: '0',
-    left: '0',
-    width: '100vw',
-    height: '100vh',
-    zIndex: '50',
-    pointerEvents: 'none',
-  })
-  await expect(a11y.check('start/empty')).rejects.toThrow(
-    /control covered by the opening page's chrome: button 'Blank worksheet'/,
-  )
-  await page.evaluate(() => {
-    document.querySelector<HTMLElement>('#planted')?.style.setProperty('z-index', '-1')
-  })
-  await a11y.check('start/empty')
 })
 
 /** Runs the fixture on the open screen and expects the same control to have focus afterwards (row J4). */
@@ -330,7 +270,7 @@ test('J1 Start to food help by keyboard', async ({ page, a11y, context }) => {
   expect(
     await page.evaluate(() => ({ length: window.history.length, state: window.history.state as unknown })),
   ).toEqual(history)
-  expect(page.url()).toBe('http://127.0.0.1:4173/')
+  expect(page.url()).toBe(E2E_ORIGIN)
   await tabTo(page, 'Print the food checklist')
   // Row J6: a button's focus ring also holds the white inner line.
   expect(await page.evaluate(() => getComputedStyle(document.activeElement ?? document.body).boxShadow)).toContain(
@@ -389,11 +329,7 @@ const DANA_KEYS: CostKeys[] = [
 
 test('J2 typed 14-day plan to a printed week sheet', async ({ page, a11y }) => {
   await openAt(page, '2026-12-01')
-  await tabTo(page, 'Where do I start?')
-  await page.keyboard.press('Enter')
-  await tabTo(page, /Walk through step by step/)
-  await enterTo(page, 'A few questions first', 'A few questions first')
-  await tabTo(page, 'Skip the questions and enter my money')
+  await tabTo(page, /Plan my money/)
   await enterTo(page, ENTER_HEADING, 'Enter money and costs')
   await checked(page, a11y, 'enter/empty')
   await tabTo(page, 'Cash')

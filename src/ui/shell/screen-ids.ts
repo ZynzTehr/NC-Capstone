@@ -17,7 +17,6 @@ export const SCREEN_IDS = [
   'bank',
   'clear',
   'examples',
-  'guided',
   'credit',
   'credit-route',
 ] as const

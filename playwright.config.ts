@@ -1,6 +1,7 @@
 // playwright.config.ts
 import { defineConfig, devices } from '@playwright/test'
 import { siteUrl } from './app.config.ts'
+import { E2E_BASE_URL, E2E_PORT, E2E_WITHDRAWN_PORT, E2E_WITHDRAWN_URL } from './e2e/support/ports.ts'
 
 // `vp run audit:live` sets this to run the privacy-audit suite against the live address. Any other value stops the run.
 const liveUrl = process.env['PRIVACY_AUDIT_URL']
@@ -23,16 +24,12 @@ export default defineConfig({
   reporter: [['list']],
   // Every page asks for reduced motion, so a check never reads a half-drawn screen. A row about motion opts in with
   // `test.use({ reducedMotion: 'no-preference' })`.
-  use: { baseURL: liveUrl ?? 'http://127.0.0.1:4173', trace: 'retain-on-failure', reducedMotion: 'reduce' },
+  use: { baseURL: liveUrl ?? E2E_BASE_URL, trace: 'retain-on-failure', reducedMotion: 'reduce' },
   projects: [
     {
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        // The opening page draws its light in WebGL (ticket 59, stage C). Headless Chromium on a Mac, on its default OpenGL
-        // backend, prints a "GPU stall due to ReadPixels" performance warning at the first WebGL canvas of every browser
-        // process, and the privacy guard fails any console warning. The Metal backend prints nothing. This changes the test
-        // browser's graphics backend only; the guard is as it was.
         launchOptions: { args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] },
       },
     },
@@ -41,12 +38,17 @@ export default defineConfig({
   webServer:
     liveUrl === undefined
       ? [
-          { command: 'node scripts/serve-out.ts', url: 'http://127.0.0.1:4173', reuseExistingServer: false },
           {
             command: 'node scripts/serve-out.ts',
-            url: 'http://127.0.0.1:4175',
+            url: E2E_BASE_URL,
             reuseExistingServer: false,
-            env: { PORT: '4175', SERVE_DIR: 'artifacts/withdrawn-export' },
+            env: { PORT: E2E_PORT },
+          },
+          {
+            command: 'node scripts/serve-out.ts',
+            url: E2E_WITHDRAWN_URL,
+            reuseExistingServer: false,
+            env: { PORT: E2E_WITHDRAWN_PORT, SERVE_DIR: 'artifacts/withdrawn-export' },
           },
         ]
       : undefined,

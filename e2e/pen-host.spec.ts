@@ -32,6 +32,7 @@ import {
   type TlsFacts,
 } from '../scripts/pen-host-checks.ts'
 import { expect, test } from './accessibility-fixture.ts'
+import { E2E_BASE_URL } from './support/ports.ts'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -124,7 +125,7 @@ test.afterAll(({ browserName }) => {
 })
 
 test('H1 GET / serves exact headers, policy, build-commit and no cookie or version leak', async ({ baseURL }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   const doc = await sendOnce(`${origin}/`)
   responses.set('/', doc)
   expect(documentProblems(doc, builtExport().expectedCommit)).toEqual([])
@@ -133,7 +134,7 @@ test('H1 GET / serves exact headers, policy, build-commit and no cookie or versi
 })
 
 test('H2 GET first-load assets carry exact headers, MIME types and no cookie', async ({ baseURL }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   assetResponses.length = 0
   for (const asset of builtExport().firstAssets) {
     const res = await sendOnce(`${origin}${asset}`)
@@ -149,7 +150,7 @@ test('H2 GET first-load assets carry exact headers, MIME types and no cookie', a
 test('H3 GET /no-such-page-pen-test returns static 404 with headers and does not reflect the path', async ({
   baseURL,
 }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   const res = await sendOnce(`${origin}/no-such-page-pen-test`)
   responses.set('/no-such-page-pen-test', res)
   expect(notFoundProblems(res)).toEqual([])
@@ -160,7 +161,7 @@ test('H3 GET /no-such-page-pen-test returns static 404 with headers and does not
 test('H4 GET eight odd paths returns no 5xx, no off-origin redirect, no reflection and clean headers', async ({
   baseURL,
 }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   for (const path of ODD_PATHS) {
     const res = await sendOnce(`${origin}${path}`)
     expect(oddPathProblems(path, res, origin), path).toEqual([])
@@ -168,7 +169,7 @@ test('H4 GET eight odd paths returns no 5xx, no off-origin redirect, no reflecti
 })
 
 test('H5 GET sensitive paths and script .map path all return 404 with no sensitive content', async ({ baseURL }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   const firstScript = builtExport().firstAssets.find((a) => a.endsWith('.js'))
   const paths = [...SENSITIVE_PATHS, ...(firstScript === undefined ? [] : [`${firstScript}.map`])]
   for (const path of paths) {
@@ -180,7 +181,7 @@ test('H5 GET sensitive paths and script .map path all return 404 with no sensiti
 test('H6 GET /vercel.json and /VERCEL.JSON are blocked on export and match committed policy if served live', async ({
   baseURL,
 }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   const lower = await sendOnce(`${origin}/vercel.json`)
   const upper = await sendOnce(`${origin}/VERCEL.JSON`)
   if (target === 'export') {
@@ -192,7 +193,7 @@ test('H6 GET /vercel.json and /VERCEL.JSON are blocked on export and match commi
 })
 
 test('H7 GET /assets/ and /assets do not list built files', async ({ baseURL }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   for (const path of ['/assets/', '/assets']) {
     const res = await sendOnce(`${origin}${path}`)
     expect(listingProblems(res, origin, builtExport().assetNames), path).toEqual([])
@@ -200,7 +201,7 @@ test('H7 GET /assets/ and /assets do not list built files', async ({ baseURL }) 
 })
 
 test('H8 HEAD /, cross-origin OPTIONS / and POST / are safe and reflect no attacker origin', async ({ baseURL }) => {
-  const origin = baseURL ?? 'http://127.0.0.1:4173'
+  const origin = baseURL ?? E2E_BASE_URL
   const head = await sendOnce(`${origin}/`, { method: 'HEAD' })
   expect(head.status).toBe(200)
   expect(policyHeaderProblems(head)).toEqual([])

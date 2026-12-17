@@ -8,12 +8,13 @@ import { seedForms, seeds, seedSearchForms } from './seeds.ts'
 import { watchAudit } from './support/audit-watch.ts'
 import { MODEL_HOSTS } from './support/model-hosts.ts'
 import { seededJourney } from './support/seeded-journey.ts'
+import { E2E_BASE_URL, E2E_ORIGIN, E2E_PORT } from './support/ports.ts'
 
 const has = (list: string[], code: string) => list.some((entry) => entry.startsWith(`${code}:`))
 
 test('seeded journey', async ({ page, guard, a11y, baseURL }) => {
   test.setTimeout(180_000)
-  await seededJourney(page, guard, a11y, `${new URL(baseURL ?? 'http://127.0.0.1:4173').origin}/`)
+  await seededJourney(page, guard, a11y, `${new URL(baseURL ?? E2E_BASE_URL).origin}/`)
 })
 
 test('reload keeps every storage surface empty', async ({ page, guard, a11y }) => {
@@ -23,19 +24,6 @@ test('reload keeps every storage surface empty', async ({ page, guard, a11y }) =
   expect(await guard.problems()).toEqual([]) // G2
   await a11y.check('start/empty')
 })
-
-const serveRanged = async (page: Page, path: string): Promise<void> => {
-  await page.route(`**${path}`, (route) => route.fulfill({ status: 206, contentType: 'video/mp4', body: 'x' }))
-  await page.goto('/')
-  const answered = page.waitForResponse((response) => response.url().endsWith(path))
-  await page.evaluate((address) => {
-    const film = document.createElement('video')
-    film.src = address
-    document.body.append(film)
-    film.load()
-  }, path)
-  await answered
-}
 
 test.describe('self-tests', () => {
   test.use({ autoCheck: false })
@@ -133,21 +121,6 @@ test.describe('self-tests', () => {
       document.body.append(img)
     })
     await expect.poll(async () => has(await guard.problems(), 'policy-violation')).toBe(true)
-  })
-
-  test.describe('a ranged answer', () => {
-    // The paths are listed so the request-path check stays quiet and the status check is the only one these rows read.
-    test.use({ extraPaths: ['/landing/a.mp4', '/assets/a.mp4', '/landing/a.webp'] })
-    test('G52 a 206 for a .mp4 under /landing/ is no response-status problem', async ({ page, guard }) => {
-      await serveRanged(page, '/landing/a.mp4')
-      expect(has(await guard.problems(), 'response-status')).toBe(false)
-    })
-    for (const path of ['/assets/a.mp4', '/landing/a.webp']) {
-      test(`G52b a 206 for ${path} is a response-status problem`, async ({ page, guard }) => {
-        await serveRanged(page, path)
-        await expect.poll(async () => has(await guard.problems(), 'response-status')).toBe(true)
-      })
-    }
   })
 
   test('G18 navigating the app page to another host is a problem', async ({ page, guard }) => {
@@ -358,7 +331,7 @@ const OPEN_POLICY = 'default-src *; connect-src *'
 
 /** Serves the start page with changed headers, so the planted request or response is not stopped by the policy. */
 async function changeDocument(page: Page, change: (headers: Record<string, string>) => Record<string, string>) {
-  await page.route('http://127.0.0.1:4173/', async (route) => {
+  await page.route(E2E_ORIGIN, async (route) => {
     const response = await route.fetch()
     await route.fulfill({ response, headers: change(response.headers()) })
   })
@@ -370,52 +343,11 @@ test.describe('review fixes: every code can fail', () => {
   test.beforeEach(({ a11y }) => a11y.notApplicable('guard self-test'))
 
   test('G31 request-referer and request-cookie', async ({ page, guard }) => {
-    await page.setExtraHTTPHeaders({ referer: 'http://127.0.0.1:4173/earlier', cookie: 'a=b' })
+    await page.setExtraHTTPHeaders({ referer: `${E2E_BASE_URL}/earlier`, cookie: 'a=b' })
     await page.goto('/')
     const found = await guard.problems()
     expect(has(found, 'request-referer')).toBe(true)
     expect(has(found, 'request-cookie')).toBe(true)
-  })
-
-  test("G52 WebKit's random UUID playback id is skipped only on /landing/*.mp4 in WebKit, never elsewhere (PS-06)", async ({
-    page,
-    guard,
-    browserName,
-  }) => {
-    const uuidWithSeed = '20ADC756-2143-4B87-AD36-6F1B8C412770'
-    // On `/` (not a film), x-playback-session-id is scanned in both browsers.
-    await page.setExtraHTTPHeaders({ 'x-playback-session-id': uuidWithSeed })
-    await page.goto('/')
-    expect(has(await guard.problems(), 'seed')).toBe(true)
-    // On `/landing/*.mp4`, a valid UUID is skipped only on WebKit; a non-UUID is never skipped.
-    await page.setExtraHTTPHeaders({ 'x-playback-session-id': 'not-a-uuid-41277' })
-    await page.goto('/landing/door-open-540.mp4')
-    expect(has(await guard.problems(), 'seed')).toBe(true)
-    if (browserName === 'chromium') {
-      await page.setExtraHTTPHeaders({ 'x-playback-session-id': uuidWithSeed })
-      await page.goto('/landing/door-open-540.mp4')
-      expect(has(await guard.problems(), 'seed')).toBe(true)
-    }
-  })
-
-  test('G52b on WebKit a valid UUID x-playback-session-id on /landing/*.mp4 is not flagged as a seed (PS-06)', async ({
-    page,
-    guard,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'webkit', 'WebKit-only media header exemption')
-    await page.goto('/')
-    await page.setExtraHTTPHeaders({ 'x-playback-session-id': '20ADC756-2143-4B87-AD36-6F1B8C412770' })
-    const fetched = page.waitForRequest((req) => req.url().endsWith('/landing/door-open-540.mp4'))
-    await page.evaluate(() => {
-      const video = document.createElement('video')
-      video.muted = true
-      video.preload = 'metadata'
-      video.src = '/landing/door-open-540.mp4'
-      video.load()
-    })
-    await fetched
-    expect(has(await guard.problems(), 'seed')).toBe(false)
   })
 
   test('G32 request-method and request-body', async ({ page, guard }) => {
@@ -475,10 +407,10 @@ test.describe('review fixes: every code can fail', () => {
   test('G36 websocket', async ({ page, guard }) => {
     await changeDocument(page, permissive)
     await page.goto('/')
-    await page.evaluate(() => {
-      const socket = new WebSocket('ws://127.0.0.1:4173/ws')
+    await page.evaluate((port) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`)
       socket.addEventListener('error', () => undefined)
-    })
+    }, E2E_PORT)
     await expect.poll(async () => has(await guard.problems(), 'websocket')).toBe(true)
   })
 
@@ -539,7 +471,7 @@ test.describe('review fixes: every code can fail', () => {
 
   test('G39 storage-cookie from the context alone', async ({ page, guard, context }) => {
     await page.goto('/')
-    await context.addCookies([{ name: 'k', value: 'v', url: 'http://127.0.0.1:4173', httpOnly: true }])
+    await context.addCookies([{ name: 'k', value: 'v', url: E2E_BASE_URL, httpOnly: true }])
     expect(await page.evaluate(() => document.cookie)).toBe('')
     expect(has(await guard.problems(), 'storage-cookie')).toBe(true)
   })
@@ -579,7 +511,7 @@ test.describe('review fixes: every code can fail', () => {
       history.pushState(null, '', '/?q=731.19')
       history.pushState(null, '', '/')
     })
-    expect(page.url()).toBe('http://127.0.0.1:4173/')
+    expect(page.url()).toBe(E2E_ORIGIN)
     const found = await guard.problems()
     expect(has(found, 'url')).toBe(true)
     expect(has(found, 'seed')).toBe(true)

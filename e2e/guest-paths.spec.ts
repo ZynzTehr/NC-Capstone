@@ -10,8 +10,9 @@ import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'
 import { pickOption, selectControl } from './support/entry-count.ts'
 import { backToStart, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const AFTER_PRINT =
   'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.'
 const ROUTES_HEADING = 'Help with essentials.'

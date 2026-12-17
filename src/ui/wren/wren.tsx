@@ -25,7 +25,6 @@ import {
   useCardBill,
   useContinueDraft,
   useEntryDraft,
-  useGuidedDraft,
   useGuideQuestion,
   useMemory,
   useUpdateDraft,
@@ -43,7 +42,7 @@ import { answerFor, guardFor } from './match'
 import { breatheOnce } from '../motion/moves'
 import { replyFor, replyForChip, type Facts } from './reply'
 import { Spotlight } from './spotlight'
-import { guidedTargetArrives, type TargetId, type WrenScreen } from './targets'
+import { type TargetId, type WrenScreen } from './targets'
 import {
   buildUncertainClarification,
   evaluatePurchaseForWren,
@@ -130,7 +129,6 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const guideQuestion = useGuideQuestion()
   const continueDraft = useContinueDraft()
   const updateDraft = useUpdateDraft()
-  const guidedDraft = useGuidedDraft()
   const today = todayLocal()
   const readerView = creditReader(today)
   const creditReady = readerView !== null && 'words' in readerView
@@ -160,18 +158,11 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
       present: (id) => findTarget(id, scope) !== null,
       // The page behind About is inert and About stays open, so no screen can open from inside it.
       canShow: (to) => inside === undefined && screens[to]?.canShow(memory) === true,
-      // What a hop would find on arriving: the guided start opens on the step the person left (step 1 when nothing is held), Clear
-      // draws its button only while work is held, Record draws its choice only once there is a return to choose records for, and Continue
-      // draws Scan a code only while it can take work.
+      // What a hop would find on arriving: Clear draws its button only while work is held, Record draws its choice only
+      // once there is a return to choose records for, and Continue draws Scan a code only while it can take work.
       arrives: (id) => {
-        if (!guidedTargetArrives(id, guidedDraft.read()?.step ?? 1)) return false
         if (id === 'clear-button') {
-          const typing =
-            cardBill.holds() ||
-            guideQuestion.holds() ||
-            continueDraft.holds() ||
-            updateDraft.holds() ||
-            guidedDraft.holds()
+          const typing = cardBill.holds() || guideQuestion.holds() || continueDraft.holds() || updateDraft.holds()
           return holdsWork(memory.session, entryDraft.read(), typing)
         }
         if (id === 'record-choose') return toReturnValues(memory.session) !== null
@@ -180,7 +171,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
         return true
       },
     }),
-    [scope, inside, memory, guidedDraft, cardBill, guideQuestion, continueDraft, updateDraft, entryDraft],
+    [scope, inside, memory, cardBill, guideQuestion, continueDraft, updateDraft, entryDraft],
   )
   const title = inside === undefined ? (screens[shellScreen]?.title ?? '') : inside.title
 

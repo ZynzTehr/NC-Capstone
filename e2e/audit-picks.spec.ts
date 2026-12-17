@@ -8,13 +8,11 @@ import { ENTER_HEADING, expectPicture, openAt } from './support/a11y-states.ts'
 import { pressTab } from './support/keyboard.ts'
 import { editFromPicture, openDailyPlan, openWeekSheet, submitEnter } from './support/picture-helpers.ts'
 import { press } from './support/typed-dana.ts'
-import { openGuided, toStep } from './support/typed-guided.ts'
 
 const DAY_1 = '2026-12-01'
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 const foot = (page: Page) => page.getByRole('contentinfo')
 const FOOT_LINK = 'Blank sheet to print'
-const ITEMS = ['its amount and day are known', 'it is cash, or a direct deposit into a bank account I count']
 const OLD_REMOVE =
   'If it does not come, choose Change my money and costs, then under Pay I expect choose Remove expected pay or change its day.'
 const OLD_RULE_HEAD = 'Pay I expect counts from the day I can use it when its amount and day are known'
@@ -126,8 +124,6 @@ test.describe('U2 A the bottom blank-sheet link goes where the page has its own 
     await press(page, 'Try an example')
     await expect(heading(page, 'Try a fictional example')).toBeFocused()
     await expect(foot(page).getByRole('button', { name: FOOT_LINK })).toHaveCount(1)
-    await openGuided(page)
-    await expect(foot(page).getByRole('button', { name: FOOT_LINK })).toHaveCount(1)
     await foot(page).getByRole('button', { name: FOOT_LINK }).click()
     await expect(heading(page, 'Blank week sheet')).toBeVisible()
     await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food' }).click()
@@ -220,7 +216,7 @@ test.describe('U3 A expected pay disclosure and jump to edit/remove it', () => {
 
 // ------------------------------------------------------------------------------------------------------------- U4 B
 
-test.describe('U4 B counted-pay explanation on Alma, Gus, Enter and Guided', () => {
+test.describe('U4 B counted-pay explanation on Alma, Gus and Enter', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
   test("BD4-U4b/c Alma's With pay view counts expected pay; Gus's uncounted pay explains why it is not counted", async ({
@@ -250,25 +246,5 @@ test.describe('U4 B counted-pay explanation on Alma, Gus, Enter and Guided', () 
     await expect(page.locator('#enter-pay')).toContainText('Pay I expect counts from the day I can use it')
     await expect(page.locator('main')).not.toContainText(OLD_RULE_HEAD)
     await a11y.check('enter/fictional')
-  })
-
-  test('BD4-U4b guided step 5 keeps the lead, two items, calendar sentence and group description', async ({
-    page,
-    a11y,
-  }) => {
-    await openGuided(page)
-    await toStep(page, 5, 'Income')
-    const block = page.locator('#guided-income-line')
-    await expect(block.locator('p').first()).toHaveText(
-      'Expected income counts in the figures from the day I can use it, when both are true:',
-    )
-    await expect(block.locator('li')).toHaveText(ITEMS)
-    await expect(block.locator('p').last()).toHaveText(
-      'If a day runs short, the calendar can mark the day it brings the money back to $0 or above.',
-    )
-    await expect(page.getByRole('group', { name: /Money I expect to receive/ })).toHaveAccessibleDescription(
-      /Expected income counts in the figures from the day I can use it, when both are true:.*its amount and day are known.*it is cash, or a direct deposit into a bank account I count.*If a day runs short/s,
-    )
-    await a11y.check('guided/filled')
   })
 })

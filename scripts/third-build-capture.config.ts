@@ -14,7 +14,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: 'line',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: 'http://127.0.0.1:4183',
     locale: 'en-US',
     timezoneId: 'America/Los_Angeles',
     deviceScaleFactor: 1,
@@ -34,7 +34,7 @@ export default defineConfig({
   webServer: {
     command: 'node scripts/serve-out.ts',
     cwd: fileURLToPath(new URL('..', import.meta.url)),
-    url: 'http://127.0.0.1:4173/',
+    url: 'http://127.0.0.1:4183/',
     reuseExistingServer: false,
   },
 })

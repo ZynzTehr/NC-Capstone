@@ -7,7 +7,6 @@ import type { GuideSceneKey } from '../../guide/guide-assets'
 import { COVER_SCENES, Lightroom, MaterialBackdrop } from '../../guide/lightroom'
 import { SampleReleaseCard } from '../../guide/sample-release-card'
 import { getLastScene, isFullMotion, playSceneCue, readSceneDeparture } from '../../guide/scene-transition'
-import { useLandingOpen } from '../../shell/landing-gate'
 import styles from './pocket-scene.module.css'
 
 const TOPIC_SCENES: readonly GuideSceneKey[] = ['ride', 'table', 'market', 'call', 'lamp']
@@ -18,7 +17,6 @@ export function PocketScene(props: {
   className?: string
 }): ReactElement {
   const { hovered, hardshipActive = false, className } = props
-  const landingOpen = useLandingOpen()
   const jeansRef = useRef<HTMLDivElement>(null)
   const prevHoverRef = useRef<number | null>(hovered)
   const [playKey, setPlayKey] = useState(0)
@@ -32,7 +30,7 @@ export function PocketScene(props: {
   }, [hovered])
 
   useLayoutEffect(() => {
-    if (landingOpen || !isFullMotion()) return undefined
+    if (!isFullMotion()) return undefined
     if (readSceneDeparture() === null) return undefined
     return playSceneCue(
       jeansRef.current,
@@ -41,7 +39,7 @@ export function PocketScene(props: {
       undefined,
       'pocket-return',
     )
-  }, [landingOpen])
+  }, [])
 
   const activeScene: GuideSceneKey =
     hovered === null ? restScene : hovered === 3 && hardshipActive ? 'night' : (TOPIC_SCENES[hovered] ?? restScene)
@@ -51,12 +49,7 @@ export function PocketScene(props: {
     <aside className={className === undefined ? styles.denim : `${styles.denim} ${className}`} aria-hidden="true">
       <MaterialBackdrop tone="twill" />
       <Lightroom scene={activeScene} scenes={COVER_SCENES} scrim="cover" playLight playKey={playKey} isPocket />
-      <div
-        ref={jeansRef}
-        className={styles.jeans}
-        data-hover={hoverState}
-        data-unpack={landingOpen ? undefined : 'ready'}
-      >
+      <div ref={jeansRef} className={styles.jeans} data-hover={hoverState} data-unpack="ready">
         <GuideArt name="pocket" className={styles.pocketBase} />
         <div className={styles.stuff}>
           <div className={styles.slip}>

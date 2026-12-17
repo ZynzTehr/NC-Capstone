@@ -6,7 +6,6 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test as guarded, type Page } from './privacy-guard.ts'
 import { SCREENS, STATES, WREN_SCREENS, WREN_STATES } from './support/a11y-table.ts'
-import { coveringChrome } from './support/chrome-cover.ts'
 
 export type A11y = {
   /** label is '<screen id>/<state>', for example 'start/empty'. With `textSpacing` a fourth condition runs. */
@@ -76,110 +75,6 @@ const TEXT_SPACING_CSS =
 /** The message of each test that ended with no call to check or notApplicable. Read by a self-test. */
 export const missingCallFailures: string[] = []
 
-/** Waits up to about a second for the opening page's "Skip to the app", presses it, and leaves the page as it was before the
- *  opening page existed: the network idle, nothing focused, the selection at the start and the page at its top. A page with
- *  no opening page (scripts off, an emptied script, a page restored from the back-forward cache) moves on after the wait. */
-async function passLanding(page: Page): Promise<void> {
-  let at: URL
-  try {
-    at = new URL(page.url())
-  } catch {
-    return
-  }
-  if (at.pathname !== '/' || at.search !== '' || at.hash !== '') return
-  try {
-    await page.waitForLoadState('load')
-    // The app's own heading is live and the opening page is not open: nothing to pass.
-    const found = await page
-      .waitForFunction(
-        () => {
-          if (document.querySelector('[data-landing-open] button') !== null) return 'button'
-          const heading = document.querySelector('main h1')
-          if (
-            heading !== null &&
-            heading.closest('[inert]') === null &&
-            document.querySelector('[data-landing-open]') === null
-          )
-            return 'app'
-          return false
-        },
-        undefined,
-        { timeout: process.env['CI'] ? 10_000 : 1000 },
-      )
-      .then((handle) => handle.jsonValue())
-    if (found !== 'button') return
-  } catch {
-    return
-  }
-  const skip = page.locator('[data-landing-open] > [data-landing-chrome] button').first()
-  try {
-    await skip.click({ timeout: process.env['CI'] ? 10_000 : 5000 })
-  } catch (error) {
-    const alreadyApp = await page
-      .evaluate(() => {
-        const heading = document.querySelector('main h1')
-        return (
-          heading !== null &&
-          heading.closest('[inert]') === null &&
-          document.querySelector('[data-landing-open]') === null
-        )
-      })
-      .catch(() => false)
-    if (!alreadyApp) throw error
-  }
-  await page.waitForLoadState('networkidle')
-  await page.evaluate(() => {
-    // Skip leaves Start's heading as the place the next Tab starts from. Focusing the body for a moment, and letting it go,
-    // makes the starting point the top of the page, as a fresh load has it. Blurring alone does not do this in Chromium.
-    const body = document.body
-    body.setAttribute('tabindex', '-1')
-    body.focus()
-    body.removeAttribute('tabindex')
-    getSelection()?.collapse(body, 0)
-    document.documentElement.scrollTop = 0
-  })
-}
-
-/** Wraps the four ways a test loads a page, so each one ends past the opening page (ticket 59, decision 12). */
-function passLandingAfterLoads(page: Page): void {
-  // One pass at a time. A load the page makes itself (the foot's reload button) starts one on its `load` event, and a call of
-  // `goto`, `reload`, `goBack` or `goForward` joins the pass that is running or starts one.
-  let running: Promise<void> | null = null
-  const pass = (): Promise<void> => {
-    running ??= passLanding(page).finally(() => {
-      running = null
-    })
-    return running
-  }
-  page.on('load', () => {
-    void pass().catch(() => {})
-  })
-  const goto = page.goto.bind(page)
-  const reload = page.reload.bind(page)
-  const goBack = page.goBack.bind(page)
-  const goForward = page.goForward.bind(page)
-  page.goto = async (...args: Parameters<Page['goto']>) => {
-    const response = await goto(...args)
-    await pass()
-    return response
-  }
-  page.reload = async (...args: Parameters<Page['reload']>) => {
-    const response = await reload(...args)
-    await pass()
-    return response
-  }
-  page.goBack = async (...args: Parameters<Page['goBack']>) => {
-    const response = await goBack(...args)
-    await pass()
-    return response
-  }
-  page.goForward = async (...args: Parameters<Page['goForward']>) => {
-    const response = await goForward(...args)
-    await pass()
-    return response
-  }
-}
-
 /** Waits for the page's animations that have an end (an arrival, a growth, a fade) to finish, so a size or a colour is read from the
  *  page as it stays and not from a frame of its arrival (ticket 62, stage 3): a box in the middle of a move reads a fraction of a
  *  pixel short. An animation that never ends is left running. */
@@ -196,13 +91,7 @@ async function settle(page: Page): Promise<void> {
   )
 }
 
-export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
-  /** Only the opening page's own suite sets this to true. Every other suite starts past the opening page. */
-  landing: [false, { option: true }],
-  page: async ({ page, landing }, use) => {
-    if (!landing) passLandingAfterLoads(page)
-    await use(page)
-  },
+export const test = guarded.extend<{ a11y: A11y }>({
   a11y: [
     async ({ page }, use, testInfo) => {
       let calls = 0
@@ -263,11 +152,6 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
                 document.documentElement.clientWidth >= 64 * rootPx &&
                 side.height <= document.documentElement.clientHeight &&
                 !covers
-              // The opening page's own chrome (ticket 59, decision 12) may be fixed, only while the page is open.
-              const landingChrome =
-                style.position === 'fixed' &&
-                element.matches('[data-landing-chrome]') &&
-                document.querySelector('[data-landing-open]') !== null
               // The guide page top scrollbar may be fixed along the top edge (<= 16px tall) when it covers no control at the top of the page.
               const coversTop =
                 style.position === 'fixed' &&
@@ -294,7 +178,7 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
                 side.height <= 16 &&
                 side.top <= 1 &&
                 !coversTop
-              if (!allowed && !landingChrome && !guideScrollbar) fixed.push(element.tagName.toLowerCase())
+              if (!allowed && !guideScrollbar) fixed.push(element.tagName.toLowerCase())
             }
             const tag = element.tagName.toLowerCase()
             const text = (element.textContent ?? '').trim()
@@ -386,10 +270,6 @@ export const test = guarded.extend<{ a11y: A11y; landing: boolean }>({
         if (measured.overflow > 0) found.push(`sideways scroll of ${measured.overflow}px`)
         for (const item of measured.small) found.push(`control under 44 by 44: ${item}`)
         for (const item of measured.clipped) found.push(`clipped text: ${item}`)
-        // No chrome of the opening page lies in front of the centre of the focused control (WCAG 2.4.11), whatever its pointer events.
-        for (const item of await page.evaluate(coveringChrome, false)) {
-          found.push(`control covered by the opening page's chrome: ${item}`)
-        }
         if (!spacing) {
           if (measured.headings !== 1) found.push(`${measured.headings} level 1 headings, not 1`)
           for (const item of measured.names) found.push(`name does not contain its visible text: ${item}`)

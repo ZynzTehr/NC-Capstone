@@ -103,7 +103,6 @@ function scored(read: Prepared, text: readonly string[], screen: WrenScreen): nu
  *  punctuation, maps to its entry before the guard runs. The map is closed and per screen: a label inside a longer
  *  sentence is not mapped, and the same label on another screen is not mapped. */
 export const SITE_LABELS: readonly { screen: WrenScreen; label: string; entry: string }[] = [
-  { screen: 'guided', label: 'Payments I owe', entry: 'W15' },
   { screen: 'continue', label: 'Costs I still owe', entry: 'W50' },
   { screen: 'continue', label: 'Costs my sheet says are still owed', entry: 'W50' },
   { screen: 'continue', label: 'Still owed day', entry: 'W50' },

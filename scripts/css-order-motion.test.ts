@@ -223,13 +223,7 @@ export function reordering(text: string): string[] {
  *  the order of stops. The guided start's header (ticket 48) moves the progress bar, hidden from assistive technology,
  *  and a count that is not a control; its plan row's box holds a field and a tick that keep their page order. They are
  *  listed here so a new one fails. */
-const KNOWN_REORDERING = [
-  'src/ui/parts/option-row.module.css: .main display: contents',
-  'src/ui/screens/guided/guided.module.css: .bar order: 3',
-  'src/ui/screens/guided/guided.module.css: .planEnd display: contents',
-  'src/ui/screens/guided/guided.module.css: .bar order: 2',
-  'src/ui/screens/guided/guided.module.css: .count order: 3',
-]
+const KNOWN_REORDERING: string[] = []
 
 const light = (rule: string, rest = ''): string =>
   `@media screen and (prefers-reduced-motion: no-preference) { :root[data-motion='light'] ${rule} } ${rest}`

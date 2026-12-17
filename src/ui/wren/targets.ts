@@ -29,12 +29,6 @@ export const TARGET_LIST = [
   { id: 'start-example', screens: ['start'], when: ALWAYS },
   { id: 'start-blank-sheet', screens: ['start'], when: ALWAYS },
 
-  { id: 'guided-skip', screens: ['guided'], when: 'step 1, and the last step while nothing is answered' },
-  { id: 'guided-day1', screens: ['guided'], when: 'the step that has the plan line' },
-  { id: 'guided-owed', screens: ['guided'], when: 'the step Payments I owe' },
-  { id: 'guided-income', screens: ['guided'], when: 'the income step' },
-  { id: 'guided-bank', screens: ['guided'], when: 'the step What I have' },
-
   { id: 'enter-day1', screens: ['enter'], when: ALWAYS },
   { id: 'enter-plan-end', screens: ['enter'], when: ALWAYS },
   { id: 'enter-money', screens: ['enter'], when: ALWAYS },
@@ -88,7 +82,6 @@ export type TargetId = (typeof TARGET_LIST)[number]['id']
  *  for is marked (stages B and C); the two credit screens are placed in stage F. */
 export const MARKED_SCREENS: readonly WrenScreen[] = [
   'start',
-  'guided',
   'enter',
   'picture',
   'update',
@@ -104,26 +97,6 @@ export const MARKED_SCREENS: readonly WrenScreen[] = [
   'credit',
   'credit-route',
 ]
-
-/** The step of the guided start (counting from 1) each of its targets is drawn on. The guided start opens on the step the person
- *  last left, or on step 1 when no answer is held, so a target is found on arriving only when its step is that one. */
-export const GUIDED_TARGET_STEP: Partial<Record<TargetId, number>> = {
-  'guided-day1': 1,
-  'guided-skip': 1,
-  'guided-bank': 2,
-  'guided-owed': 4,
-  'guided-income': 5,
-}
-
-/** The targets a person never finds drawn on arriving at a fresh guided start, because they sit on a later step. */
-export const LATER_STEP_TARGETS: readonly TargetId[] = ['guided-bank', 'guided-owed', 'guided-income']
-
-/** True when a person who arrives at the guided start, which opens on `resumeStep`, finds the target drawn. Any target that is not
- *  one of the guided start's own is true here: the other screens have their own facts. */
-export function guidedTargetArrives(id: TargetId, resumeStep: number): boolean {
-  const step = Object.hasOwn(GUIDED_TARGET_STEP, id) ? GUIDED_TARGET_STEP[id] : undefined
-  return step === undefined || step === resumeStep
-}
 
 /** The attribute that marks an element as a target. */
 export function helpAttr(id: TargetId): { 'data-help': TargetId } {

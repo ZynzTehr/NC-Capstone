@@ -17,6 +17,7 @@ import { ENTER_HEADING, expectPicture, START_HEADING } from './support/a11y-stat
 import { openEnter as openFromStart } from './support/open-enter.ts'
 import { openCardBill } from './support/typed-card-bill.ts'
 import { amountIn, ensureCheck, press } from './support/typed-dana.ts'
+import { E2E_BASE_URL } from './support/ports.ts'
 
 const FIXED_CLOCK = new Date('2026-12-01T12:00:00')
 const RELOAD_LINE = 'We keep your plan in this tab unless you choose to save an encrypted copy on your own device.'
@@ -267,44 +268,6 @@ test('J7 a seed typed into a money box shows an error and no message holds it', 
   expect(audit.attempts).toEqual([])
 })
 
-const incomeAmount = (page: Page) =>
-  page
-    .getByRole('group', { name: 'Pay from a job', exact: true })
-    .getByRole('group', { name: 'Amount', exact: true })
-    .getByLabel('Amount in dollars')
-
-/** Start, the guided start, and a seed typed into its income step, three steps from the first. */
-async function typeGuidedIncome(page: Page): Promise<void> {
-  await page.goto('/')
-  await expect(heading(page, START_HEADING)).toBeVisible()
-  await press(page, 'Where do I start?')
-  await press(page, 'Walk through step by step')
-  await expect(heading(page, 'A few questions first')).toBeFocused()
-  for (let step = 1; step < 5; step += 1) await press(page, 'Next')
-  await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toBeFocused()
-  // The income step arrives with Pay from a job open.
-  await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  await typeSeed(incomeAmount(page), '412.77')
-}
-/** The guided start opened again, with the income step shown: its box is empty, and no seed is on the page. */
-async function expectEmptyGuided(page: Page): Promise<void> {
-  await press(page, 'Where do I start?')
-  await press(page, 'Walk through step by step')
-  await expect(heading(page, 'A few questions first')).toBeFocused()
-  for (let step = 1; step < 5; step += 1) await press(page, 'Next')
-  await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAccessibleName('Pay from a job')
-  // The income step arrives with Pay from a job open.
-  await expect(page.getByRole('button', { name: 'Pay from a job', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  await expect(incomeAmount(page)).toHaveValue('')
-  expect(await seedsOnPage(page)).toEqual([])
-}
-
 test.describe('the leave rules and the draft slot', () => {
   test('D1 unreviewed typing survives Back and Forward', async ({ page }) => {
     await openEnter(page)
@@ -359,31 +322,6 @@ test.describe('the leave rules and the draft slot', () => {
     await ensureCheck(page, 'chk-card')
     await expect(amountIn(page, 'Cash')).toHaveValue('')
     await expect(amountIn(page, 'Money on my release card')).toHaveValue('')
-  })
-
-  test('D7 an accepted Clear my work drops the guided answers', async ({ page }) => {
-    await typeGuidedIncome(page)
-    // The answers are held while the person skips to Enter and builds a session there, so Clear my work has them to drop.
-    for (let step = 5; step > 1; step -= 1) await press(page, 'Back')
-    await press(page, 'Skip the questions and enter my money')
-    await expect(heading(page, ENTER_HEADING)).toBeFocused()
-    await ensureCheck(page, 'chk-cash')
-    await typeSeed(amountIn(page, 'Cash'), '731.19')
-    await review(page)
-    await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
-    await press(page, 'Clear my work now')
-    await expect(heading(page, 'No work is held on this page')).toBeFocused()
-    expect(await seedsOnPage(page)).toEqual([])
-    await press(page, 'Back to start')
-    await expectEmptyGuided(page)
-  })
-
-  test('D8 pagehide and a restoring pageshow drop the guided answers', async ({ page }) => {
-    await typeGuidedIncome(page)
-    await leaveAndReturn(page)
-    await expect(heading(page, START_HEADING)).toBeFocused()
-    expect(await seedsOnPage(page)).toEqual([])
-    await expectEmptyGuided(page)
   })
 
   test('D4 an accepted Clear my work drops the draft', async ({ page }) => {
@@ -591,7 +529,7 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
     dialogs.push(dialog.type())
     void dialog.accept()
   })
-  const origin = `${new URL(baseURL ?? 'http://127.0.0.1:4173').origin}/`
+  const origin = `${new URL(baseURL ?? E2E_BASE_URL).origin}/`
 
   await seededJourney(page, guard, { check: async () => undefined }, origin)
 
@@ -762,26 +700,4 @@ test('J1 the seeded journey over every built screen, then the steps that leave a
   expect(Reflect.get(Object(written), 'modelHostAttempts')).toEqual([])
   const listed: unknown = Reflect.get(Object(written), 'requests')
   expect(Reflect.get(Object(written), 'requestCount')).toBe(Array.isArray(listed) ? listed.length : -1)
-})
-
-test.describe('the opening page in privacy-audit and audit:live (PS-06)', () => {
-  test.use({ landing: true, reducedMotion: 'no-preference' })
-
-  test('L1 the opening page loads cleanly under the privacy guard with zero off-origin requests, then enters Start', async ({
-    page,
-    guard,
-    baseURL,
-  }) => {
-    const audit = await watchAudit(page)
-    const siteOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin
-    await page.goto('/')
-    await expect(page.locator('[data-landing-open]')).toBeVisible()
-    await expect(page.locator('[data-act="1"]')).toBeVisible()
-    await expect(page.locator('[data-landing-open] > [data-landing-chrome] button').first()).toBeVisible()
-    expect(audit.attempts).toEqual([])
-    expect(audit.requests.filter((req) => new URL(req.url).origin !== siteOrigin)).toEqual([])
-    await page.locator('[data-landing-open] > [data-landing-chrome] button').first().click()
-    await expect(heading(page, START_HEADING)).toBeVisible()
-    expect(await guard.problems()).toEqual([])
-  })
 })

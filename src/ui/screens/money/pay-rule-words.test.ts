@@ -3,7 +3,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import { CHANGE_PAY_BUTTON, PAY_DID_NOT_COME_SCREEN, payNotCountedScreen, payRuleWords } from '../../../packages/domain'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { INCOME_AFTER, INCOME_ITEMS, INCOME_LEAD } from '../guided/guided-words'
 
 describe('the pay rule words (BD4-U4a)', () => {
   test('each line is short and none is a banned phrase', () => {
@@ -14,18 +13,14 @@ describe('the pay rule words (BD4-U4a)', () => {
       payNotCountedScreen,
       PAY_DID_NOT_COME_SCREEN,
       CHANGE_PAY_BUTTON,
-      INCOME_LEAD,
-      INCOME_AFTER,
     ]
     for (const line of lines) {
       expect(findBannedPhrases(line), line).toEqual([])
       expect(line.split(' ').length, line).toBeLessThanOrEqual(20)
     }
   })
-  test('both items are needed, and the lead says so on the picture, Enter and guided step 5', () => {
+  test('both items are needed, and the lead says so on the picture and Enter', () => {
     expect(payRuleWords.items).toHaveLength(2)
     expect(payRuleWords.lead).toContain('both are true')
-    expect(INCOME_LEAD).toContain('both are true')
-    expect(INCOME_ITEMS).toEqual(payRuleWords.items)
   })
 })

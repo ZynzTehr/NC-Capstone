@@ -28,6 +28,7 @@ import {
   saveRecord,
   typeRecord,
 } from './support/typed-record.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
@@ -762,7 +763,7 @@ test('the record screen leaves no typed value in the address or the history stat
   a11y.notApplicable('the guard rows of the privacy-guard suite check this screen too')
   await openJohnRecord(page)
   await saveRecord(page, { ...HELP_RECORD, note: 'Ask about the paper form' }, 1)
-  expect(page.url()).toBe('http://127.0.0.1:4173/')
+  expect(page.url()).toBe(E2E_ORIGIN)
   expect(JSON.stringify(await state(page))).not.toContain('paper form')
   expect(await printCalls(page)).toBe(0)
 })

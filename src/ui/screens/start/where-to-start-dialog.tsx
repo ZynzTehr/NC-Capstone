@@ -12,12 +12,11 @@ type Choice = { title: string; subtitle: string; to: ScreenId }
 export function WhereToStartDialog(props: {
   open: boolean
   planReady: boolean
-  canGuide: boolean
   onClose: () => void
   onNavigate: (to: ScreenId) => void
   onOpenHumanHelp: (event: ReactMouseEvent<HTMLElement>) => void
 }): ReactElement {
-  const { open, planReady, canGuide, onClose, onNavigate, onOpenHumanHelp } = props
+  const { open, planReady, onClose, onNavigate, onOpenHumanHelp } = props
   const choices: Choice[] = [
     { title: 'I need food today', subtitle: 'Find a pantry or a number to call.', to: 'routes' },
     { title: 'I have a card from release', subtitle: 'Check the balance and fees first.', to: 'card-guide' },
@@ -72,18 +71,6 @@ export function WhereToStartDialog(props: {
             </span>
             <GuideIcon name="next" size={17} />
           </button>
-          {canGuide ? (
-            <button
-              type="button"
-              className={`${modal.linkBtn} ${styles.whereGuided}`}
-              onClick={() => {
-                onClose()
-                onNavigate('guided')
-              }}
-            >
-              Walk through step by step
-            </button>
-          ) : null}
         </div>
       </div>
     </GuideDialog>

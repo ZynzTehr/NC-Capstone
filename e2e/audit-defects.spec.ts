@@ -12,7 +12,6 @@ import { openEnter } from './support/open-enter.ts'
 import { openNoteDown } from './support/note-down.ts'
 import { backToStart, editFromPicture, findListDay, openDailyPlan, openWeekSheet } from './support/picture-helpers.ts'
 import { chooseIncomeKind } from './support/typed-income.ts'
-import { incomeItem, openGuided, openOption, toStep } from './support/typed-guided.ts'
 import { press, typeBalances, typeDana } from './support/typed-dana.ts'
 import { DOCK_NAME, closeButton, dock, panel, wrenHeading } from './support/wren.ts'
 
@@ -463,16 +462,6 @@ test.describe('D5 320 wide with 200 percent text', () => {
     await chooseIncomeKind(first, 'Pay from a job', 'Just once')
     await chooseIncomeKind(second, 'Unemployment', 'Every week')
     await noSidewaysNoBrokenWords(page, 'Enter with two incomes')
-  })
-
-  test("BD5-D5a the guided start's step 5 with two incomes", async ({ page, a11y }) => {
-    a11y.notApplicable('BD5-D5a reads boxes; the accessibility suite checks the same states at its three conditions')
-    await openGuided(page)
-    await toStep(page, 5, 'Income')
-    await openOption(page, 'Pay from a job')
-    await openOption(page, 'Add another income')
-    await expect(incomeItem(page)).toBeVisible()
-    await noSidewaysNoBrokenWords(page, 'guided step 5 with two incomes')
   })
 })
 

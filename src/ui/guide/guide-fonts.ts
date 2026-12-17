@@ -1,7 +1,6 @@
 // src/ui/guide/guide-fonts.ts
-// The single audited guide font loader using FontFace API so CSS stylesheets stay free of @font-face and url().
+// Guide font loader using FontFace API (replaced by native @font-face in Phase 2).
 import { useEffect } from 'react'
-import { LANDING_FILES } from '../landing/landing-assets'
 import { GUIDE_FILES } from './guide-assets'
 
 type FaceSpec = {
@@ -11,6 +10,7 @@ type FaceSpec = {
 }
 
 const GUIDE_FACES: readonly FaceSpec[] = [
+  { family: 'Anton', path: GUIDE_FILES.antonLatin, descriptors: { weight: '400', style: 'normal' } },
   { family: 'Newsreader', path: GUIDE_FILES.newsreader, descriptors: { weight: '400 600', style: 'normal' } },
   { family: 'Newsreader', path: GUIDE_FILES.newsreaderItalic, descriptors: { weight: '400 600', style: 'italic' } },
   { family: 'DM Sans', path: GUIDE_FILES.dmSans, descriptors: { weight: '400 500', style: 'normal' } },
@@ -18,14 +18,7 @@ const GUIDE_FACES: readonly FaceSpec[] = [
   { family: 'Hand', path: GUIDE_FILES.hand, descriptors: { weight: '400', style: 'normal' } },
 ]
 
-const ANTON_FACE: FaceSpec = {
-  family: 'Anton',
-  path: LANDING_FILES.antonLatin,
-  descriptors: { weight: '400', style: 'normal' },
-}
-
 let guideStarted = false
-let antonStarted = false
 
 function loadFace(spec: FaceSpec): void {
   if (spec.path === undefined) return
@@ -40,19 +33,11 @@ function loadFace(spec: FaceSpec): void {
   )
 }
 
-/** Loads the closed set of local guide fonts once on mount so Start renders with final metrics under the opening film,
- *  and ensures Anton is present after the film ends. */
-export function useGuideFonts(active: boolean): void {
+/** Loads the closed set of local guide fonts once on mount. */
+export function useGuideFonts(): void {
   useEffect(() => {
-    if (typeof FontFace === 'undefined') return
-    if (!guideStarted) {
-      guideStarted = true
-      for (const spec of GUIDE_FACES) loadFace(spec)
-    }
-    if (active && !antonStarted) {
-      antonStarted = true
-      const alreadyLoaded = [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Anton')
-      if (!alreadyLoaded) loadFace(ANTON_FACE)
-    }
-  }, [active])
+    if (typeof FontFace === 'undefined' || guideStarted) return
+    guideStarted = true
+    for (const spec of GUIDE_FACES) loadFace(spec)
+  }, [])
 }

@@ -17,16 +17,12 @@ type Rule = {
 const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
 
-/** The two files that may call import(): the gate, which loads the opening page, and the page, which loads its motion chunk. */
-const LANDING_FOLDER = 'src/ui/landing/'
 /** The one audited guide image component that may render <img> strictly from GUIDE_FILES. */
 const GUIDE_ART_FILE = 'src/ui/guide/guide-art.tsx'
-/** The one audited guide font loader that may construct FontFace strictly from GUIDE_FILES / LANDING_FILES. */
+/** The one audited guide font loader that may construct FontFace strictly from GUIDE_FILES. */
 const GUIDE_FONTS_FILE = 'src/ui/guide/guide-fonts.ts'
 /** The single audited consent-gated encrypted personal-device storage adapter (owner decision 2026-12-13, PRIVATE-SAVE.md). */
 export const PRIVATE_SAVE_FILE = 'src/ui/private-save/encrypted-plan.ts'
-
-const LAZY_LOADERS = ['src/ui/shell/landing-gate.tsx', 'src/ui/landing/landing.tsx']
 
 /** Ticket 60, stage D (the owner's word of 2026-12-08): the five narrow lifts of the resume code's square and camera. Each is
  *  one named file and one named use, and planted violations in every other file prove the ban holds there (rows RM10). */
@@ -118,7 +114,7 @@ const RULES: Rule[] = [
     id: 'B31',
     patterns: [/\bFontFace\b/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/landing/landing.tsx' || path === GUIDE_FONTS_FILE,
+    skip: (path) => path === GUIDE_FONTS_FILE,
   },
   // Code forms only: a word in authored text ("a benefits navigator", "no cookie") is not a use. The scan reads one line at a time, so
   // the forms that split the word from its property over two lines are read against the whole file. One accepted cost, on the
@@ -238,21 +234,12 @@ const RULES: Rule[] = [
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
   { id: 'B26', patterns: [/type\s*=\s*["'{]+\s*["']?(file|image)\b/i], kinds: CODE },
-  // Ticket 59: the opening page is a lazy chunk. Exactly two files may load a chunk, and every specifier is a literal path.
   {
     id: 'B27',
     patterns: [],
     across: [/\bimport\s*\(/],
     kinds: CODE,
-    skip: (path) => LAZY_LOADERS.includes(path) || path === CAMERA_FILE,
-  },
-  // In those two files the lift is narrow: the only import() is one with a quoted relative path and nothing else inside.
-  {
-    id: 'B27',
-    patterns: [],
-    across: [/\bimport\s*\((?!\s*(["'])\.{1,2}\/[^"'\x60$\\\n]+\1\s*\))/],
-    kinds: CODE,
-    only: (path) => LAZY_LOADERS.includes(path),
+    skip: (path) => path === CAMERA_FILE,
   },
   // In camera.ts the only import() is import('jsqr') with nothing else inside, and no static import of the package, so the reader
   // is a lazy chunk and never in the first load.
@@ -295,13 +282,12 @@ const RULES: Rule[] = [
     ],
     kinds: CODE,
   },
-  // Ticket 59, stage C (the owner's word of 2026-12-07): <img> is allowed under src/ui/landing/ and in the single audited
-  // guide art component (third build), and nowhere else. <source>, <picture>, srcSet and createElement stay banned everywhere.
+  // <img> is allowed only in the single audited guide art component. <source>, <picture>, srcSet and createElement stay banned.
   {
     id: 'B31',
     patterns: [/<img(?![\w-])/],
     kinds: CODE,
-    skip: (path) => path.startsWith(LANDING_FOLDER) || path === GUIDE_ART_FILE,
+    skip: (path) => path === GUIDE_ART_FILE,
   },
   {
     id: 'B31',
@@ -315,7 +301,7 @@ const RULES: Rule[] = [
     id: 'B31',
     patterns: [/<video(?![\w-])/],
     kinds: CODE,
-    skip: (path) => path.startsWith(LANDING_FOLDER) || path === SCAN_PANEL,
+    skip: (path) => path === SCAN_PANEL,
   },
   {
     id: 'B31',
@@ -323,18 +309,10 @@ const RULES: Rule[] = [
     kinds: CODE,
     only: (path) => path === SCAN_PANEL,
   },
-  // In that folder every src and poster is read from the one manifest, so no address a person typed can reach a picture or a film.
-  // The manifest holds only same-origin paths under /landing/ (src/ui/landing/landing-assets.ts, rows LM5 and LR2).
-  {
-    id: 'B31',
-    patterns: [/\b(src|poster)\s*=(?!\s*\{\s*LANDING_FILES(?:\.[A-Za-z0-9]+|\[[^\]\n]+\])\s*\})/],
-    kinds: CODE,
-    only: (path) => path.startsWith(LANDING_FOLDER),
-  },
-  // Record 0003: the only stylesheet import is Tailwind's theme or utilities, which the build compiles in place.
+  // ADR 0005: CSS allows @font-face and root-relative /guide/ url(...) references; @import, image-set(, and any other url() fail.
   {
     id: 'B32',
-    patterns: [/url\(/, /@import(?!\s+'tailwindcss\/(?:theme|utilities)\.css'\s+layer\()/, /@font-face/, /image-set\(/],
+    patterns: [/url\(\s*(?!['"]?\/guide\/[a-z0-9-]+\.(?:webp|woff2|ttf)['"]?\s*\))/, /@import/, /image-set\(/],
     kinds: ['css'],
   },
   { id: 'B33', patterns: [/\b(mailto|tel|sms):/], kinds: BOTH },
@@ -372,14 +350,7 @@ const RULES: Rule[] = [
     patterns: [],
     across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-))/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/shell/handoff-focus.ts' || path === 'src/ui/motion/grow-into.ts',
-  },
-  {
-    id: 'B47',
-    patterns: [],
-    across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-)|QUIET_ATTRIBUTE\b)/],
-    kinds: CODE,
-    only: (path) => path === 'src/ui/shell/handoff-focus.ts',
+    skip: (path) => path === 'src/ui/motion/grow-into.ts',
   },
   {
     id: 'B47',
@@ -392,10 +363,7 @@ const RULES: Rule[] = [
     id: 'B47',
     patterns: [/\bcreateElement\b/],
     kinds: CODE,
-    skip: (path) =>
-      path === 'src/ui/shell/landing-gate.tsx' ||
-      path === 'src/ui/motion/grow-into.ts' ||
-      path === 'src/ui/screens/continue/camera.ts',
+    skip: (path) => path === 'src/ui/motion/grow-into.ts' || path === 'src/ui/screens/continue/camera.ts',
   },
   {
     id: 'B47',
@@ -403,13 +371,6 @@ const RULES: Rule[] = [
     across: [/\bcreateElement\s*\(\s*(?!["']canvas["']\s*\))/],
     kinds: CODE,
     only: (path) => path === 'src/ui/motion/grow-into.ts' || path === 'src/ui/screens/continue/camera.ts',
-  },
-  {
-    id: 'B47',
-    patterns: [],
-    across: [/\bcreateElement\s*\(\s*(?!["']div["']\s*\))/],
-    kinds: CODE,
-    only: (path) => path === 'src/ui/shell/landing-gate.tsx',
   },
   {
     id: 'B47',
@@ -478,7 +439,6 @@ const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/clien
  *  the exact specifiers it may import. Both I4 and I5 are lifted for these and for nothing else, so a sibling file, another
  *  file of the gsap package or any other package still fails. The motion chunk is the only place the library is loaded. */
 const ALLOWED_PACKAGES: Readonly<Record<string, readonly string[]>> = {
-  'src/ui/landing/landing-motion.tsx': ['gsap', 'gsap/ScrollTrigger'],
   // Ticket 60, stage D: the square is drawn by qrcode in one component and its test, and read back by jsqr in the same test. The
   // camera names jsqr in an import() only (row B27 holds the form), so the reader is a lazy chunk.
   'src/ui/parts/qr-square.tsx': ['qrcode'],

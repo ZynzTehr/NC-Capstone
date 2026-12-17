@@ -4,23 +4,13 @@
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'
-import { dateControl, entryCounter, pickDate } from './support/entry-count.ts'
+import { entryCounter } from './support/entry-count.ts'
 import { pinMotion } from './support/motion.ts'
 import { openEnter } from './support/open-enter.ts'
 import { calendarDayButtons, openDailyPlan, submitEnter } from './support/picture-helpers.ts'
 import { unsureTick } from './support/plan-end.ts'
 import { DAY_1, addCost, press, typeBalances } from './support/typed-dana.ts'
-import {
-  arrived,
-  fillCost,
-  fillIncome,
-  next,
-  openGuided,
-  openOption,
-  panel,
-  stepHeading,
-  typeAmount,
-} from './support/typed-guided.ts'
+import { addEnterPay, fillEnterPayAt } from './support/typed-income.ts'
 
 type Locator = ReturnType<Page['locator']>
 
@@ -144,30 +134,25 @@ test('PL3 John: shortfall ticket shows Dec 11 breakdown math and deficit days st
 
 /** Not sure, $550 cash, Food $10 a day in cash, and pay of $600 expected Jan 26 / usable Jan 27. */
 async function typePayInJanuary(page: Page): Promise<void> {
-  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
-  await openGuided(page)
+  await openStart(page)
+  await openEnter(page)
+  const c = entryCounter()
+  await page.locator('main summary', { hasText: /^Plan dates/ }).click()
   await unsureTick(page).check()
-  await next(page)
-  await arrived(page, 'What I have')
-  await openOption(page, 'Cash')
-  await typeAmount(page, 'Cash', '550')
-  await next(page)
-  await arrived(page, 'Everyday costs')
-  await openOption(page, 'Food')
-  await fillCost(panel(page, 'Food'), { amount: '10', often: 'Every day', first: DAY_1, way: 'Cash only' })
-  await next(page)
-  await arrived(page, 'Payments I owe')
-  await next(page)
-  await arrived(page, 'Income')
-  await openOption(page, 'Pay from a job')
-  const job = panel(page, 'Pay from a job')
-  await fillIncome(job, { expected: 'Another date', amount: '600', usable: 'Another date', how: 'Cash' })
-  await pickDate(dateControl(job, 'Date I expect it'), '2027-01-26')
-  await pickDate(dateControl(job, 'Date I can use it'), '2027-01-27')
-  await next(page)
-  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-  await press(page, 'See my money picture')
-  await expectPicture(page)
+  await typeBalances(page, c, '550', null)
+  await addCost(page, c, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
+  await addEnterPay(page)
+  await fillEnterPayAt(page, 1, 1, {
+    kind: 'Pay from a job',
+    often: 'Just once',
+    expected: 'Another date',
+    expectedDate: '2027-01-26',
+    amount: '600',
+    usable: 'Another date',
+    usableDate: '2027-01-27',
+    method: 'Cash',
+  })
+  await submitEnter(page)
 }
 
 test('PL3c pay in January: shortfall shows Jan 25 without pay and With pay switches cleanly on Jan 27', async ({
@@ -197,31 +182,21 @@ test('PL3c pay in January: shortfall shows Jan 25 without pay and With pay switc
 
 /** $100 cash, Food $10/day, pay $50 expected & usable Day 12: Day 11 short (-$10), Day 12 recovers ($30) with pay. */
 async function typePayAfterFirstShortDay(page: Page): Promise<void> {
-  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'))
-  await openGuided(page)
-  await next(page)
-  await arrived(page, 'What I have')
-  await openOption(page, 'Cash')
-  await typeAmount(page, 'Cash', '100')
-  await next(page)
-  await arrived(page, 'Everyday costs')
-  await openOption(page, 'Food')
-  await fillCost(panel(page, 'Food'), { amount: '10', often: 'Every day', first: DAY_1, way: 'Cash only' })
-  await next(page)
-  await arrived(page, 'Payments I owe')
-  await next(page)
-  await arrived(page, 'Income')
-  await openOption(page, 'Pay from a job')
-  await fillIncome(panel(page, 'Pay from a job'), {
+  await openStart(page)
+  await openEnter(page)
+  const c = entryCounter()
+  await typeBalances(page, c, '100', null)
+  await addCost(page, c, { label: 'Food', amount: '10', when: 'Every day', first: DAY_1, permitted: 'Cash only' })
+  await addEnterPay(page)
+  await fillEnterPayAt(page, 1, 1, {
+    kind: 'Pay from a job',
+    often: 'Just once',
     expected: 'Day 12, Sat Dec 12',
     amount: '50',
     usable: 'Day 12, Sat Dec 12',
-    how: 'Cash',
+    method: 'Cash',
   })
-  await next(page)
-  await expect(stepHeading(page, 'Ready to check')).toBeFocused()
-  await press(page, 'See my money picture')
-  await expectPicture(page)
+  await submitEnter(page)
 }
 
 test('PL3d first short day Day 11 followed by recovery on Day 12 when pay is toggled on', async ({ page, a11y }) => {
@@ -238,7 +213,7 @@ test('PL3d first short day Day 11 followed by recovery on Day 12 when pay is tog
   await expect(dec12).toContainText('Pay')
   await dec12.click()
   await expect(page.locator('#full-daily-plan aside')).toContainText('+$50')
-  await expect(page.locator('#full-daily-plan aside')).toContainText('Up to $30 left')
+  await expect(page.locator('#full-daily-plan aside')).toContainText('$30 left')
 })
 
 test('PL4 never short: ticket shows positive end balance on Dec 14 and calendar holds 14 non-short days', async ({

@@ -50,7 +50,6 @@ const FILL = ['W02', 'W03', 'W05', 'W01']
 /** A screen's own suggested questions, in order (the table of ticket 58). A screen not listed has none of its own. */
 const OWN: Partial<Record<WrenScreen, readonly string[]>> = {
   start: ['W06', 'W07', 'W08', 'W02'],
-  guided: ['W11', 'W12', 'W14', 'W15'],
   enter: ['W18', 'W14', 'W23', 'W22'],
   picture: ['W26', 'W28', 'W30', 'W34'],
   update: ['W39', 'W40', 'W14', 'W02'],

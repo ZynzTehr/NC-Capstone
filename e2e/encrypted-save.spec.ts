@@ -684,10 +684,6 @@ test.describe('rows 2–7: authorized encrypted personal-device saving', () => {
     // Tab 2 deletes the saved copy WITHOUT unlocking.
     const tab2 = await context.newPage()
     await tab2.goto('/')
-    const skip2 = tab2.locator('[data-landing-open] > [data-landing-chrome] button').first()
-    if (await skip2.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await skip2.click()
-    }
     await openSaveOptions(tab2)
     await tab2.getByRole('button', { name: /My own phone or computer/i }).click()
     await tab2.getByRole('button', { name: /Delete saved copy from this browser/i }).click()

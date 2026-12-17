@@ -72,8 +72,8 @@ describe('the header file', () => {
     expect(headersForPath(rules, '/index.html')['Cache-Control']).toBe('no-store')
     expect(headersForPath(rules, '/404.html')['Cache-Control']).toBe('no-store')
     expect(headersForPath(rules, '/assets/index-abc.js')['Cache-Control']).toBe('public, max-age=31536000, immutable')
-    expect(headersForPath(rules, '/landing/door-open-1080.mp4')['Cache-Control']).toBeUndefined()
-    expect(headersForPath(rules, '/landing/door-open-1080.mp4')['X-Content-Type-Options']).toBe('nosniff')
+    expect(headersForPath(rules, '/guide/pocket.webp')['Cache-Control']).toBeUndefined()
+    expect(headersForPath(rules, '/guide/pocket.webp')['X-Content-Type-Options']).toBe('nosniff')
   })
   test('H3 an unsupported shape throws', () => {
     expect(() => readHeaderRules(JSON.stringify({ headers: [entry(), entry()] }))).toThrow()

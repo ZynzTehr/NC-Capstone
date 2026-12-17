@@ -67,17 +67,17 @@ const getRaw = (path: string, headers: Record<string, string> = {}) => getRawAt(
 const gz = (path: string, method = 'GET', headers: Record<string, string> = {}) =>
   getRawAt(GZIP_PORT, path, method, headers)
 
-/** A film of 100 bytes, each byte its own place, so a range can be read off the body. */
-const FILM = Buffer.from(Array.from({ length: 100 }, (_, index) => index))
+/** A sample binary payload of 100 bytes. */
+const BINARY = Buffer.from(Array.from({ length: 100 }, (_, index) => index))
 
 beforeAll(async () => {
   mkdirSync(join(dir, 'out'))
-  mkdirSync(join(dir, 'out', 'landing'))
+  mkdirSync(join(dir, 'out', 'guide'))
   mkdirSync(join(dir, 'out', 'assets'))
   writeFileSync(join(dir, 'out', 'assets', 'a.js'), SCRIPT_BODY)
-  writeFileSync(join(dir, 'out', 'landing', 'a.mp4'), FILM)
-  writeFileSync(join(dir, 'out', 'landing', 'a.webp'), FILM)
-  writeFileSync(join(dir, 'out', 'landing', 'a.woff2'), FILM)
+  writeFileSync(join(dir, 'out', 'guide', 'a.webp'), BINARY)
+  writeFileSync(join(dir, 'out', 'guide', 'a.woff2'), BINARY)
+  writeFileSync(join(dir, 'out', 'guide', 'a.ttf'), BINARY)
   writeFileSync(join(dir, 'out', 'index.html'), '<p>index</p>')
   writeFileSync(join(dir, 'out', '404.html'), '<p>missing page</p>')
   writeFileSync(join(dir, 'package.json'), '{"secret":true}')
@@ -111,7 +111,7 @@ describe('serve-out reads out/vercel.json', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('vercel.json')
   })
-  test('H5 GET / carries all security headers and no-store, /assets/* is immutable, and /landing/* stays cacheable (PS-04)', async () => {
+  test('H5 GET / carries all security headers and no-store, /assets/* is immutable, and /guide/* stays cacheable (PS-04)', async () => {
     const res = await get('/')
     expect(res.status).toBe(200)
     expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
@@ -128,10 +128,10 @@ describe('serve-out reads out/vercel.json', () => {
     expect(asset.status).toBe(200)
     expect(asset.headers['cache-control']).toBe(ASSET_CACHE_CONTROL)
     expect(asset.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
-    const film = await getRaw('/landing/a.mp4')
-    expect(film.status).toBe(200)
-    expect(film.headers['cache-control']).not.toBe(PAGE_CACHE_CONTROL)
-    expect(film.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
+    const guide = await getRaw('/guide/a.webp')
+    expect(guide.status).toBe(200)
+    expect(guide.headers['cache-control']).not.toBe(PAGE_CACHE_CONTROL)
+    expect(guide.headers['x-content-type-options']).toBe(CONTENT_TYPE_OPTIONS)
   })
   test('H6 a missing path gets the 404 page, all security headers, and no-store', async () => {
     const res = await get('/no-such-page')
@@ -178,53 +178,18 @@ describe('serve-out reads out/vercel.json', () => {
   })
 })
 
-describe('serve-out answers the files of the opening page (ticket 59, stage C)', () => {
-  test('LX-types a picture, a film and a font carry their own content types', async () => {
-    expect((await getRaw('/landing/a.webp')).headers['content-type']).toBe('image/webp')
-    expect((await getRaw('/landing/a.mp4')).headers['content-type']).toBe('video/mp4')
-    expect((await getRaw('/landing/a.woff2')).headers['content-type']).toBe('font/woff2')
+describe('serve-out answers guide media and font files', () => {
+  test('LX-types pictures and fonts carry their own content types', async () => {
+    expect((await getRaw('/guide/a.webp')).headers['content-type']).toBe('image/webp')
+    expect((await getRaw('/guide/a.woff2')).headers['content-type']).toBe('font/woff2')
+    expect((await getRaw('/guide/a.ttf')).headers['content-type']).toBe('font/ttf')
   })
-  test('LX-range a film is answered whole with Accept-Ranges, and a range with 206 and the bytes asked for', async () => {
-    const whole = await getRaw('/landing/a.mp4')
-    expect(whole.status).toBe(200)
-    expect(whole.headers['accept-ranges']).toBe('bytes')
-    expect(whole.body.equals(FILM)).toBe(true)
-    const part = await getRaw('/landing/a.mp4', { Range: 'bytes=10-19' })
-    expect(part.status).toBe(206)
-    expect(part.headers['content-range']).toBe('bytes 10-19/100')
-    expect(part.headers['content-length']).toBe('10')
-    expect(part.body.equals(FILM.subarray(10, 20))).toBe(true)
-    // A browser's first request is "bytes=0-", and a last range past the end is cut to the end.
-    const open = await getRaw('/landing/a.mp4', { Range: 'bytes=90-' })
-    expect(open.status).toBe(206)
-    expect(open.headers['content-range']).toBe('bytes 90-99/100')
-    const tail = await getRaw('/landing/a.mp4', { Range: 'bytes=-5' })
-    expect(tail.headers['content-range']).toBe('bytes 95-99/100')
-    const cut = await getRaw('/landing/a.mp4', { Range: 'bytes=95-500' })
-    expect(cut.headers['content-range']).toBe('bytes 95-99/100')
-  })
-  test('LX-range a range past the end is a 416, and a range the server does not read gets the whole file', async () => {
-    const past = await getRaw('/landing/a.mp4', { Range: 'bytes=100-' })
-    expect(past.status).toBe(416)
-    expect(past.headers['content-range']).toBe('bytes */100')
-    for (const range of ['bytes=0-1,5-6', 'items=0-1', 'bytes=-', 'nonsense']) {
-      const res = await getRaw('/landing/a.mp4', { Range: range })
-      expect(res.status, range).toBe(200)
-      expect(res.body.length, range).toBe(100)
-    }
-  })
-  test('LX-range nothing but a film is ranged: a picture and the page answer 200 whole, so the guard never sees another 206', async () => {
-    for (const path of ['/landing/a.webp', '/landing/a.woff2', '/']) {
+  test('LX-range guide files and pages answer 200 whole with no 206 range responses', async () => {
+    for (const path of ['/guide/a.webp', '/guide/a.woff2', '/']) {
       const res = await getRaw(path, { Range: 'bytes=0-9' })
       expect(res.status, path).toBe(200)
       expect(res.headers['accept-ranges'], path).toBeUndefined()
     }
-  })
-  test('LX-range a range answer carries both policy headers', async () => {
-    const res = await getRaw('/landing/a.mp4', { Range: 'bytes=0-9' })
-    expect(res.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY)
-    expect(res.headers['referrer-policy']).toBe(REFERRER_POLICY)
-    expect(res.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
   })
 })
 
@@ -274,10 +239,10 @@ describe('serve-out with SERVE_OUT_GZIP=1 (the lab run)', () => {
     expect(page.headers['referrer-policy']).toBe(REFERRER_POLICY)
     expect(page.headers['permissions-policy']).toBe(PERMISSIONS_POLICY)
     expect(gunzipSync(page.body).toString()).toBe('<p>index</p>')
-    // A picture, a film and a font are already compressed, so they go as they are.
-    const picture = await gz('/landing/a.webp', 'GET', { 'Accept-Encoding': 'gzip' })
+    // A picture and a font are already compressed, so they go as they are.
+    const picture = await gz('/guide/a.webp', 'GET', { 'Accept-Encoding': 'gzip' })
     expect(picture.headers['content-encoding']).toBeUndefined()
-    expect(picture.body.equals(FILM)).toBe(true)
+    expect(picture.body.equals(BINARY)).toBe(true)
   })
 
   test('H12 no Accept-Encoding gets the plain bytes; a HEAD has the header and no body; the 404 is not encoded', async () => {

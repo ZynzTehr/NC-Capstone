@@ -7,9 +7,7 @@ import { newContinueDraft } from '../screens/continue/continue-form'
 import { createCardBillHolder } from './card-bill-slot'
 import { createContinueHolder } from './continue-slot'
 import { createEntryHolder } from './entry-slot'
-import { createGuidedHolder } from './guided-slot'
 import { createQuestionHolder } from './question-slot'
-import { emptyAnswers } from '../screens/guided/guided-form'
 import { toCardBillDraft } from '../screens/card-bill/card-bill-form'
 import { leaveHandlers } from './leave-rules'
 import { dropWork } from './memory'
@@ -21,13 +19,11 @@ function written() {
   const entry = createEntryHolder()
   const continueDraft = createContinueHolder()
   const update = createUpdateHolder()
-  const guided = createGuidedHolder()
   const cardBill = createCardBillHolder()
   const question = createQuestionHolder()
   const wren = createWrenHolder()
   wren.setOpen(true)
   wren.add({ ask: 'plan end', word: false, reply: { kind: 'none' } })
-  guided.write({ answers: emptyAnswers(), step: 3 })
   continueDraft.write({ draft: newContinueDraft(), stored: null })
   update.write({ draft: newUpdateDraft(danaExampleSession, '2026-12-07'), session: danaExampleSession })
   entry.write({ draft: toEntryDraft(emptySession, '2026-12-01'), session: emptySession, added: 0 })
@@ -38,11 +34,10 @@ function written() {
     entry,
     continueDraft,
     update,
-    guided,
     cardBill,
     question,
     wren,
-    drop: () => dropWork({ entry, continueDraft, update, guided, cardBill, question, wren }),
+    drop: () => dropWork({ entry, continueDraft, update, cardBill, question, wren }),
   }
 }
 
@@ -123,25 +118,6 @@ describe('dropWork', () => {
     drop()
     expect(wren.read().log).toEqual([])
     expect(wren.read().open).toBe(false)
-  })
-
-  test('GL6 dropWork empties the guided holder, and the leave rules and Clear reach it', () => {
-    const { guided, drop } = written()
-    expect(guided.holds()).toBe(true)
-    drop()
-    expect(guided.read()).toBeNull()
-
-    const leaving = written()
-    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
-    expect(leaving.guided.read()).toBeNull()
-
-    const accepted = written()
-    clearWork(dispatch, accepted.drop)
-    expect(accepted.guided.read()).toBeNull()
-
-    const rejected = written()
-    clearWork(refuse, rejected.drop)
-    expect(rejected.guided.holds()).toBe(true)
   })
 
   test('DW3 dropWork empties the card bill holder draft and wording, and leave rules and Clear reach it (row H4 of ticket 19)', () => {

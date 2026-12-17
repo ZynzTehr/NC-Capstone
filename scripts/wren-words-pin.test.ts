@@ -48,8 +48,8 @@ const ADDED: Record<string, string[]> = {
 
 type Row = { id: string; chip: string; answer: string[]; callout: string | null; target: string; keywords: string[] }
 
-// Removed on 2026-12-11 when the owner removed the household timing-request screen (`request`).
-const REMOVED_IDS = new Set(['W43', 'W44'])
+// Removed: timing-request entries W43/W44 (2026-12-11) and legacy guided-wizard entries W11/W12/W15 (ADR 0005).
+const REMOVED_IDS = new Set(['W11', 'W12', 'W15', 'W43', 'W44'])
 // Updated on 2026-12-13 per owner decision in docs/third-build/PRIVATE-SAVE.md (line 43):
 // accurate privacy wording for opt-in encrypted personal-device saving.
 const PRIVATE_SAVE_UPDATED_IDS = new Set(['W02', 'W05', 'W47', 'W50', 'W52'])
@@ -100,7 +100,7 @@ describe('the answers are the ticket tables, word for word', () => {
   test('AN2 the ticket holds W01 to W58, W61 to W67 (stage F) and W70 to W74 and the code holds the same ids, in order', () => {
     const ids = [...rows().map((row) => row.id), ...creditRows().map((row) => row.id)].toSorted()
     expect(ids).toEqual(ENTRIES.map((entry) => entry.id))
-    expect(rows()).toHaveLength(61)
+    expect(rows()).toHaveLength(58)
     expect(creditRows()).toHaveLength(7)
   })
   test('AN8 each chip, answer line and spotlight line is the ticket text, and each ticket keyword is kept', () => {
@@ -131,7 +131,9 @@ describe('the answers are the ticket tables, word for word', () => {
       const target = entry?.target ?? null
       const held = target === null ? [] : typeof target === 'string' ? [target] : Object.values(target)
       const named = idsIn(row.target).filter(
-        (id) => !['start', 'guided', 'enter', 'sheet', 'week', 'credit', 'request-print'].includes(id),
+        (id) =>
+          !['start', 'guided', 'enter', 'sheet', 'week', 'credit', 'request-print'].includes(id) &&
+          !id.startsWith('guided-'),
       )
       expect(held.toSorted(), row.id).toEqual(named.toSorted())
     }

@@ -142,7 +142,7 @@ describe('review fixes: other script extensions and aliased holders', () => {
       expect(real.status, `${file}: ${real.stdout}${real.stderr}`).toBe(0)
     }
   })
-  test('PS-05 newly banned globals and document properties fail lint, while landing.tsx may use FontFace', () => {
+  test('PS-05 newly banned globals and document properties fail lint, while guide-fonts.ts may use FontFace', () => {
     for (const [name, code] of [
       ['opener', 'export const o = opener\n'],
       ['open', "open('/x')\n"],
@@ -163,8 +163,8 @@ describe('review fixes: other script extensions and aliased holders', () => {
       expect(result.status, prop).not.toBe(0)
       expect(result.output, prop).toContain(`'document.${prop}' is restricted`)
     }
-    const landing = spawnSync('vp', ['lint', 'src/ui/landing/landing.tsx'], { encoding: 'utf8' })
-    expect(landing.status, `${landing.stdout}${landing.stderr}`).toBe(0)
+    const guideFonts = spawnSync('vp', ['lint', 'src/ui/guide/guide-fonts.ts'], { encoding: 'utf8' })
+    expect(guideFonts.status, `${guideFonts.stdout}${guideFonts.stderr}`).toBe(0)
   })
 })
 

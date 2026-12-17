@@ -48,7 +48,6 @@ for (const size of [
       await openAbout(page)
       await expect(aboutDialog(page).getByRole('heading', { level: 3 })).toHaveText([
         'What this site does not do',
-        'The opening page',
         'Keep my place',
         'What happens to what you type',
         'What to keep off this site',

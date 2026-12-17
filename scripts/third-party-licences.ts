@@ -51,12 +51,12 @@ export const ENTRIES: readonly Entry[] = [
   { kind: 'package', name: 'react-dom', licenceFile: 'LICENSE' },
   { kind: 'package', name: 'scheduler', via: 'react-dom', licenceFile: 'LICENSE' },
   { kind: 'package', name: 'qrcode', licenceFile: 'license', headerFiles: ['lib/core/qrcode.js'] },
+  { kind: 'package', name: 'dijkstrajs', via: 'qrcode', licenceFile: 'LICENSE.md', headerFiles: ['dijkstra.js'] },
   { kind: 'package', name: 'jsqr', licenceFile: 'LICENSE' },
-  { kind: 'package', name: 'gsap' },
   {
     kind: 'font',
     name: 'Anton',
-    file: 'public/landing/anton-latin.woff2',
+    file: 'public/guide/anton-latin.woff2',
     licenceFile: 'docs/licences/anton-OFL.txt',
   },
   {
@@ -305,24 +305,7 @@ export function licenceTextOf(entry: Entry): EntryFacts {
   if (json.name !== entry.name) throw new Error(`${dir} holds ${json.name}, not ${entry.name}`)
   const field = json.license ?? ''
   if (entry.licenceFile === undefined) {
-    // A package that ships no licence file: its package.json licence field word for word, and the address it names, as plain text.
-    const address = /https?:\/\/\S+?(?=[.,;]?(?:\s|$))/.exec(field)?.[0]
-    const header = /@license\s+(Copyright[^\n]*)/.exec(readFileSync(join(dir, 'gsap-core.js'), 'utf8'))?.[1]
-    if (address === undefined || header === undefined)
-      throw new Error(`${entry.name}: no address in its licence field, or no copyright header in its code`)
-    return {
-      name: entry.name,
-      version: json.version,
-      licence: field,
-      copyright: header,
-      text: [
-        'This package ships no licence file. The licence field of its package.json reads, word for word:',
-        field,
-        '',
-        'The address it names, as plain text:',
-        address,
-      ].join('\n'),
-    }
+    throw new Error(`${entry.name}: licenceFile is required for every shipped package`)
   }
   const licence = LICENCE_NAMES[field]
   if (licence === undefined)

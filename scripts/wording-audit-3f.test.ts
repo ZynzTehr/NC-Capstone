@@ -17,7 +17,6 @@ import { foodHelpHintWords } from '../src/packages/content/food-help-hint.ts'
 import { creditRouteWords } from '../src/packages/content/credit-strings.ts'
 import { zipFieldHint } from '../src/packages/content/strings.ts'
 import { errorSummary, MESSAGE_GENERIC } from '../src/ui/screens/enter/entry-form.ts'
-import { CHOOSE_ALL, SKIP } from '../src/ui/screens/guided/guided-words.ts'
 import { recordWords } from '../src/ui/screens/record/record-words.ts'
 import { updateWords } from '../src/ui/screens/update/update-words.ts'
 import { codeWords } from '../src/ui/screens/continue/code-words.ts'
@@ -48,12 +47,6 @@ const ROWS: Row[] = [
     file: 'src/ui/screens/enter/enter.tsx',
     now: 'Do my cash and card amounts above already include this withdrawal?',
     was: 'Do the balances above already include this withdrawal?',
-  },
-  {
-    card: 'F04',
-    file: 'src/ui/screens/guided/guided.tsx',
-    now: 'Your money picture could not be made. Check your answers on each step and try again.',
-    was: 'This could not be saved. Check the form and try again.',
   },
   {
     card: 'F06',
@@ -106,15 +99,7 @@ const entry = (
 }
 
 describe('the word tables, word for word', () => {
-  test('F01 the skip button and the answer that names it', () => {
-    expect(SKIP).toBe('Skip the questions and enter my money')
-    expect(entry('W12').answer).toEqual(['Yes. Skip the questions and enter my money opens the full form instead.'])
-    expect(entry('W12').names).toEqual(['Skip the questions and enter my money'])
-  })
-  test('F02 the legend of the options row', () => {
-    expect(CHOOSE_ALL).toBe('Pick each one that applies, then fill it in.')
-  })
-  test('F03 the error summary says nothing is kept yet, on Enter, Update and the guided start', () => {
+  test('F03 the error summary says nothing is kept yet, on Enter and Update', () => {
     expect(errorSummary(1)).toBe('1 thing to fix. Nothing is kept yet.')
     expect(errorSummary(3)).toBe('3 things to fix. Nothing is kept yet.')
   })
@@ -205,8 +190,6 @@ describe('the word tables, word for word', () => {
   })
   test('every new or changed string has no banned phrase', () => {
     const texts = [
-      SKIP,
-      CHOOSE_ALL,
       errorSummary(1),
       errorSummary(3),
       MESSAGE_GENERIC,
@@ -228,10 +211,7 @@ describe('the word tables, word for word', () => {
       zipFieldHint,
       creditRouteWords.listNote,
       ...ROWS.map((row) => row.now),
-      ...['W05', 'W12', 'W34', 'W39', 'W47', 'W50', 'W73', 'W74'].flatMap((id) => [
-        ...entry(id).answer,
-        entry(id).chip,
-      ]),
+      ...['W05', 'W34', 'W39', 'W47', 'W50', 'W73', 'W74'].flatMap((id) => [...entry(id).answer, entry(id).chip]),
     ]
     for (const text of texts) expect(findBannedPhrases(text), text).toEqual([])
   })

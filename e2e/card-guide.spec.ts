@@ -14,10 +14,11 @@ import { backToStart, openWeekSheet, submitEnter } from './support/picture-helpe
 import { openPlanDates } from './support/plan-end.ts'
 import { registerAddresses } from './support/register-addresses.ts'
 import { amountIn, ensureCheck, press } from './support/typed-dana.ts'
+import { E2E_ORIGIN } from './support/ports.ts'
 
 test.use({ viewport: { width: 360, height: 740 } })
 
-const ORIGIN = 'http://127.0.0.1:4173/'
+const ORIGIN = E2E_ORIGIN
 const HEX16 = /^[0-9a-f]{16}$/
 const GUIDE_HEADING = 'Using your card.'
 const BANK_HEADING = 'Before you open one.'

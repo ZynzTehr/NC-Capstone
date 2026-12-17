@@ -70,20 +70,18 @@
 @media screen and (prefers-reduced-motion: no-preference) {
   /* Every screen change: the new screen fades in and rises a little. A screen is keyed afresh on every change (shell.tsx), so the
      keyframes run on arrival and on nothing else. The money picture's own parts, below, are the one exception: its lead has a
-     stagger of its own. The app is mounted under the opening page, hidden (src/ui/shell/landing-gate.tsx marks its layer), and a
-     screen there does not move: the rule starts to match when the page ends and the mark goes, and that is the app's arrival.
-     Nothing under the page is moved while the page measures its film by the boxes of the app. */
-  :root[data-motion='full'] main:not([data-app-layer] main) > :not(:has([data-lead])) {
+     stagger of its own. */
+  :root[data-motion='full'] main > :not(:has([data-lead])) {
     animation: screen-in var(--motion-screen) var(--motion-ease) backwards;
   }
 
-  :root[data-motion='light'] main:not([data-app-layer] main) > * {
+  :root[data-motion='light'] main > * {
     animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
   }
 
   /* A door or a card that grew into the window (grow-into.ts) has covered the old screen already: the new one waits for the
      surface to be most of the way there and then fades in as it fades out. The mark is on the root for that long. */
-  :root[data-motion='full'][data-grow] main:not([data-app-layer] main) > :not(:has([data-lead])) {
+  :root[data-motion='full'][data-grow] main > :not(:has([data-lead])) {
     animation-delay: calc(var(--motion-into) * 0.7);
   }
 

@@ -8,7 +8,6 @@ import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
 export const SCREENS: string[] = [
   ...SCREEN_IDS,
   'about',
-  'landing',
   'error-screen',
   'fallback',
   // The pages a person meets when the app does not start (ticket 61, stage 3e): the static not-found page, and the two notes in
@@ -36,7 +35,6 @@ export const STATES = [
  *  screens join them in stage F. */
 export const WREN_SCREENS = [
   'start',
-  'guided',
   'enter',
   'picture',
   'update',
@@ -55,7 +53,7 @@ export const WREN_SCREENS = [
 ] as const
 export const WREN_STATES = ['wren-dock', 'wren-panel', 'wren-answer', 'wren-spotlight'] as const
 
-const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'n', 'p', 'q'] as const
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'p', 'q'] as const
 const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   a: 'The screen has no field or action that can fail.',
   b: 'The screen shows no money figure.',
@@ -67,7 +65,6 @@ const REASON_TEXT: Record<(typeof LETTERS)[number], string> = {
   h: 'No control opens this state in a browser. It is proved at the package level.',
   j: 'This page has one state, its outside link.',
   k: 'With no work held, the error screen is the state error.',
-  n: 'The screen opens only when the session is empty, so it has no fictional state.',
   p: 'The screen shows no unresolved heading. Of the sheets, only My week sheet shows a payment method unresolved.',
   q: 'This static page has one state and holds nothing a person can change.',
 }
@@ -98,13 +95,10 @@ const ROWS: Record<string, string> = {
   clear: 'v v b c a v d d e f',
   about: 'v v b c a v d d e f',
   examples: 'v v b c a v d d e f',
-  guided: 'v v v v v n d d e f',
   // The credit section (ticket 57) has no field, no figure and no stored answer. The question shows no outside link; a route's
   // step with a link box is its outside-link state. A withdrawn route is proved at the package level (CV7).
   credit: 'v a b c a v d h e f',
   'credit-route': 'v a b c a v v h e v',
-  // The opening page (ticket 59) is in front of Start at every load: no field, no figure, no work held, one state.
-  landing: 'v a b c a n d d e f',
   'error-screen': 'k v b c v v d d e f',
   fallback: 'j j j j j j j j j v',
   // Static pages with one state each (ticket 61, stage 3e). Their words are the owner's; none holds a field or a figure.

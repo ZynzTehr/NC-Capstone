@@ -3,9 +3,7 @@
 // edge the new styles draw against the colour next to it, at 4.5 to 1 for text and 3 to 1 for a control edge and the focus
 // ring. Row names T1 to T10, CK9, QA1 to QA7 and FE1 to FE4 are kept from tickets 30, 42, 43, 44 and 48.
 import { describe, expect, test } from 'vite-plus/test'
-import guidedCss from '../screens/guided/guided.module.css?raw'
 import fieldErrorCss from '../parts/field-error.module.css?raw'
-import optionCss from '../parts/option-row.module.css?raw'
 import sheetViewCss from '../parts/sheet-view.module.css?raw'
 import controlsCss from '../parts/controls.module.css?raw'
 import assetsCardCss from '../screens/enter/assets-card.module.css?raw'
@@ -212,7 +210,7 @@ describe('control edges and the focus ring at 3 to 1 or more', () => {
   })
 })
 
-describe('the guided start option buttons of ticket 44', () => {
+describe('the option button colours of ticket 44', () => {
   test('QA1 ink on Paper 2, the hover and pressed fill, is at least 4.5 to 1', () => {
     expect(contrast(token('--ink'), token('--paper-2'))).toBeGreaterThanOrEqual(4.5)
     expect(cut(contrast(token('--ink'), token('--paper-2')))).toBe(12.2)
@@ -231,18 +229,8 @@ describe('the guided start option buttons of ticket 44', () => {
   test('QA5 the control edge of a plain option against a card is at least 3 to 1', () => {
     expect(contrast(token('--control-edge'), token('--card'))).toBeGreaterThanOrEqual(3)
   })
-  test('QA6 the stylesheet draws the pairs of QA1 to QA5 from these tokens and no other colour', () => {
-    expect(optionCss).toMatch(/\.option:hover\s*{\s*background: var\(--paper-2\)/)
-    expect(optionCss).toMatch(/\.option:active\s*{\s*background: var\(--paper-2\)/)
-    expect(optionCss).toContain('background: var(--green)')
-    expect(optionCss).toContain('color: var(--on-action)')
-    expect(optionCss).toContain('border: 3px solid var(--ink)')
-    expect(optionCss).toContain('border: var(--edge-card) solid var(--control-edge)')
-    expect(optionCss).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/)
-  })
-  test('QA7 muted ink, the colour of the plan hint, on a card is at least 4.5 to 1', () => {
+  test('QA7 muted ink on a card is at least 4.5 to 1', () => {
     expect(contrast(token('--muted-ink'), token('--card'))).toBeGreaterThanOrEqual(4.5)
-    expect(guidedCss).toMatch(/\.planHint\s*{[^}]*color: var\(--muted-ink\)/)
   })
 })
 
