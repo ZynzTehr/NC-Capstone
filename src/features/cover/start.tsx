@@ -20,6 +20,7 @@ import { useNavigate } from '../../app/shell'
 import { helpAttr } from '../../design/primitives/help-attr'
 import type { TargetId } from '../../design/primitives/targets'
 import { PocketScene } from './pocket-scene'
+import topicStyles from './start-topics.module.css'
 import styles from './start.module.css'
 
 type CoverTopic = {
@@ -193,12 +194,12 @@ export function Start(): ReactElement {
             </button>
           </p>
 
-          <nav ref={navRef} className={styles.topicNav} aria-label="Choose a topic">
+          <nav ref={navRef} className={topicStyles.topicNav} aria-label="Choose a topic">
             {topics.map((topic) => (
               <button
                 key={topic.id}
                 type="button"
-                className={styles.topic}
+                className={topicStyles.topic}
                 {...(topic.help === undefined ? {} : helpAttr(topic.help))}
                 onPointerEnter={(e) => {
                   if (e.pointerType !== 'touch' && canPreview()) setHovered(topic.sceneIndex)
@@ -213,33 +214,33 @@ export function Start(): ReactElement {
                   size="cover"
                   className={
                     topic.id === 'release'
-                      ? `${styles.topicArt} ${styles.topicArtCard}`
+                      ? `${topicStyles.topicArt} ${topicStyles.topicArtCard}`
                       : topic.id === 'money'
-                        ? `${styles.topicArt} ${styles.topicArtPlan}`
-                        : styles.topicArt
+                        ? `${topicStyles.topicArt} ${topicStyles.topicArtPlan}`
+                        : topicStyles.topicArt
                   }
                 />
-                <span className={styles.topicText}>
-                  <strong className={styles.topicTitle}>{topic.title}</strong>
-                  <small className={styles.topicSub}>{topic.subtitle}</small>
+                <span className={topicStyles.topicText}>
+                  <strong className={topicStyles.topicTitle}>{topic.title}</strong>
+                  <small className={topicStyles.topicSub}>{topic.subtitle}</small>
                 </span>
-                <GuideIcon name="next" size={22} className={styles.topicArrow} />
+                <GuideIcon name="next" size={22} className={topicStyles.topicArrow} />
               </button>
             ))}
           </nav>
 
-          <div className={styles.supportRow}>
-            <button type="button" className={styles.supportLink} onClick={chrome.openHumanHelp}>
+          <div className={topicStyles.supportRow}>
+            <button type="button" className={topicStyles.supportLink} onClick={chrome.openHumanHelp}>
               <GuideIcon name="heartHand" size={26} />
               <span>
-                You’re not alone. <span className={styles.findHelp}>Find help</span>
+                You’re not alone. <span className={topicStyles.findHelp}>Find help</span>
               </span>
               <GuideIcon name="next" size={17} />
             </button>
           </div>
 
-          <div className={styles.keepMark}>
-            <button type="button" className={styles.saveBadge} onClick={chrome.openSaveOptions}>
+          <div className={topicStyles.keepMark}>
+            <button type="button" className={topicStyles.saveBadge} onClick={chrome.openSaveOptions}>
               <GuideIcon name="save" size={16} />
               <span>
                 {save.status === 'saving'
@@ -254,7 +255,7 @@ export function Start(): ReactElement {
               </span>
               <GuideIcon name="caret" size={14} />
             </button>
-            <span className={styles.keepNotice}>
+            <span className={topicStyles.keepNotice}>
               {save.status === 'synced'
                 ? 'Encrypted copy saved · Closing locks access.'
                 : save.deviceChoice === 'shared'
@@ -263,10 +264,10 @@ export function Start(): ReactElement {
             </span>
           </div>
 
-          <div className={styles.resumeLinks}>
+          <div className={topicStyles.resumeLinks}>
             <button
               type="button"
-              className={styles.resumeLink}
+              className={topicStyles.resumeLink}
               {...helpAttr('start-continue')}
               onClick={() => navigate('continue')}
             >
@@ -274,7 +275,7 @@ export function Start(): ReactElement {
             </button>
             <button
               type="button"
-              className={styles.resumeLink}
+              className={topicStyles.resumeLink}
               {...helpAttr('start-blank-sheet')}
               onClick={() => navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })}
             >
@@ -282,7 +283,7 @@ export function Start(): ReactElement {
             </button>
             <button
               type="button"
-              className={styles.resumeLink}
+              className={topicStyles.resumeLink}
               {...helpAttr('start-example')}
               onClick={() => navigate('examples')}
             >

@@ -6,7 +6,7 @@ import type { CreditReaderView } from '../../content/index'
 import { CREDIT_WORD_IDS } from '../../design/primitives/credit-word-ids'
 import { HelpMark } from '../../design/primitives/help-mark'
 import { helpAttr } from '../../design/primitives/targets'
-import styles from './credit.module.css'
+import styles from './credit-route.module.css'
 import { ReaderFallback } from './reader'
 
 export function Glossary(props: { view: CreditReaderView }): ReactElement {

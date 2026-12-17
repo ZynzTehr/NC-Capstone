@@ -2,129 +2,32 @@
 // Consent-gated device choice, encrypted personal-device save, unlock preview, lock, stop,
 // delete-without-unlock, and shared-device flows (docs/third-build/PRIVATE-SAVE.md & PRIVACY.md).
 import { useState, type ReactElement, type RefObject } from 'react'
-import {
-  formatAmount,
-  isEmptySession,
-  toForecastInput,
-  toReturnValues,
-  type LocalDate,
-  type Session,
-} from '../../domain'
-import * as encryptedPlan from '../../app/private-save/encrypted-plan'
-import {
-  hasCryptoSupport,
-  MIN_PASSPHRASE_LENGTH,
-  type SaveError,
-  type VaultHandle,
-} from '../../app/private-save/encrypted-plan'
-import { bindPrivateSaveEngine, usePrivateSave } from '../../app/private-save/private-save-context'
-
-bindPrivateSaveEngine(encryptedPlan)
 import { useDraftHeld } from '../../app/memory'
+import * as encryptedPlan from '../../app/private-save/encrypted-plan'
+import { MIN_PASSPHRASE_LENGTH } from '../../app/private-save/encrypted-plan'
+import { bindPrivateSaveEngine, usePrivateSave } from '../../app/private-save/private-save-context'
 import { useSession } from '../../app/session-store'
 import { useNavigate } from '../../app/shell'
 import { GuideDialog } from '../../design/layout/guide-dialog'
 import modal from '../../design/layout/guide-dialog.module.css'
-import { GuideIcon } from '../../design/layout/guide-icons'
+import { isEmptySession, toForecastInput, toReturnValues } from '../../domain'
+import {
+  dialogTitleFor,
+  errorCopy,
+  type SaveDialogView,
+  type UnlockedPreview,
+  type UnlockState,
+} from './save-dialog-shared'
+import {
+  ConfirmDeleteView,
+  ConfirmSwitchSharedView,
+  ManageView,
+  PreviewRestoreView,
+  UnlockView,
+} from './save-manage-views'
+import { DeviceView, ExistsConflictView, OwnDeviceView, PassphraseView, SharedDeviceView } from './save-setup-views'
 
-type View =
-  | 'device'
-  | 'own'
-  | 'passphrase'
-  | 'existsConflict'
-  | 'manage'
-  | 'unlock'
-  | 'previewRestore'
-  | 'confirmDelete'
-  | 'shared'
-  | 'confirmSwitchShared'
-
-type UnlockState = 'prompt' | 'notFound' | 'unsupportedVersion' | 'malformed' | 'storageDenied'
-type UnlockedPreview = { session: Session; savedOn: LocalDate; handle: VaultHandle }
-
-const STAY_IN_MEMORY = ' Your work is still open in this tab — keep a paper copy instead.'
-const ERROR_COPY: Partial<Record<SaveError, string>> = {
-  noCrypto: `This browser does not support encrypted saving here.${STAY_IN_MEMORY}`,
-  quotaExceeded: `Browser storage is full, so your encrypted copy could not be saved.${STAY_IN_MEMORY}`,
-  storageDenied: `This browser blocked saving to local storage.${STAY_IN_MEMORY}`,
-  conflict: 'Another tab changed or deleted the saved copy in this browser. Your current plan is still open in memory.',
-  practiceBlocked: 'Practice examples stay in this tab only and are never saved to this browser.',
-}
-const errorCopy = (err: SaveError | null): string =>
-  (err !== null ? ERROR_COPY[err] : undefined) ?? `Your encrypted copy could not be saved right now.${STAY_IN_MEMORY}`
-
-function summarizePlan(session: Session): string[] {
-  const lines: string[] = []
-  if (session.plan !== null) lines.push(`Plan starts ${session.plan.start} (${session.plan.lengthDays} days)`)
-  if (session.snapshot !== null) {
-    lines.push(`Cash: ${formatAmount(session.snapshot.cash)} · Card: ${formatAmount(session.snapshot.card.amount)}`)
-  }
-  if (session.costs.length > 0) lines.push(`${session.costs.length} ${session.costs.length === 1 ? 'cost' : 'costs'}`)
-  const n = (session.income !== null ? 1 : 0) + (session.moreIncome?.length ?? 0)
-  if (n > 0) lines.push(`${n} expected pay`)
-  return lines.length > 0 ? lines : ['Started plan in memory']
-}
-
-function Row(props: { title: string; sub: string; onClick: () => void }): ReactElement {
-  return (
-    <button type="button" className={modal.row} onClick={props.onClick}>
-      <span>
-        <strong>{props.title}</strong>
-        <small>{props.sub}</small>
-      </span>
-      <GuideIcon name="next" size={20} />
-    </button>
-  )
-}
-
-function Btn(props: {
-  kind: 'primary' | 'outline' | 'linkBtn' | 'linkRow'
-  label: string
-  disabled?: boolean
-  arrow?: boolean
-  onClick: () => void
-}): ReactElement {
-  const cls =
-    props.kind === 'primary'
-      ? modal.primary
-      : props.kind === 'outline'
-        ? modal.outline
-        : props.kind === 'linkRow'
-          ? modal.linkRow
-          : modal.linkBtn
-  return (
-    <button type="button" className={cls} disabled={props.disabled} onClick={props.onClick}>
-      <span>{props.label}</span>
-      {props.arrow === true ? <GuideIcon name="next" size={18} /> : null}
-    </button>
-  )
-}
-
-function PassInput(props: {
-  id: string
-  label: string
-  autoComplete: 'new-password' | 'current-password'
-  value: string
-  disabled: boolean
-  onChange: (value: string) => void
-}): ReactElement {
-  return (
-    <div className={modal.field}>
-      <label htmlFor={props.id} className={modal.fieldLabel}>
-        {props.label}
-      </label>
-      <input
-        id={props.id}
-        type="password"
-        autoComplete={props.autoComplete}
-        className={modal.textInput}
-        value={props.value}
-        disabled={props.disabled}
-        onChange={(e) => props.onChange(e.target.value)}
-      />
-    </div>
-  )
-}
+bindPrivateSaveEngine(encryptedPlan)
 
 export function SaveOptionsDialog(props: {
   open: boolean
@@ -155,7 +58,7 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
   const navigate = useNavigate()
   const save = usePrivateSave()
 
-  const [view, setView] = useState<View>(() =>
+  const [view, setView] = useState<SaveDialogView>(() =>
     save.status !== 'memory'
       ? 'manage'
       : save.deviceChoice === 'shared'
@@ -185,7 +88,6 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
     setBusy(false)
     onClose()
   }
-
   const openPaper = (): void => {
     closeClean()
     navigate('week-sheet')
@@ -263,33 +165,11 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
     }
   }
 
-  const titles: Record<View, string> = {
-    device: 'Whose device is this?',
-    own: 'Save on this device?',
-    passphrase: 'Create a passphrase',
-    existsConflict: 'A saved plan is already here',
-    manage:
-      save.status === 'saving'
-        ? 'Saving…'
-        : save.status === 'synced'
-          ? 'Saved on this device'
-          : save.status === 'conflict'
-            ? 'Saved copy changed'
-            : save.status === 'failed'
-              ? 'Could not save on this device'
-              : 'Saving is off',
-    unlock: 'Open your saved plan',
-    previewRestore: 'Review your saved plan',
-    confirmDelete: 'Delete saved copy from this browser?',
-    shared: 'Shared or borrowed device',
-    confirmSwitchShared: 'Switch to a shared device?',
-  }
-
   return (
     <GuideDialog
       open
       dialogRef={dialogRef}
-      title={titles[view]}
+      title={dialogTitleFor(view, save.status)}
       titleId="save-options-title"
       onClose={closeClean}
       compact
@@ -299,492 +179,220 @@ function SaveOptionsOpen(props: { dialogRef: RefObject<HTMLDialogElement | null>
         {formError !== null ? <output className={modal.statusWarn}>{formError}</output> : null}
 
         {view === 'device' ? (
-          <>
-            <p className={modal.copy}>
-              Closing or reloading clears this tab. To come back after closing it, keep a copy first.
-            </p>
-            <div className={modal.choiceStack}>
-              <Btn
-                kind="primary"
-                label="My own phone or computer"
-                arrow
-                onClick={() => {
-                  save.chooseDevice('own')
-                  setConsent(false)
-                  setFormError(null)
-                  setNotice(null)
-                  setView('own')
-                }}
-              />
-              <Btn
-                kind="outline"
-                label="A shared or borrowed device"
-                arrow
-                onClick={() => {
-                  save.chooseDevice('shared')
-                  setFormError(null)
-                  setNotice(null)
-                  setView('shared')
-                }}
-              />
-            </div>
-            <div className={modal.actions}>
-              <Btn kind="linkRow" label="Keep working" arrow onClick={closeClean} />
-              {canPrint ? <Btn kind="linkRow" label="Keep a paper copy" arrow onClick={openPaper} /> : null}
-            </div>
-          </>
+          <DeviceView
+            canPrint={canPrint}
+            onChooseOwn={() => {
+              save.chooseDevice('own')
+              setConsent(false)
+              setFormError(null)
+              setNotice(null)
+              setView('own')
+            }}
+            onChooseShared={() => {
+              save.chooseDevice('shared')
+              setFormError(null)
+              setNotice(null)
+              setView('shared')
+            }}
+            onKeepWorking={closeClean}
+            onOpenPaper={openPaper}
+          />
         ) : null}
 
         {view === 'own' ? (
-          <>
-            {isPractice ? (
-              <p className={modal.note}>
-                Practice examples stay in this tab only and are never saved to this browser. Clear the example to save
-                your own plan, or unlock your saved plan below.
-              </p>
-            ) : !canSavePlan ? (
-              <p className={modal.copy}>Start your plan first to save a copy here, or look for a saved plan below.</p>
-            ) : (
-              <>
-                <p className={modal.copy}>
-                  This browser can keep an encrypted copy and update it after changes. You can turn saving off or delete
-                  it here anytime. Anyone with your passphrase and device, or looking at your unlocked screen, can read
-                  it. There is no reset if you forget the passphrase or clear browser data.
-                </p>
-                <p className={modal.note}>
-                  Saves plan dates, balances, bills, expected pay, withdrawals, hardship terms and checklist status.
-                  Excludes Wren chats, unfinished drafts, practice examples, camera scans and free-text notes.
-                </p>
-                {!hasCryptoSupport() ? (
-                  <output className={modal.statusWarn}>{errorCopy('noCrypto')}</output>
-                ) : (
-                  <>
-                    <label className={modal.checkRow}>
-                      <input
-                        type="checkbox"
-                        checked={consent}
-                        onChange={(e) => {
-                          setConsent(e.target.checked)
-                          setFormError(null)
-                        }}
-                      />
-                      <span>Save my plan in this browser on my own device.</span>
-                    </label>
-                    <div className={modal.actions}>
-                      <Btn
-                        kind="primary"
-                        label="Continue to passphrase"
-                        arrow
-                        disabled={!consent}
-                        onClick={() => {
-                          setPass('')
-                          setConfirmPass('')
-                          setFormError(null)
-                          setView('passphrase')
-                        }}
-                      />
-                      <Btn kind="linkBtn" label="Keep working without saving" onClick={closeClean} />
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-            <div className={modal.rows}>
-              <Row
-                title="Look for my saved plan on this device"
-                sub="Checks this browser only when pressed, then asks for your passphrase."
-                onClick={startLookup}
-              />
-              <Row
-                title="Delete saved copy from this browser"
-                sub="Works without unlocking. Removes only this site’s encrypted record."
-                onClick={() => {
-                  setFormError(null)
-                  setNotice(null)
-                  setView('confirmDelete')
-                }}
-              />
-            </div>
-            <div className={modal.actions}>
-              {canPrint ? <Btn kind="outline" label="Keep a paper copy" onClick={openPaper} /> : null}
-              <Btn
-                kind="linkBtn"
-                label="Change device choice"
-                onClick={() => {
-                  setConsent(false)
-                  setFormError(null)
-                  setView('device')
-                }}
-              />
-              {!canSavePlan ? <Btn kind="linkBtn" label="Keep working without saving" onClick={closeClean} /> : null}
-            </div>
-          </>
+          <OwnDeviceView
+            isPractice={isPractice}
+            canSavePlan={canSavePlan}
+            canPrint={canPrint}
+            consent={consent}
+            onChangeConsent={(checked) => {
+              setConsent(checked)
+              setFormError(null)
+            }}
+            onContinuePassphrase={() => {
+              setPass('')
+              setConfirmPass('')
+              setFormError(null)
+              setView('passphrase')
+            }}
+            onStartLookup={startLookup}
+            onRequestDelete={() => {
+              setFormError(null)
+              setNotice(null)
+              setView('confirmDelete')
+            }}
+            onOpenPaper={openPaper}
+            onChangeDevice={() => {
+              setConsent(false)
+              setFormError(null)
+              setView('device')
+            }}
+            onKeepWorking={closeClean}
+          />
         ) : null}
 
         {view === 'passphrase' ? (
-          <>
-            <p className={modal.copy}>
-              Choose a new passphrase (at least {MIN_PASSPHRASE_LENGTH} characters). Never use a login from another
-              account.
-            </p>
-            <PassInput
-              id="vault-pass"
-              label="New passphrase"
-              autoComplete="new-password"
-              value={pass}
-              disabled={busy}
-              onChange={(v) => {
-                setPass(v)
-                setFormError(null)
-              }}
-            />
-            <PassInput
-              id="vault-confirm"
-              label="Confirm passphrase"
-              autoComplete="new-password"
-              value={confirmPass}
-              disabled={busy}
-              onChange={(v) => {
-                setConfirmPass(v)
-                setFormError(null)
-              }}
-            />
-            <div className={modal.actions}>
-              <Btn
-                kind="primary"
-                label={busy ? 'Saving…' : 'Save my plan'}
-                disabled={busy}
-                onClick={() => void submitPass(false)}
-              />
-              <Btn kind="linkBtn" label="Keep working without saving" disabled={busy} onClick={closeClean} />
-            </div>
-          </>
+          <PassphraseView
+            pass={pass}
+            confirmPass={confirmPass}
+            busy={busy}
+            onChangePass={(v) => {
+              setPass(v)
+              setFormError(null)
+            }}
+            onChangeConfirm={(v) => {
+              setConfirmPass(v)
+              setFormError(null)
+            }}
+            onSubmit={() => void submitPass(false)}
+            onKeepWorking={closeClean}
+          />
         ) : null}
 
         {view === 'existsConflict' ? (
-          <>
-            <p className={modal.statusWarn}>
-              An encrypted plan is already stored in this browser. Nothing was overwritten.
-            </p>
-            <p className={modal.copy}>Unlock that saved plan first, or replace it with the plan open in this tab.</p>
-            <div className={modal.actions}>
-              <Btn
-                kind="primary"
-                label={busy ? 'Saving…' : 'Replace saved copy with this plan'}
-                disabled={busy}
-                onClick={() => void submitPass(true)}
-              />
-              <Btn
-                kind="outline"
-                label="Unlock the saved plan instead"
-                disabled={busy}
-                onClick={() => {
-                  setPass('')
-                  setConfirmPass('')
-                  setUnlockState('prompt')
-                  setView('unlock')
-                }}
-              />
-              <Btn kind="linkBtn" label="Keep working without saving" disabled={busy} onClick={closeClean} />
-            </div>
-          </>
+          <ExistsConflictView
+            busy={busy}
+            onReplace={() => void submitPass(true)}
+            onUnlockInstead={() => {
+              setPass('')
+              setConfirmPass('')
+              setUnlockState('prompt')
+              setView('unlock')
+            }}
+            onKeepWorking={closeClean}
+          />
         ) : null}
 
         {view === 'manage' ? (
-          <>
-            {save.status === 'saving' ? (
-              <output className={modal.note}>
-                Saving… Keep this tab open until your encrypted copy finishes updating.
-              </output>
-            ) : save.status === 'synced' ? (
-              <output className={modal.statusOk}>
-                {draftHeld
-                  ? 'Saved on this device · Unfinished edits in an open form are not saved yet.'
-                  : 'Saved on this device'}
-              </output>
-            ) : save.status === 'stopped' ? (
-              <output className={modal.note}>
-                Saving is off. Your plan stays in this tab only; closing clears this tab.
-                {save.earlierCopyRemains
-                  ? ' An earlier encrypted copy is still stored in this browser until you delete it.'
-                  : ''}
-              </output>
-            ) : (
-              <output className={modal.statusWarn}>
-                {errorCopy(save.status === 'conflict' ? 'conflict' : save.error)}
-              </output>
-            )}
-            <p className={modal.copy}>
-              {save.status === 'synced'
-                ? 'Closing this tab locks your saved copy. Next time, choose Open a saved plan and enter your passphrase. A browser can discard storage, so keep a paper copy too.'
-                : 'Your plan remains usable in memory in this tab.'}
-            </p>
-            <div className={modal.actions}>
-              {save.status === 'conflict' ? (
-                <Btn
-                  kind="primary"
-                  label={busy ? 'Saving…' : 'Replace saved copy with this plan'}
-                  disabled={busy}
-                  onClick={() => {
-                    setBusy(true)
-                    void save.replaceAfterConflict().then((res) => {
-                      setBusy(false)
-                      if (!res.ok) setFormError(errorCopy(res.error))
-                    })
-                  }}
-                />
-              ) : null}
-              {save.status === 'synced' || save.status === 'saving' ? (
-                <Btn
-                  kind="primary"
-                  label="Lock now"
-                  onClick={() => {
-                    save.lockNow()
-                    closeClean()
-                    navigate('start')
-                  }}
-                />
-              ) : null}
-              {save.status === 'synced' || save.status === 'saving' || save.status === 'conflict' ? (
-                <Btn kind="outline" label="Stop saving" onClick={save.stopSaving} />
-              ) : null}
-              {save.status === 'stopped' || save.status === 'failed' ? (
-                <Btn
-                  kind="primary"
-                  label="Save on this device"
-                  onClick={() => {
-                    setConsent(false)
-                    setFormError(null)
-                    setView('own')
-                  }}
-                />
-              ) : null}
-              <Btn
-                kind="outline"
-                label="Delete saved copy from this browser"
-                onClick={() => {
-                  setFormError(null)
-                  setView('confirmDelete')
-                }}
-              />
-              {canPrint ? <Btn kind="outline" label="Keep a paper copy" onClick={openPaper} /> : null}
-              <Btn
-                kind="linkBtn"
-                label="Switch to a shared device"
-                onClick={() => {
-                  setFormError(null)
-                  setView('confirmSwitchShared')
-                }}
-              />
-              <Btn kind="linkBtn" label="Keep working" onClick={closeClean} />
-            </div>
-          </>
+          <ManageView
+            save={save}
+            draftHeld={draftHeld}
+            busy={busy}
+            canPrint={canPrint}
+            onReplaceConflict={() => {
+              setBusy(true)
+              void save.replaceAfterConflict().then((res) => {
+                setBusy(false)
+                if (!res.ok) setFormError(errorCopy(res.error))
+              })
+            }}
+            onLockNow={() => {
+              save.lockNow()
+              closeClean()
+              navigate('start')
+            }}
+            onStartSave={() => {
+              setConsent(false)
+              setFormError(null)
+              setView('own')
+            }}
+            onRequestDelete={() => {
+              setFormError(null)
+              setView('confirmDelete')
+            }}
+            onOpenPaper={openPaper}
+            onRequestSwitchShared={() => {
+              setFormError(null)
+              setView('confirmSwitchShared')
+            }}
+            onKeepWorking={closeClean}
+          />
         ) : null}
 
         {view === 'unlock' ? (
-          unlockState === 'prompt' ? (
-            <>
-              <p className={modal.copy}>Enter your passphrase to preview your saved plan before opening.</p>
-              <PassInput
-                id="vault-unlock-pass"
-                label="Passphrase"
-                autoComplete="current-password"
-                value={pass}
-                disabled={busy}
-                onChange={(v) => {
-                  setPass(v)
-                  setFormError(null)
-                }}
-              />
-              <div className={modal.actions}>
-                <Btn
-                  kind="primary"
-                  label={busy ? 'Unlocking…' : 'Unlock saved plan'}
-                  disabled={busy}
-                  onClick={() => void submitUnlock()}
-                />
-                <Btn
-                  kind="linkBtn"
-                  label="Cancel"
-                  disabled={busy}
-                  onClick={() => {
-                    setPass('')
-                    setFormError(null)
-                    setView('own')
-                  }}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              {unlockState === 'notFound' ? (
-                <p className={modal.copy}>No saved plan was found in this browser.</p>
-              ) : (
-                <output className={modal.statusWarn}>
-                  {unlockState === 'unsupportedVersion'
-                    ? 'This saved copy uses a different version and cannot be opened here. Your current tab was not changed.'
-                    : unlockState === 'storageDenied'
-                      ? errorCopy('storageDenied')
-                      : 'The saved copy in this browser is damaged or too large to read. Your current tab was not changed.'}
-                </output>
-              )}
-              <div className={modal.actions}>
-                {unlockState === 'unsupportedVersion' || unlockState === 'malformed' ? (
-                  <Btn
-                    kind="outline"
-                    label="Delete saved copy from this browser"
-                    onClick={() => setView('confirmDelete')}
-                  />
-                ) : (
-                  <Btn
-                    kind="primary"
-                    label="Open from paper or a code"
-                    onClick={() => {
-                      closeClean()
-                      navigate('continue')
-                    }}
-                  />
-                )}
-                <Btn
-                  kind="linkBtn"
-                  label={unlockState === 'notFound' ? 'Back' : 'Keep working'}
-                  onClick={unlockState === 'notFound' ? () => setView('own') : closeClean}
-                />
-              </div>
-            </>
-          )
+          <UnlockView
+            unlockState={unlockState}
+            pass={pass}
+            busy={busy}
+            onChangePass={(v) => {
+              setPass(v)
+              setFormError(null)
+            }}
+            onSubmitUnlock={() => void submitUnlock()}
+            onCancelPrompt={() => {
+              setPass('')
+              setFormError(null)
+              setView('own')
+            }}
+            onRequestDelete={() => setView('confirmDelete')}
+            onOpenContinue={() => {
+              closeClean()
+              navigate('continue')
+            }}
+            onBackToOwn={() => setView('own')}
+            onKeepWorking={closeClean}
+          />
         ) : null}
 
         {view === 'previewRestore' && unlocked !== null ? (
-          <>
-            <div className={modal.previewBox}>
-              <strong>Saved on {unlocked.savedOn}</strong>
-              {summarizePlan(unlocked.session).map((line) => (
-                <span key={line}>{line}</span>
-              ))}
-            </div>
-            {hasWork ? (
-              <p className={modal.statusWarn}>
-                Opening this saved plan will replace the work currently open in this tab.
-              </p>
-            ) : null}
-            <label className={modal.checkRow}>
-              <input type="checkbox" checked={resumeAuto} onChange={(e) => setResumeAuto(e.target.checked)} />
-              <span>Keep updating my saved copy in this browser as I make changes.</span>
-            </label>
-            <div className={modal.actions}>
-              <Btn
-                kind="primary"
-                label="Open this plan"
-                onClick={() => {
-                  const target = toForecastInput(unlocked.session) !== null ? 'picture' : 'enter'
-                  save.confirmRestore(unlocked, resumeAuto)
-                  closeClean()
-                  navigate(target)
-                }}
-              />
-              <Btn kind="outline" label="Cancel" onClick={closeClean} />
-            </div>
-          </>
+          <PreviewRestoreView
+            unlocked={unlocked}
+            hasWork={hasWork}
+            resumeAuto={resumeAuto}
+            onChangeResumeAuto={setResumeAuto}
+            onConfirmRestore={() => {
+              const target = toForecastInput(unlocked.session) !== null ? 'picture' : 'enter'
+              save.confirmRestore(unlocked, resumeAuto)
+              closeClean()
+              navigate(target)
+            }}
+            onCancel={closeClean}
+          />
         ) : null}
 
         {view === 'confirmDelete' ? (
-          <>
-            <p className={modal.copy}>
-              This removes only this site’s encrypted plan from this browser. Your open tab stays untouched unless you
-              clear it too.
-            </p>
-            <div className={modal.actions}>
-              <Btn
-                kind="primary"
-                label="Delete saved copy now"
-                onClick={() => {
-                  setFormError(null)
-                  const res = save.deleteSavedCopy()
-                  if (res.ok) {
-                    setNotice('Saved copy deleted from this browser.')
-                    setView('own')
-                  } else {
-                    setFormError(
-                      'Could not delete the saved copy from this browser. Check your browser’s site data settings.',
-                    )
-                  }
-                }}
-              />
-              <Btn
-                kind="outline"
-                label="Cancel"
-                onClick={() => {
-                  setFormError(null)
-                  setView(save.status === 'synced' || save.status === 'stopped' ? 'manage' : 'own')
-                }}
-              />
-            </div>
-          </>
+          <ConfirmDeleteView
+            onConfirmDelete={() => {
+              setFormError(null)
+              const res = save.deleteSavedCopy()
+              if (res.ok) {
+                setNotice('Saved copy deleted from this browser.')
+                setView('own')
+              } else {
+                setFormError(
+                  'Could not delete the saved copy from this browser. Check your browser’s site data settings.',
+                )
+              }
+            }}
+            onCancel={() => {
+              setFormError(null)
+              setView(save.status === 'synced' || save.status === 'stopped' ? 'manage' : 'own')
+            }}
+          />
         ) : null}
 
         {view === 'shared' ? (
-          <>
-            <p className={modal.copy}>Closing this tab clears your work. Write down what you need or print a copy.</p>
-            <p className={modal.note}>
-              Shared mode never checks, opens, changes or deletes browser storage. Watch shared printers and collect
-              every page you print.
-            </p>
-            {canPrint || hasWork ? (
-              <div className={modal.choiceStack}>
-                {canPrint ? <Btn kind="primary" label="Keep a paper copy" arrow onClick={openPaper} /> : null}
-                {hasWork ? (
-                  <Btn
-                    kind="outline"
-                    label="Clear this tab"
-                    arrow
-                    onClick={() => {
-                      closeClean()
-                      navigate('clear')
-                    }}
-                  />
-                ) : null}
-              </div>
-            ) : null}
-            <div className={modal.actions}>
-              <Btn kind="linkRow" label="Change device choice" arrow onClick={() => setView('device')} />
-              <Btn kind="linkRow" label="Keep working" arrow onClick={closeClean} />
-            </div>
-          </>
+          <SharedDeviceView
+            canPrint={canPrint}
+            hasWork={hasWork}
+            onOpenPaper={openPaper}
+            onClearTab={() => {
+              closeClean()
+              navigate('clear')
+            }}
+            onChangeDevice={() => setView('device')}
+            onKeepWorking={closeClean}
+          />
         ) : null}
 
         {view === 'confirmSwitchShared' ? (
-          <>
-            <p className={modal.statusWarn}>
-              Switching clears your visible personal plan from this tab and locks access.
-            </p>
-            <p className={modal.copy}>Your encrypted copy stays locked in this browser unless you delete it below.</p>
-            <div className={modal.actions}>
-              <Btn
-                kind="primary"
-                label="Clear this tab and keep saved copy locked"
-                onClick={() => {
-                  save.switchToShared(false)
-                  closeClean()
-                  navigate('start')
-                }}
-              />
-              <Btn
-                kind="outline"
-                label="Delete saved copy and clear this tab"
-                onClick={() => {
-                  const res = save.switchToShared(true)
-                  if (res.ok) {
-                    closeClean()
-                    navigate('start')
-                  } else {
-                    setFormError('Could not delete the saved copy from this browser. Nothing was cleared yet.')
-                  }
-                }}
-              />
-              <Btn kind="linkBtn" label="Cancel" onClick={() => setView('manage')} />
-            </div>
-          </>
+          <ConfirmSwitchSharedView
+            onKeepLocked={() => {
+              save.switchToShared(false)
+              closeClean()
+              navigate('start')
+            }}
+            onDeleteAndClear={() => {
+              const res = save.switchToShared(true)
+              if (res.ok) {
+                closeClean()
+                navigate('start')
+              } else {
+                setFormError('Could not delete the saved copy from this browser. Nothing was cleared yet.')
+              }
+            }}
+            onCancel={() => setView('manage')}
+          />
         ) : null}
       </div>
     </GuideDialog>

@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react'
 import { exampleHeadingPrefix, exampleQuestionsHeading, type ExampleView } from '../../content/index'
 import { ExternalLink } from '../../design/primitives/external-link'
-import styles from './card-guide.module.css'
+import styles from './card-lessons.module.css'
 
 export function ExampleBlock(props: { example: ExampleView }): ReactElement {
   const { example } = props

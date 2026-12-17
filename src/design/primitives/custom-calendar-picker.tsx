@@ -1,7 +1,6 @@
 // src/design/primitives/custom-calendar-picker.tsx
-// Reusable modal date picker matching docs/third-build/controls/: readable trigger button with calendar glyph,
-// 44x44 day grid even at 320px, single-tab-stop arrow/Home/End/PageUp/PageDown navigation, bounded touch/pen month swipe,
-// optional "I'm not sure yet" choice, and plain typed ISO fallback. Dates stay pure LocalDate (YYYY-MM-DD).
+// Reusable modal date picker: readable trigger button with calendar glyph, 44x44 day grid,
+// keyboard navigation, bounded touch/pen month swipe, optional unsure choice, and typed ISO fallback.
 import {
   useCallback,
   useEffect,
@@ -16,83 +15,33 @@ import {
 import { addDays, daysBetween, isLocalDate, type LocalDate } from '../../domain'
 import { GuideIcon } from '../layout/guide-icons'
 import { isFullMotion } from '../layout/scene-transition'
-import { swipeDirection, useSwipe } from '../layout/use-swipe'
-import { play } from './motion/play'
+import { useSwipe } from '../layout/use-swipe'
+import {
+  clampLocalDate,
+  daysInMonth,
+  formatFullDateLabel,
+  formatMonthHeading,
+  formatReadableDate,
+  gridKeyOffset,
+  monthGridState,
+  shiftMonth,
+  swipeMonthDirection,
+  WEEKDAYS_SHORT,
+  weekdayOf,
+} from './calendar-grid-math'
 import styles from './custom-calendar-picker.module.css'
+import { play } from './motion/play'
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-] as const
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
-const WEEKDAYS_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const
-const WEEKDAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
-
-function partsOf(iso: LocalDate): { year: number; month: number; day: number } {
-  return {
-    year: Number(iso.slice(0, 4)),
-    month: Number(iso.slice(5, 7)),
-    day: Number(iso.slice(8, 10)),
-  }
+export {
+  clampLocalDate,
+  daysInMonth,
+  formatFullDateLabel,
+  formatMonthHeading,
+  formatReadableDate,
+  shiftMonth,
+  swipeMonthDirection,
+  weekdayOf,
 }
-
-function makeIso(year: number, month: number, day: number): LocalDate {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-}
-
-export function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate()
-}
-
-export function weekdayOf(iso: LocalDate): number {
-  const { year, month, day } = partsOf(iso)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
-}
-
-export function clampLocalDate(date: LocalDate, min?: LocalDate, max?: LocalDate): LocalDate {
-  if (min !== undefined && daysBetween(min, date) < 0) return min
-  if (max !== undefined && daysBetween(date, max) < 0) return max
-  return date
-}
-
-export function shiftMonth(iso: LocalDate, delta: number, min?: LocalDate, max?: LocalDate): LocalDate {
-  const { year, month, day } = partsOf(iso)
-  const total = year * 12 + (month - 1) + delta
-  const nextYear = Math.floor(total / 12)
-  const nextMonth = (total % 12) + 1
-  const clampedDay = Math.min(day, daysInMonth(nextYear, nextMonth))
-  return clampLocalDate(makeIso(nextYear, nextMonth, clampedDay), min, max)
-}
-
-export function formatReadableDate(iso: LocalDate): string {
-  const { year, month, day } = partsOf(iso)
-  return `${SHORT_MONTHS[month - 1] ?? ''} ${day}, ${year}`
-}
-
-export function formatFullDateLabel(iso: LocalDate): string {
-  const { year, month, day } = partsOf(iso)
-  const weekday = WEEKDAYS_FULL[weekdayOf(iso)] ?? ''
-  return `${weekday}, ${MONTHS[month - 1] ?? ''} ${day}, ${year}`
-}
-
-export function formatMonthHeading(iso: LocalDate): string {
-  const { year, month } = partsOf(iso)
-  return `${MONTHS[month - 1] ?? ''} ${year}`
-}
-
-/** Interprets a horizontal touch/pen swipe across the calendar grid: >= 48px horizontal, > 1.5x vertical. */
-export const swipeMonthDirection = swipeDirection
 
 export function CustomCalendarPicker(props: {
   id: string
@@ -169,18 +118,14 @@ export function CustomCalendarPicker(props: {
       if (event.target === dialog) closeAndReturn()
     }
     dialog.addEventListener('click', onBackdrop)
-    return () => {
-      dialog.removeEventListener('click', onBackdrop)
-    }
+    return () => dialog.removeEventListener('click', onBackdrop)
   }, [open, closeAndReturn])
 
   useEffect(() => {
     if (!open || typedOpen) return
-    const activeButton = daysNode?.querySelector<HTMLButtonElement>(`button[data-date="${cursor}"]`)
-    activeButton?.focus()
+    daysNode?.querySelector<HTMLButtonElement>(`button[data-date="${cursor}"]`)?.focus()
   }, [open, cursor, typedOpen, daysNode])
 
-  const { year, month } = partsOf(cursor)
   const monthKey = cursor.slice(0, 7)
 
   useLayoutEffect(() => {
@@ -206,27 +151,20 @@ export function CustomCalendarPicker(props: {
     }
   }, [open, monthKey])
 
-  const firstWeekday = weekdayOf(makeIso(year, month, 1))
-  const totalDays = daysInMonth(year, month)
-  const prevLastDay = makeIso(
-    month === 1 ? year - 1 : year,
-    month === 1 ? 12 : month - 1,
-    daysInMonth(month === 1 ? year - 1 : year, month === 1 ? 12 : month - 1),
-  )
-  const nextFirstDay = makeIso(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, 1)
-  const canGoEarlier = min === undefined || daysBetween(min, prevLastDay) >= 0
-  const canGoLater = max === undefined || daysBetween(nextFirstDay, max) >= 0
+  const grid = monthGridState(cursor, min, max)
+  const { cells, canGoEarlier, canGoLater } = grid
 
   const stepMonth = useCallback(
     (delta: -1 | 1): void => {
-      if (delta === -1 && !canGoEarlier) return
-      if (delta === 1 && !canGoLater) return
+      const bounds = monthGridState(cursor, min, max)
+      if (delta === -1 && !bounds.canGoEarlier) return
+      if (delta === 1 && !bounds.canGoLater) return
       monthDirRef.current = delta
       const next = shiftMonth(cursor, delta, min, max)
       setCursor(next)
       if (next.slice(0, 7) !== cursor.slice(0, 7)) setLiveMonth(formatMonthHeading(next))
     },
-    [canGoEarlier, canGoLater, cursor, max, min],
+    [cursor, max, min],
   )
 
   useSwipe(daysNode, open, stepMonth)
@@ -239,21 +177,7 @@ export function CustomCalendarPicker(props: {
       stepMonth(key === 'PageUp' ? -1 : 1)
       return
     }
-    const dayOfWeek = weekdayOf(cursor)
-    const offset =
-      key === 'ArrowLeft'
-        ? -1
-        : key === 'ArrowRight'
-          ? 1
-          : key === 'ArrowUp'
-            ? -7
-            : key === 'ArrowDown'
-              ? 7
-              : key === 'Home'
-                ? -dayOfWeek
-                : key === 'End'
-                  ? 6 - dayOfWeek
-                  : null
+    const offset = gridKeyOffset(key, cursor)
     if (offset === null) return
     event.preventDefault()
     const next = clampLocalDate(addDays(cursor, offset), min, max)
@@ -287,10 +211,6 @@ export function CustomCalendarPicker(props: {
     onChange(parsed)
     closeAndReturn()
   }
-
-  const cells: (LocalDate | null)[] = []
-  for (let i = 0; i < firstWeekday; i += 1) cells.push(null)
-  for (let d = 1; d <= totalDays; d += 1) cells.push(makeIso(year, month, d))
 
   return (
     <div className={className === undefined ? styles.field : `${styles.field} ${className}`}>
@@ -336,139 +256,137 @@ export function CustomCalendarPicker(props: {
         }}
       >
         {open ? (
-          <>
-            <div className={styles.inner}>
-              <div className={styles.top}>
-                <h2 id={titleId} className={styles.title}>
-                  {label}
-                </h2>
-                <button type="button" className={styles.iconBtn} aria-label="Close calendar" onClick={closeAndReturn}>
-                  <GuideIcon name="close" size={20} />
-                </button>
-              </div>
+          <div className={styles.inner}>
+            <div className={styles.top}>
+              <h2 id={titleId} className={styles.title}>
+                {label}
+              </h2>
+              <button type="button" className={styles.iconBtn} aria-label="Close calendar" onClick={closeAndReturn}>
+                <GuideIcon name="close" size={20} />
+              </button>
+            </div>
 
-              <div className={styles.monthBar}>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  disabled={!canGoEarlier}
-                  aria-label="Previous month"
-                  onClick={() => stepMonth(-1)}
-                >
-                  <GuideIcon name="prev" size={20} />
-                </button>
-                <strong className={styles.monthLabel}>{formatMonthHeading(cursor)}</strong>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  disabled={!canGoLater}
-                  aria-label="Next month"
-                  onClick={() => stepMonth(1)}
-                >
-                  <GuideIcon name="next" size={20} />
-                </button>
-              </div>
+            <div className={styles.monthBar}>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                disabled={!canGoEarlier}
+                aria-label="Previous month"
+                onClick={() => stepMonth(-1)}
+              >
+                <GuideIcon name="prev" size={20} />
+              </button>
+              <strong className={styles.monthLabel}>{formatMonthHeading(cursor)}</strong>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                disabled={!canGoLater}
+                aria-label="Next month"
+                onClick={() => stepMonth(1)}
+              >
+                <GuideIcon name="next" size={20} />
+              </button>
+            </div>
 
-              <div ref={setDaysNode} className={styles.days}>
-                <div className={styles.week} aria-hidden="true">
-                  {WEEKDAYS_SHORT.map((dayName) => (
-                    <span key={dayName} className={styles.weekday}>
-                      {dayName}
-                    </span>
-                  ))}
-                </div>
-                <div ref={weekGridRef} className={styles.week}>
-                  {cells.map((cellDate, index) => {
-                    if (cellDate === null) return <span key={`pad-${index}`} className={styles.pad} />
-                    const outOfRange =
-                      (min !== undefined && daysBetween(min, cellDate) < 0) ||
-                      (max !== undefined && daysBetween(cellDate, max) < 0)
-                    const isSelected = value === cellDate
-                    const isFocused = cursor === cellDate
-                    return (
-                      <button
-                        key={cellDate}
-                        type="button"
-                        data-date={cellDate}
-                        disabled={outOfRange}
-                        tabIndex={isFocused ? 0 : -1}
-                        aria-label={formatFullDateLabel(cellDate)}
-                        aria-pressed={isSelected}
-                        className={isSelected ? `${styles.dayBtn} ${styles.daySelected}` : styles.dayBtn}
-                        onKeyDown={onGridKeyDown}
-                        onClick={() => {
-                          onChange(cellDate)
-                          closeAndReturn()
-                        }}
-                      >
-                        {Number(cellDate.slice(8, 10))}
-                      </button>
-                    )
-                  })}
-                </div>
+            <div ref={setDaysNode} className={styles.days}>
+              <div className={styles.week} aria-hidden="true">
+                {WEEKDAYS_SHORT.map((dayName) => (
+                  <span key={dayName} className={styles.weekday}>
+                    {dayName}
+                  </span>
+                ))}
               </div>
+              <div ref={weekGridRef} className={styles.week}>
+                {cells.map((cellDate, index) => {
+                  if (cellDate === null) return <span key={`pad-${index}`} className={styles.pad} />
+                  const outOfRange =
+                    (min !== undefined && daysBetween(min, cellDate) < 0) ||
+                    (max !== undefined && daysBetween(cellDate, max) < 0)
+                  const isSelected = value === cellDate
+                  const isFocused = cursor === cellDate
+                  return (
+                    <button
+                      key={cellDate}
+                      type="button"
+                      data-date={cellDate}
+                      disabled={outOfRange}
+                      tabIndex={isFocused ? 0 : -1}
+                      aria-label={formatFullDateLabel(cellDate)}
+                      aria-pressed={isSelected}
+                      className={isSelected ? `${styles.dayBtn} ${styles.daySelected}` : styles.dayBtn}
+                      onKeyDown={onGridKeyDown}
+                      onClick={() => {
+                        onChange(cellDate)
+                        closeAndReturn()
+                      }}
+                    >
+                      {Number(cellDate.slice(8, 10))}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
 
-              <div className={styles.footActions}>
-                {allowUnsure ? (
-                  <button
-                    type="button"
-                    className={styles.linkBtn}
-                    onClick={() => {
-                      onChange(null)
-                      closeAndReturn()
-                    }}
-                  >
-                    {unsureLabel}
-                  </button>
-                ) : null}
+            <div className={styles.footActions}>
+              {allowUnsure ? (
                 <button
                   type="button"
                   className={styles.linkBtn}
-                  aria-expanded={typedOpen}
-                  onClick={() => setTypedOpen((now) => !now)}
+                  onClick={() => {
+                    onChange(null)
+                    closeAndReturn()
+                  }}
                 >
-                  {typedOpen ? 'Hide typed date' : 'Type a date instead'}
+                  {unsureLabel}
                 </button>
-                <button type="button" className={styles.linkBtn} onClick={closeAndReturn}>
-                  Cancel
-                </button>
-              </div>
-
-              {typedOpen ? (
-                <div className={styles.typedBox}>
-                  <label htmlFor={`${id}-typed`} className={styles.typedLabel}>
-                    Date (YYYY-MM-DD)
-                  </label>
-                  <div className={styles.typedRow}>
-                    <input
-                      id={`${id}-typed`}
-                      type="text"
-                      inputMode="numeric"
-                      className={styles.typedInput}
-                      value={typedText}
-                      placeholder="2026-12-18"
-                      aria-describedby={typedError === '' ? undefined : `${id}-typed-error`}
-                      onChange={(event) => {
-                        setTypedText(event.target.value)
-                        setTypedError('')
-                      }}
-                    />
-                    <button type="button" className={styles.applyBtn} onClick={applyTyped}>
-                      Use date
-                    </button>
-                  </div>
-                  {typedError === '' ? null : (
-                    <output id={`${id}-typed-error`} className={styles.typedError}>
-                      {typedError}
-                    </output>
-                  )}
-                </div>
               ) : null}
-              <output className={styles.srOnly} aria-live="polite">
-                {liveMonth}
-              </output>
+              <button
+                type="button"
+                className={styles.linkBtn}
+                aria-expanded={typedOpen}
+                onClick={() => setTypedOpen((now) => !now)}
+              >
+                {typedOpen ? 'Hide typed date' : 'Type a date instead'}
+              </button>
+              <button type="button" className={styles.linkBtn} onClick={closeAndReturn}>
+                Cancel
+              </button>
             </div>
-          </>
+
+            {typedOpen ? (
+              <div className={styles.typedBox}>
+                <label htmlFor={`${id}-typed`} className={styles.typedLabel}>
+                  Date (YYYY-MM-DD)
+                </label>
+                <div className={styles.typedRow}>
+                  <input
+                    id={`${id}-typed`}
+                    type="text"
+                    inputMode="numeric"
+                    className={styles.typedInput}
+                    value={typedText}
+                    placeholder="2026-12-18"
+                    aria-describedby={typedError === '' ? undefined : `${id}-typed-error`}
+                    onChange={(event) => {
+                      setTypedText(event.target.value)
+                      setTypedError('')
+                    }}
+                  />
+                  <button type="button" className={styles.applyBtn} onClick={applyTyped}>
+                    Use date
+                  </button>
+                </div>
+                {typedError === '' ? null : (
+                  <output id={`${id}-typed-error`} className={styles.typedError}>
+                    {typedError}
+                  </output>
+                )}
+              </div>
+            ) : null}
+            <output className={styles.srOnly} aria-live="polite">
+              {liveMonth}
+            </output>
+          </div>
         ) : null}
       </dialog>
     </div>

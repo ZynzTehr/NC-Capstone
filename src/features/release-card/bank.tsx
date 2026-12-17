@@ -9,6 +9,7 @@ import { useGuideChrome } from '../../design/layout/guide-chrome'
 import { GuideHeader } from '../../design/layout/guide-header'
 import { GuideIcon } from '../../design/layout/guide-icons'
 import { GuideSpread } from '../../design/layout/guide-spread'
+import spreadShell from '../../design/layout/guide-spread-shell.module.css'
 import spread from '../../design/layout/guide-spread.module.css'
 import { Lightroom } from '../../design/layout/lightroom'
 import { TopicObject } from '../../design/layout/topic-object'
@@ -18,7 +19,8 @@ import { SourceIndex } from '../../design/primitives/source-index'
 import { ScreenHeading } from '../../app/screen-heading'
 import { useNavigate } from '../../app/shell'
 import { todayLocal } from '../../app/today'
-import styles from './card-guide.module.css'
+import bankStyles from './bank.module.css'
+import styles from './card-lessons.module.css'
 
 const BANK_CHECKLIST: readonly { id: string; title: string; question: string }[] = [
   { id: 'monthly', title: 'Monthly fee', question: 'What do I pay each month? Is there a way to avoid that fee?' },
@@ -79,27 +81,32 @@ export function Bank(): ReactElement {
   }
 
   const checklistAside = (
-    <div className={`${styles.bankSheet} surface-paper`}>
-      <GuideArt name="clip" className={styles.sheetClip} />
-      <div className={styles.sheetInner}>
+    <div className={`${bankStyles.bankSheet} surface-paper`}>
+      <GuideArt name="clip" className={bankStyles.sheetClip} />
+      <div className={bankStyles.sheetInner}>
         <h2 className={styles.subHeading}>At the bank</h2>
         <p className={styles.copy}>Check off each question as you ask it.</p>
         {BANK_CHECKLIST.map((item) => {
           const isOn = checked[item.id] === true
           const inputId = `bank-chk-${item.id}`
           return (
-            <label key={item.id} htmlFor={inputId} className={styles.bankCheckRow}>
+            <label key={item.id} htmlFor={inputId} className={bankStyles.bankCheckRow}>
               <input
                 id={inputId}
                 type="checkbox"
                 checked={isOn}
-                className={styles.srCheck}
+                className={bankStyles.srCheck}
                 onChange={() => setChecked((prev) => ({ ...prev, [item.id]: !isOn }))}
               />
-              <span className={isOn ? `${styles.checkBox} ${styles.checkBoxOn}` : styles.checkBox} aria-hidden="true">
+              <span
+                className={isOn ? `${bankStyles.checkBox} ${bankStyles.checkBoxOn}` : bankStyles.checkBox}
+                aria-hidden="true"
+              >
                 {isOn ? <GuideIcon name="check" size={14} /> : null}
               </span>
-              <span className={isOn ? `${styles.bankCheckText} ${styles.bankCheckDone}` : styles.bankCheckText}>
+              <span
+                className={isOn ? `${bankStyles.bankCheckText} ${bankStyles.bankCheckDone}` : bankStyles.bankCheckText}
+              >
                 <strong>{item.title}</strong>
                 <span>{item.question}</span>
               </span>
@@ -108,7 +115,7 @@ export function Bank(): ReactElement {
         })}
         <button
           type="button"
-          className={styles.printLink}
+          className={bankStyles.printLink}
           onClick={() => navigate('sheet', { sheet: { kind: 'cardGuide', ref: 'bank' } })}
         >
           <GuideIcon name="print" size={18} />
@@ -119,14 +126,14 @@ export function Bank(): ReactElement {
   )
 
   return (
-    <div className={spread.spread}>
-      <div className={`${spread.paperLayer} surface-paper`} aria-hidden="true" />
+    <div className={spreadShell.spread}>
+      <div className={`${spreadShell.paperLayer} surface-paper`} aria-hidden="true" />
 
-      <div className={spread.headerCell}>
+      <div className={spreadShell.headerCell}>
         <GuideHeader variant="paper" showAllTopics askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <main id="main" className={spread.mainCell}>
+      <main id="main" className={spreadShell.mainCell}>
         <Eyebrow />
         <div className={spread.subBar}>
           <button type="button" className={spread.backLink} onClick={() => navigate('card-guide')}>
@@ -150,21 +157,23 @@ export function Bank(): ReactElement {
 
         {guide.warning === null ? null : <p className={styles.warning}>{guide.warning}</p>}
 
-        <section className={`${styles.quizCard} surface-yellow`} aria-labelledby="bank-quiz-heading">
-          <GuideArt name="sprout" className={styles.sproutArt} />
-          <div className={styles.quizInner}>
-            <h2 id="bank-quiz-heading" className={styles.subHeading}>
+        <section className={`${bankStyles.quizCard} surface-yellow`} aria-labelledby="bank-quiz-heading">
+          <GuideArt name="sprout" className={bankStyles.sproutArt} />
+          <div className={bankStyles.quizInner}>
+            <h2 id="bank-quiz-heading" className={`${styles.subHeading} ${bankStyles.quizHeading}`}>
               Compare the cost
             </h2>
             <p className={styles.copy}>
               One account charges $5 every month. Another charges $2 each time you use an ATM. Which costs less for four
               withdrawals a month?
             </p>
-            <div className={styles.quizBtns}>
+            <div className={bankStyles.quizBtns}>
               <button
                 type="button"
                 aria-pressed={quizPick === 'monthly'}
-                className={quizPick === 'monthly' ? `${styles.quizBtn} ${styles.quizBtnOn}` : styles.quizBtn}
+                className={
+                  quizPick === 'monthly' ? `${bankStyles.quizBtn} ${bankStyles.quizBtnOn}` : bankStyles.quizBtn
+                }
                 onClick={() => setQuizPick('monthly')}
               >
                 $5 monthly
@@ -172,7 +181,7 @@ export function Bank(): ReactElement {
               <button
                 type="button"
                 aria-pressed={quizPick === 'perUse'}
-                className={quizPick === 'perUse' ? `${styles.quizBtn} ${styles.quizBtnOn}` : styles.quizBtn}
+                className={quizPick === 'perUse' ? `${bankStyles.quizBtn} ${bankStyles.quizBtnOn}` : bankStyles.quizBtn}
                 onClick={() => setQuizPick('perUse')}
               >
                 $2 per use
@@ -180,12 +189,12 @@ export function Bank(): ReactElement {
             </div>
             <output aria-live="polite">
               {quizPick === 'monthly' ? (
-                <p key="monthly" className={styles.quizFeedback}>
+                <p key="monthly" className={bankStyles.quizFeedback}>
                   Right — $5 monthly costs less than 4 × $2 ($8). If you only withdraw twice ($4), per-use costs less.
                   Practice only — nothing is added to your plan.
                 </p>
               ) : quizPick === 'perUse' ? (
-                <p key="perUse" className={styles.quizFeedback}>
+                <p key="perUse" className={bankStyles.quizFeedback}>
                   Four withdrawals at $2 each comes to $8 — $3 more than the $5 monthly fee. Count how often you’ll
                   actually pull cash before picking.
                 </p>
@@ -247,7 +256,7 @@ export function Bank(): ReactElement {
       </main>
 
       <aside
-        className={`${spread.sceneCell} ${styles.bankAside}`}
+        className={`${spreadShell.sceneCell} ${bankStyles.bankAside}`}
         aria-label="Questions to ask at the bank"
         data-side-column=""
       >

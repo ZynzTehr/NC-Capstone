@@ -22,7 +22,7 @@ import { ScreenHeading } from '../../app/screen-heading'
 import { useNavigate } from '../../app/shell'
 import { todayLocal } from '../../app/today'
 import { clampStep, doneLine, footerFor, nextPosition, previousPosition, stepLabel } from './credit-steps'
-import styles from './credit.module.css'
+import styles from './credit-route.module.css'
 import { Glossary } from './glossary'
 import { Reader } from './reader'
 

@@ -1,123 +1,5 @@
 /* src/design/layout/guide-dialog.module.css */
-/* Shared third-build cream paper modal shell, buttons, and inputs. */
-.dialog {
-  position: fixed;
-  margin: auto;
-  width: min(94vw, 31.75rem);
-  max-height: min(90dvh, calc(100dvh - 2rem));
-  padding: 0;
-  border: 0;
-  border-radius: 0.5625rem;
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background-color: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--g-shadow-modal);
-  font-family: var(--font);
-}
-
-.dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-.wide {
-  width: min(94vw, 34rem);
-}
-
-.compact {
-  width: min(92vw, 28.4375rem);
-  border-radius: 0.875rem;
-}
-
-.dialog::backdrop {
-  background: var(--backdrop);
-  backdrop-filter: blur(4px);
-}
-
-.compact::backdrop {
-  backdrop-filter: none;
-}
-
-.head {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: clamp(1.125rem, 4vw, 1.875rem) clamp(1.125rem, 4vw, 1.875rem) 0.25rem;
-}
-
-.compact .head {
-  padding: 1.5rem 1.5rem 0.25rem;
-}
-
-.body {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding: 0.25rem clamp(1.125rem, 4vw, 1.875rem) clamp(1.125rem, 4vw, 1.875rem);
-}
-
-.body::-webkit-scrollbar {
-  display: none;
-}
-
-.compact .body {
-  padding: 0.25rem 1.5rem 1.5rem;
-}
-
-.title {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(1.625rem, 5vw, 2.25rem);
-  font-weight: 560;
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-}
-
-.closeBtn {
-  flex: none;
-  justify-content: center;
-  width: var(--control);
-  height: var(--control);
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
-}
-
-.closeBtn:hover {
-  background: var(--hover-tint);
-}
-
-.wrenInline {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: var(--control);
-  margin: -0.125rem 0 0.5rem;
-  padding: 0.125rem 0.25rem 0.125rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.wrenInline:hover {
-  color: var(--primary);
-}
-
+/* Shared modal body stacks, row buttons, action buttons, status banners, and form inputs. */
 .supportBtn {
   display: inline-flex;
   align-items: center;
@@ -136,12 +18,6 @@
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-.wrenBird {
-  width: 2.1875rem;
-  height: 2.1875rem;
-  display: block;
 }
 
 .stack {
@@ -229,6 +105,11 @@
 
 .primary:hover {
   background: var(--primary);
+}
+
+.primary:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 .outline {
@@ -348,11 +229,6 @@
   color: var(--ink);
 }
 
-.primary:disabled {
-  opacity: 0.52;
-  cursor: not-allowed;
-}
-
 .statusOk {
   display: block;
   margin: 0;
@@ -436,33 +312,4 @@
   border-radius: 0.4375rem;
   font-size: 0.9375rem;
   line-height: 1.4;
-}
-
-.discardBox {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  margin-bottom: 0.875rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--g-late-edge);
-  border-radius: 0.4375rem;
-  background: var(--g-late-bg);
-  color: var(--g-late-ink);
-}
-
-.discardTitle {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-
-@media screen and (prefers-reduced-motion: no-preference) {
-  :root[data-motion='full'] .wrenBird {
-    transform-origin: 50% 90%;
-    transition: transform 220ms ease-out;
-  }
-
-  :root[data-motion='full'] button:is(:hover, :focus-visible) .wrenBird {
-    transform: rotate(-8deg) translateY(-1px);
-  }
 }

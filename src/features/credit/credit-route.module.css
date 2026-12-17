@@ -1,0 +1,289 @@
+/* src/features/credit/credit-route.module.css */
+/* Step-by-step credit route, report reader, and credit-word glossary styles. */
+.lead {
+  max-width: 58ch;
+  margin: 0 0 0.875rem;
+  font-size: 1.0625rem;
+  line-height: 1.44;
+  color: var(--ink);
+}
+
+.muted,
+.checked,
+.sideNote,
+.keep,
+.letterheadNote,
+.markNote,
+.fictionalLine,
+.partNote {
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+}
+
+.warning,
+.caution {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--pencil);
+  background: var(--gold-note);
+  font-weight: 600;
+}
+
+.card,
+.sample {
+  padding: 1.25rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
+  background: var(--paper-pure);
+  box-shadow: var(--g-shadow-paper);
+  margin-bottom: 1.25rem;
+}
+
+.stepLine {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ochre);
+}
+
+.routeTitle,
+.stepHeading,
+.subHeading,
+.asideHeading,
+.sampleHeading {
+  margin: 0 0 0.5rem;
+  font-family: var(--serif);
+  color: var(--ink);
+}
+
+.bar {
+  display: flex;
+  gap: 0.375rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.segment,
+.segmentOn {
+  flex: 1 1 0;
+  height: 0.3125rem;
+  border-radius: 999px;
+}
+
+.segment {
+  background: var(--g-line-soft);
+}
+
+.segmentOn {
+  background: var(--ink);
+}
+
+.box {
+  margin: 1rem 0;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--g-line);
+  border-left: 4px solid var(--gold);
+  background: var(--paper);
+}
+
+.boxLabel {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ochre);
+}
+
+.agency {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.what {
+  margin: 0 0 0.75rem;
+}
+
+.sideways,
+.side,
+.cardFoot {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--g-line-soft);
+}
+
+.prompt,
+.lookLabel {
+  font-weight: 700;
+}
+
+.buttons,
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--control);
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.stops {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.stop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--control);
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--g-line-soft);
+  border-radius: 0.375rem;
+  background: var(--paper-pure);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 600;
+}
+
+.stop[aria-current='step'] {
+  border-color: var(--ink);
+  background: var(--gold-note);
+}
+
+.stopNumber {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.points,
+.recap {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.ledger {
+  margin: 0.5rem 0 1rem;
+  padding: 0.625rem 0.75rem 0.625rem 1.5rem;
+  border: 1px solid var(--g-line-soft);
+  border-radius: 0.25rem;
+  background: var(--paper);
+}
+
+.letterhead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.part {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--g-line-soft);
+}
+
+.partHeading {
+  margin: 0 0 0.5rem;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.marked {
+  font-weight: 700;
+}
+
+.mark {
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.2rem;
+  background: var(--gold-soft);
+}
+
+.words {
+  margin: 0 0 1rem;
+}
+
+.word {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--g-line-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.5rem;
+}
+
+.word dt {
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.wordMark {
+  margin: 0;
+}
+
+.wordMeaning {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.fold {
+  border-top: 1px solid var(--g-line-soft);
+  border-bottom: 1px solid var(--g-line-soft);
+  margin: 0.875rem 0;
+  padding: 0.375rem 0;
+}
+
+.fold summary {
+  min-height: var(--control);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+@media screen and (max-width: 21em) {
+  .card,
+  .sample,
+  .box {
+    padding-inline: 0.5rem;
+  }
+}

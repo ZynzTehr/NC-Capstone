@@ -11,12 +11,8 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react'
-import { creditReader } from '../../content/credit'
-import { toForecastInput, toReturnValues } from '../../domain'
-import { useGuideChrome } from '../../design/layout/guide-chrome'
-import { useMotionLevel } from '../../design/primitives/motion/motion-provider'
-import { holdsWork } from '../../app/clear-work'
 import { canContinue } from '../../app/can-continue'
+import { holdsWork } from '../../app/clear-work'
 import {
   useCardBill,
   useContinueDraft,
@@ -26,58 +22,36 @@ import {
   useUpdateDraft,
   useWrenHolder,
 } from '../../app/memory'
-import type { ScreenId } from '../../app/screen-ids'
 import { screens } from '../../app/screens'
 import { useNavigate, useScreen } from '../../app/shell'
 import { todayLocal } from '../../app/today'
-import { findTarget } from './dom'
-import { entryById, targetFor } from './knowledge'
-import { answerFor } from './match'
-import {
-  buildUncertainClarification,
-  evaluatePayDelayForWren,
-  evaluatePurchaseForWren,
-  matchLocalClarification,
-  type ClarifyChoice,
-} from './plan-queries'
-import { replyFor, replyForChip, type Facts } from './reply'
-import { Spotlight } from './spotlight'
-import type { TargetId, WrenScreen } from '../../design/primitives/targets'
-import type { Pose } from '../../design/primitives/wren-avatar'
 import type { Hop, Reply, Turn, WordRequest, WrenState } from '../../app/wren-holder'
-import { WrenPanel } from './wren-panel'
+import { creditReader } from '../../content/credit'
+import { useGuideChrome } from '../../design/layout/guide-chrome'
+import { useMotionLevel } from '../../design/primitives/motion/motion-provider'
+import type { WrenScreen } from '../../design/primitives/targets'
+import type { Pose } from '../../design/primitives/wren-avatar'
+import { toReturnValues } from '../../domain'
+import { findTarget } from './dom'
+import { entryById } from './knowledge'
+import type { ClarifyChoice } from './plan-queries'
+import { replyForChip, type Facts } from './reply'
+import { Spotlight } from './spotlight'
 import type { Inside } from './wren'
-
-const LOOK_MS = 550
-const MOOD_MS = 2500
-const ARRIVAL_FRAMES = 8
-
-type Mood = 'glad' | 'unsure' | 'pointing' | 'thinking' | null
-type Spot = { key: number; target: TargetId; callout: string }
-
-const titleOf = (to: ScreenId): string => screens[to]?.title ?? to
-
-function moodOf(reply: Reply): Mood {
-  if (reply.kind === 'refusal' || reply.kind === 'none') return 'unsure'
-  if (reply.kind === 'clarify') return 'thinking'
-  if (reply.kind === 'local') return 'glad'
-  return reply.point?.kind === 'here' || reply.point?.kind === 'hop' ? 'pointing' : 'glad'
-}
-
-function calloutOf(reply: Reply): string | null {
-  if (reply.kind === 'entry') return entryById(reply.id)?.callout ?? null
-  if (reply.kind === 'refusal' && reply.id === 'OO3') return entryById('W67')?.callout ?? null
-  return null
-}
-
-function arrivalTargetOf(reply: Reply, to: ScreenId): TargetId | null {
-  if (reply.kind === 'entry') {
-    const entry = entryById(reply.id)
-    return entry === undefined ? null : targetFor(entry, to)
-  }
-  if (reply.kind === 'refusal' && reply.id === 'OO3' && to === 'credit') return 'credit-questions'
-  return null
-}
+import { WrenPanel } from './wren-panel'
+import {
+  ARRIVAL_FRAMES,
+  arrivalTargetOf,
+  calloutOf,
+  LOOK_MS,
+  MOOD_MS,
+  moodOf,
+  resolveAskReply,
+  resolveClarifyReply,
+  titleOf,
+  type Mood,
+  type Spot,
+} from './wren-runtime-helpers'
 
 export type WrenRuntimeProps = {
   inside?: Inside
@@ -213,11 +187,8 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
     pendingArrival.current = null
     const arrived = holder.enter(screen)
     if (arrived !== null) {
-      if (holder.isScreenReady(screen)) {
-        arrive(arrived)
-      } else {
-        pendingArrival.current = arrived
-      }
+      if (holder.isScreenReady(screen)) arrive(arrived)
+      else pendingArrival.current = arrived
     }
     return holder.onScreenReady((ready) => {
       const hop = pendingArrival.current
@@ -236,7 +207,6 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
   }, [state.drops, cancelAll])
   useEffect(() => cancelAll, [cancelAll])
 
-  // Focus heading whenever the panel transitions from closed -> open.
   const wasOpen = useRef(state.open)
   useLayoutEffect(() => {
     if (state.open && !wasOpen.current && focusNext.current === null) focusNext.current = 'heading'
@@ -253,9 +223,7 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
       if (back !== null) {
         back()
         if (document.activeElement === document.body || document.activeElement === null) focusOpener()
-      } else {
-        focusOpener()
-      }
+      } else focusOpener()
     } else if (typeof next === 'number' && state.open && spot === null) {
       const button = document.querySelector(`[data-show="${next}"]`)
       if (button instanceof HTMLElement) button.focus()
@@ -349,68 +317,27 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
   }, [inside, holder, handleWordRequest])
 
   const onAsk = (text: string): void => {
-    const prevReply = state.log.at(-1)?.reply
-    const priorCents = prevReply !== undefined && prevReply.kind === 'local' ? (prevReply.priceCents ?? null) : null
-    const local = inside === undefined ? matchLocalClarification(text, memory.session, priorCents) : null
-    if (local !== null) {
-      answer(text, local, false)
-      return
-    }
-    const matched = replyFor(answerFor(text, screen), screen, facts)
-    if (matched.kind === 'none' && inside === undefined) {
-      let streak = 0
-      for (let i = state.log.length - 1; i >= 0; i -= 1) {
-        const rep = state.log[i]?.reply
-        if (rep?.kind === 'none' || (rep?.kind === 'clarify' && rep.uncertain === true)) streak += 1
-        else break
-      }
-      answer(text, buildUncertainClarification(streak, toForecastInput(memory.session) !== null), false)
-      return
-    }
-    answer(text, matched, false)
+    answer(text, resolveAskReply(text, screen, inside !== undefined, memory.session, state.log, facts), false)
   }
 
   const onClarifyChoice = (choice: ClarifyChoice): void => {
-    if (choice.action.kind === 'tryPrice') {
-      answer(choice.label, evaluatePurchaseForWren(memory.session, choice.action.cents), false)
-      return
-    }
-    if (choice.action.kind === 'tryPayDelay') {
-      answer(choice.label, evaluatePayDelayForWren(memory.session, choice.action.days), false)
-      return
-    }
-    if (choice.action.kind === 'navigate') {
+    const localReply = resolveClarifyReply(choice, memory.session)
+    if (localReply !== null) {
+      answer(choice.label, localReply, false)
+    } else if (choice.action.kind === 'navigate') {
       closeQuiet()
       navigate(choice.action.to, choice.action.subject)
-      return
-    }
-    if (choice.action.kind === 'openHumanHelp') {
+    } else if (choice.action.kind === 'openHumanHelp') {
       closeQuiet()
       chrome.openHumanHelp()
-      return
     }
-    answer(
-      choice.label,
-      {
-        kind: 'local',
-        heading: 'Tell me what to check',
-        lines: ['Type a question or dollar amount below, like “$12 today”. Your plan stays unchanged.'],
-      },
-      false,
-    )
   }
 
-  const onChip = (id: string): void => {
+  const pickEntry = (id: string, word: boolean): void => {
     const entry = entryById(id)
     if (entry === undefined) return
     focusNext.current = 'heading'
-    answer(entry.chip, replyForChip(id, screen, facts), false)
-  }
-  const onWord = (id: string): void => {
-    const entry = entryById(id)
-    if (entry === undefined) return
-    focusNext.current = 'heading'
-    answer(entry.chip, replyForChip(id, screen, facts), true)
+    answer(entry.chip, replyForChip(id, screen, facts), word)
   }
   const onShow = (turn: Turn): void => {
     const { reply } = turn
@@ -452,8 +379,8 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
           titleOf={titleOf}
           onClose={close}
           onAsk={onAsk}
-          onChip={onChip}
-          onWord={onWord}
+          onChip={(id) => pickEntry(id, false)}
+          onWord={(id) => pickEntry(id, true)}
           onClarifyChoice={onClarifyChoice}
           onShow={onShow}
           onTake={onTake}

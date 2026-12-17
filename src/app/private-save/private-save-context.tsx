@@ -14,103 +14,29 @@ import {
   type ReactNode,
 } from 'react'
 import { isEmptySession } from '../../domain/session'
-import type { LocalDate, Session } from '../../domain/types'
+import type { Session } from '../../domain/types'
 import { useDraftHeld, useDropEntryDraft } from '../memory'
 import { useLatestSession, useSessionRead } from '../session-context'
 import { todayLocal } from '../today'
 import type {
-  DeleteCapability,
   DeleteResult,
   InspectResult,
-  ReadCapability,
   SaveError,
-  SaveResult,
   UnlockResult,
-  VaultCapability,
   VaultHandle,
   WriteCapability,
 } from './encrypted-plan'
+import {
+  bindPrivateSaveEngine,
+  DEFAULT_CONTROLLER,
+  getPrivateSaveEngine,
+  type DeviceChoice,
+  type PrivateSaveController,
+  type PrivateSaveEngine,
+  type SaveStatus,
+} from './private-save-types'
 
-export type PrivateSaveEngine = {
-  advanceGeneration: () => number
-  issueReadCapability: (p: { device: 'own'; explicitLookup: boolean; generation: number }) => ReadCapability | null
-  issueWriteCapability: (p: {
-    device: 'own'
-    consentChecked: boolean
-    confirmed: boolean
-    generation: number
-  }) => WriteCapability | null
-  issueDeleteCapability: (p: { device: 'own'; explicitDelete: boolean; generation: number }) => DeleteCapability | null
-  revokeCapability: (cap: VaultCapability | null) => void
-  inspectRecord: (cap: ReadCapability) => InspectResult
-  createAndSave: (
-    cap: WriteCapability,
-    passphrase: string,
-    session: Session,
-    savedOn: LocalDate,
-    opts: { allowReplace: boolean; expectedRaw?: string | null },
-  ) => Promise<SaveResult>
-  updateSaved: (
-    cap: WriteCapability,
-    handle: VaultHandle,
-    session: Session,
-    savedOn: LocalDate,
-    opts?: { forceReplace?: boolean },
-  ) => Promise<SaveResult>
-  unlockRecord: (cap: ReadCapability, passphrase: string) => Promise<UnlockResult>
-  deleteRecord: (cap: DeleteCapability) => DeleteResult
-}
-
-let boundEngine: PrivateSaveEngine | null = null
-
-/** Registers the lazy-loaded encrypted-plan adapter (called when SaveOptionsDialog loads). */
-export function bindPrivateSaveEngine(engine: PrivateSaveEngine): void {
-  boundEngine = engine
-}
-
-export type DeviceChoice = 'undecided' | 'own' | 'shared'
-export type SaveStatus = 'memory' | 'saving' | 'synced' | 'stopped' | 'failed' | 'conflict'
-
-export type PrivateSaveController = {
-  deviceChoice: DeviceChoice
-  status: SaveStatus
-  error: SaveError | null
-  earlierCopyRemains: boolean
-  /** True only when a confirmed encrypted write matches the current in-memory session and no entry draft is open. */
-  synced: boolean
-  chooseDevice: (choice: DeviceChoice) => void
-  checkForSavedPlan: () => InspectResult
-  setupSave: (passphrase: string, allowReplace: boolean) => Promise<{ ok: true } | { ok: false; error: SaveError }>
-  unlockForPreview: (passphrase: string) => Promise<UnlockResult>
-  confirmRestore: (preview: { session: Session; handle: VaultHandle }, resumeAutoSave: boolean) => void
-  stopSaving: () => void
-  lockNow: () => void
-  deleteSavedCopy: () => DeleteResult
-  switchToShared: (deleteCopy: boolean) => DeleteResult
-  replaceAfterConflict: () => Promise<{ ok: true } | { ok: false; error: SaveError }>
-  resetOnPageExit: () => void
-}
-
-const NOOP_UNAUTHORIZED = { ok: false as const, error: 'unauthorized' as const }
-
-const DEFAULT_CONTROLLER: PrivateSaveController = {
-  deviceChoice: 'undecided',
-  status: 'memory',
-  error: null,
-  earlierCopyRemains: false,
-  synced: false,
-  chooseDevice: () => undefined,
-  checkForSavedPlan: () => NOOP_UNAUTHORIZED,
-  setupSave: () => Promise.resolve(NOOP_UNAUTHORIZED),
-  unlockForPreview: () => Promise.resolve(NOOP_UNAUTHORIZED),
-  confirmRestore: () => undefined,
-  stopSaving: () => undefined,
-  lockNow: () => undefined,
-  deleteSavedCopy: () => NOOP_UNAUTHORIZED,
-  switchToShared: () => NOOP_UNAUTHORIZED,
-  replaceAfterConflict: () => Promise.resolve(NOOP_UNAUTHORIZED),
-  resetOnPageExit: () => undefined,
-}
+export { bindPrivateSaveEngine, type DeviceChoice, type PrivateSaveController, type PrivateSaveEngine, type SaveStatus }
 
 const PrivateSaveContext = createContext<PrivateSaveController>(DEFAULT_CONTROLLER)
 
@@ -133,10 +59,22 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
   const autoSaveRef = useRef<boolean>(false)
   const queueRef = useRef<Promise<void>>(Promise.resolve())
 
+  const activateHandle = useCallback((handle: VaultHandle, cap: WriteCapability, savedSession: Session): void => {
+    handleRef.current = handle
+    writeCapRef.current = cap
+    autoSaveRef.current = true
+    setAutoSaveActive(true)
+    setSyncedSession(savedSession)
+    setEarlierCopyRemains(true)
+    setStatus('synced')
+    setError(null)
+  }, [])
+
   const dropCredentials = useCallback((): number => {
-    const nextGen = boundEngine === null ? genRef.current + 1 : boundEngine.advanceGeneration()
+    const engine = getPrivateSaveEngine()
+    const nextGen = engine === null ? genRef.current + 1 : engine.advanceGeneration()
     genRef.current = nextGen
-    boundEngine?.revokeCapability(writeCapRef.current)
+    engine?.revokeCapability(writeCapRef.current)
     writeCapRef.current = null
     handleRef.current = null
     autoSaveRef.current = false
@@ -144,10 +82,8 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
     return nextGen
   }, [])
 
-  // Serialize reviewed financial plan changes in order while opt-in encrypted saving is active.
   useEffect(() => {
-    if (!autoSaveRef.current) return
-    if (session === syncedSession) return
+    if (!autoSaveRef.current || session === syncedSession) return
     const myGen = genRef.current
     if (session.fictional !== null || isEmptySession(session)) {
       queueRef.current = queueRef.current.then(() => {
@@ -162,7 +98,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
     const targetSession = session
     queueRef.current = queueRef.current.then(async () => {
       if (myGen !== genRef.current || !autoSaveRef.current) return
-      const engine = boundEngine
+      const engine = getPrivateSaveEngine()
       const activeHandle = handleRef.current
       const activeCap = writeCapRef.current
       if (engine === null || activeHandle === null || activeCap === null) return
@@ -203,14 +139,15 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
   }, [session, syncedSession, dropCredentials, latestSession])
 
   const chooseDevice = useCallback((choice: DeviceChoice) => {
-    if (choice === 'own' && boundEngine !== null && genRef.current === 0) {
-      genRef.current = boundEngine.advanceGeneration()
+    const engine = getPrivateSaveEngine()
+    if (choice === 'own' && engine !== null && genRef.current === 0) {
+      genRef.current = engine.advanceGeneration()
     }
     setDeviceChoice(choice)
   }, [])
 
   const checkForSavedPlan = useCallback((): InspectResult => {
-    const engine = boundEngine
+    const engine = getPrivateSaveEngine()
     if (deviceChoice !== 'own' || engine === null) return { ok: false, error: 'unauthorized' }
     if (genRef.current === 0) genRef.current = engine.advanceGeneration()
     const cap = engine.issueReadCapability({ device: 'own', explicitLookup: true, generation: genRef.current })
@@ -222,7 +159,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
 
   const setupSave = useCallback(
     async (passphrase: string, allowReplace: boolean): Promise<{ ok: true } | { ok: false; error: SaveError }> => {
-      const engine = boundEngine
+      const engine = getPrivateSaveEngine()
       if (deviceChoice !== 'own' || engine === null) return { ok: false, error: 'unauthorized' }
       const current = latestSession()
       if (current.fictional !== null) return { ok: false, error: 'practiceBlocked' }
@@ -245,14 +182,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
         return { ok: false, error: 'unauthorized' }
       }
       if (res.ok) {
-        handleRef.current = res.handle
-        writeCapRef.current = cap
-        autoSaveRef.current = true
-        setAutoSaveActive(true)
-        setSyncedSession(current)
-        setEarlierCopyRemains(true)
-        setStatus('synced')
-        setError(null)
+        activateHandle(res.handle, cap, current)
         return { ok: true }
       }
       engine.revokeCapability(cap)
@@ -268,12 +198,12 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
       }
       return { ok: false, error: res.error }
     },
-    [deviceChoice, dropCredentials, latestSession],
+    [deviceChoice, dropCredentials, latestSession, activateHandle],
   )
 
   const unlockForPreview = useCallback(
     async (passphrase: string): Promise<UnlockResult> => {
-      const engine = boundEngine
+      const engine = getPrivateSaveEngine()
       if (deviceChoice !== 'own' || engine === null) return { ok: false, error: 'unauthorized' }
       if (genRef.current === 0) genRef.current = engine.advanceGeneration()
       const myGen = genRef.current
@@ -289,7 +219,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
 
   const confirmRestore = useCallback(
     (preview: { session: Session; handle: VaultHandle }, resumeAutoSave: boolean) => {
-      const engine = boundEngine
+      const engine = getPrivateSaveEngine()
       const myGen = dropCredentials()
       dropEntryDraft()
       restore(preview.session)
@@ -302,13 +232,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
           generation: myGen,
         })
         if (cap !== null) {
-          handleRef.current = preview.handle
-          writeCapRef.current = cap
-          autoSaveRef.current = true
-          setAutoSaveActive(true)
-          setSyncedSession(preview.session)
-          setStatus('synced')
-          setError(null)
+          activateHandle(preview.handle, cap, preview.session)
           return
         }
       }
@@ -316,7 +240,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
       setStatus('memory')
       setError(null)
     },
-    [dropCredentials, dropEntryDraft, restore],
+    [dropCredentials, dropEntryDraft, restore, activateHandle],
   )
 
   const stopSaving = useCallback(() => {
@@ -338,7 +262,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
   }, [dropCredentials, dropEntryDraft, clearSession])
 
   const deleteSavedCopy = useCallback((): DeleteResult => {
-    const engine = boundEngine
+    const engine = getPrivateSaveEngine()
     if (deviceChoice !== 'own' || engine === null) return { ok: false, error: 'unauthorized' }
     const myGen = dropCredentials()
     const cap = engine.issueDeleteCapability({ device: 'own', explicitDelete: true, generation: myGen })
@@ -378,7 +302,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
   )
 
   const replaceAfterConflict = useCallback(async (): Promise<{ ok: true } | { ok: false; error: SaveError }> => {
-    const engine = boundEngine
+    const engine = getPrivateSaveEngine()
     if (deviceChoice !== 'own' || engine === null) return { ok: false, error: 'unauthorized' }
     const activeHandle = handleRef.current
     const current = latestSession()
@@ -398,21 +322,14 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
       return { ok: false, error: 'unauthorized' }
     }
     if (res.ok) {
-      handleRef.current = res.handle
-      writeCapRef.current = cap
-      autoSaveRef.current = true
-      setAutoSaveActive(true)
-      setSyncedSession(current)
-      setEarlierCopyRemains(true)
-      setStatus('synced')
-      setError(null)
+      activateHandle(res.handle, cap, current)
       return { ok: true }
     }
     engine.revokeCapability(cap)
     setStatus(res.error === 'conflict' ? 'conflict' : 'failed')
     setError(res.error)
     return { ok: false, error: res.error }
-  }, [deviceChoice, latestSession])
+  }, [deviceChoice, latestSession, activateHandle])
 
   const resetOnPageExit = useCallback(() => {
     dropCredentials()

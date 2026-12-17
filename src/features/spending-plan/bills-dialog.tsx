@@ -1,6 +1,6 @@
 // src/features/spending-plan/bills-dialog.tsx
 // "Review bills" bill paid/due bulk editor modal body (frame 17-bills).
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import { useLayoutEffect, useMemo, useState, type ReactElement } from 'react'
 import { monthlyDates, planWindow, weeklyDates, type CostId, type LocalDate, type Session } from '../../domain'
 import { dollarsOf, shortDate, type SpendingPlanData } from '../../domain/spending-plan'
 import dlg from '../../design/layout/guide-dialog.module.css'
@@ -66,10 +66,10 @@ export function BillsDialogBody(props: {
     const chosen = billChoices[bill.key]
     return chosen !== undefined && (chosen === 'paid') !== bill.paid
   })
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirtyChange(dirty)
-    return () => onDirtyChange(false)
   }, [dirty, onDirtyChange])
+  useLayoutEffect(() => () => onDirtyChange(false), [onDirtyChange])
 
   return (
     <div className={formStyles.billsStack}>

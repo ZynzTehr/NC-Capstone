@@ -14,6 +14,7 @@ import foodHelpCss from '../features/spending-plan/food-help.module.css?raw'
 import moneyHeroCss from '../features/spending-plan/money-hero.module.css?raw'
 import moneyRibbonCss from '../features/spending-plan/money-ribbon.module.css?raw'
 import moneyPictureCss from '../features/spending-plan/money.module.css?raw'
+import startTopicsCss from '../features/cover/start-topics.module.css?raw'
 import startCss from '../features/cover/start.module.css?raw'
 import appChromeCss from './app-chrome.module.css?raw'
 import baseCss from '../design/styles/base.css?raw'
@@ -25,6 +26,7 @@ const SHEETS: Record<string, string> = {
   'app-chrome.module.css': appChromeCss,
   'paper-page.module.css': paperPageCss,
   'start.module.css': startCss,
+  'start-topics.module.css': startTopicsCss,
   'base.css': baseCss,
 }
 
@@ -43,7 +45,7 @@ describe('responsive breakpoints stay in em units', () => {
     expect(found.length).toBeGreaterThan(5)
     const phoneTweaks = ['app-chrome.module.css', 'paper-page.module.css']
     for (const { file, condition } of found) {
-      if (file === 'start.module.css') {
+      if (file === 'start.module.css' || file === 'start-topics.module.css') {
         expect(condition, file).toMatch(/em\)/)
         expect(condition, file).not.toMatch(/px/)
         continue

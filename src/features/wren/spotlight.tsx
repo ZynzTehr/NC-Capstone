@@ -6,7 +6,8 @@ import { useRef, type ReactElement } from 'react'
 import type { TargetId } from '../../design/primitives/targets'
 import { useSpotlight } from './use-spotlight'
 import { WrenAvatar } from '../../design/primitives/wren-avatar'
-import styles from './wren.module.css'
+import msg from './wren-messages.module.css'
+import styles from './wren-spotlight.module.css'
 import { cardName, cardWords } from './wren-words'
 
 const LINE_ID = 'wren-spot-line'
@@ -47,13 +48,13 @@ export function Spotlight(props: {
             <button
               ref={gotRef}
               type="button"
-              className={`${styles.small} ${styles.solid}`}
+              className={`${msg.small} ${msg.solid}`}
               aria-describedby={LINE_ID}
               onClick={onEnd}
             >
               {cardWords.gotIt}
             </button>
-            <button type="button" className={styles.small} onClick={spot.keep}>
+            <button type="button" className={msg.small} onClick={spot.keep}>
               {cardWords.keepLit}
             </button>
           </div>

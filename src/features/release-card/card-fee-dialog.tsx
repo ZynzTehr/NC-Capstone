@@ -18,7 +18,7 @@ import { GuideIcon } from '../../design/layout/guide-icons'
 import { CustomCalendarPicker } from '../../design/primitives/custom-calendar-picker'
 import { CustomSelect, type SelectOption } from '../../design/primitives/custom-select'
 import { dollarsOf, shortDate } from '../../domain/spending-plan'
-import styles from './card-guide.module.css'
+import styles from './card-fee-dialog.module.css'
 
 const KIND_OPTIONS: readonly SelectOption[] = [
   { value: 'withdrawal', label: 'ATM cash withdrawal + fees' },

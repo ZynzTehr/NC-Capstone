@@ -15,6 +15,7 @@ import {
 import { TopScrollbar } from './top-scrollbar'
 import { WrenAvatar } from '../primitives/wren-avatar'
 import { GuideIcon } from './guide-icons'
+import shell from './guide-dialog-shell.module.css'
 import styles from './guide-dialog.module.css'
 
 export function GuideDialog(props: {
@@ -87,7 +88,7 @@ export function GuideDialog(props: {
     <dialog
       ref={activeRef}
       className={`${
-        wide ? `${styles.dialog} ${styles.wide}` : compact ? `${styles.dialog} ${styles.compact}` : styles.dialog
+        wide ? `${shell.dialog} ${shell.wide}` : compact ? `${shell.dialog} ${shell.compact}` : shell.dialog
       } surface-paper`}
       aria-labelledby={titleId}
       onCancel={(event) => {
@@ -106,19 +107,19 @@ export function GuideDialog(props: {
     >
       {open ? (
         <>
-          <div className={styles.head}>
-            <h2 id={titleId} className={styles.title}>
+          <div className={shell.head}>
+            <h2 id={titleId} className={shell.title}>
               {title}
             </h2>
-            <button type="button" className={styles.closeBtn} aria-label="Close" onClick={requestClose}>
+            <button type="button" className={shell.closeBtn} aria-label="Close" onClick={requestClose}>
               <GuideIcon name="close" size={20} />
             </button>
           </div>
           <TopScrollbar targetRef={bodyRef} variant="modal" />
-          <div ref={bodyRef} className={styles.body}>
+          <div ref={bodyRef} className={shell.body}>
             {showDiscard ? (
-              <div className={styles.discardBox} role="alertdialog" aria-labelledby={`${titleId}-discard`}>
-                <p id={`${titleId}-discard`} className={styles.discardTitle}>
+              <div className={shell.discardBox} role="alertdialog" aria-labelledby={`${titleId}-discard`}>
+                <p id={`${titleId}-discard`} className={shell.discardTitle}>
                   Discard your changes?
                 </p>
                 <p className={styles.copy}>Closing now drops only the unsaved edits in this box.</p>
@@ -147,7 +148,7 @@ export function GuideDialog(props: {
             {onOpenWren === undefined ? null : (
               <button
                 type="button"
-                className={styles.wrenInline}
+                className={shell.wrenInline}
                 onClick={() => {
                   if (dirty) {
                     setConfirmDiscard(true)
@@ -157,7 +158,7 @@ export function GuideDialog(props: {
                   onOpenWren()
                 }}
               >
-                <WrenAvatar pose="rest" className={styles.wrenBird} />
+                <WrenAvatar pose="rest" className={shell.wrenBird} />
                 <span>Ask Wren</span>
               </button>
             )}

@@ -8,7 +8,7 @@ import { useId, type ReactElement } from 'react'
 import { creditReaderWords, type CreditReaderView } from '../../content/index'
 import { Tag } from '../../design/primitives/eyebrow'
 import { SourceIndex } from '../../design/primitives/source-index'
-import styles from './credit.module.css'
+import styles from './credit-route.module.css'
 
 /** The warning or the notice that stands in place of the sample and the words, with the reader's official sources. */
 export function ReaderFallback(props: { view: Exclude<CreditReaderView, { view: 'ready' }> }): ReactElement {

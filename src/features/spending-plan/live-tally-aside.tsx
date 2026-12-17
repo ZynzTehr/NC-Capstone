@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react'
 import { shortDate } from '../../domain/spending-plan'
 import { GuideArt } from '../../design/layout/guide-art'
-import spread from '../../design/layout/guide-spread.module.css'
+import spreadShell from '../../design/layout/guide-spread-shell.module.css'
 import { Lightroom } from '../../design/layout/lightroom'
 import { todayLocal } from '../../app/today'
 import { helpAttr } from '../../design/primitives/targets'
@@ -38,7 +38,7 @@ export function LiveTallyAside(props: {
 
   return (
     <aside
-      className={`${spread.sceneCell} ${styles.deskCell}`}
+      className={`${spreadShell.sceneCell} ${styles.deskCell}`}
       aria-label="Live available money tally"
       data-side-column=""
     >

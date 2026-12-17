@@ -1,0 +1,240 @@
+/* src/features/release-card/card-props-stage.module.css */
+/* ATM practice receipt with coin and mailed check with rubber stamp. */
+.atmReceipt {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+  width: min(96%, 28.125rem);
+  margin-block: 0.5rem;
+  padding: 2rem 2.25rem 2.125rem;
+  background-color: var(--paper-pure);
+  color: var(--ink);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(-3deg);
+}
+
+.atmInner {
+  position: relative;
+  z-index: 1;
+}
+
+.atmReceipt::before,
+.atmReceipt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(135deg, transparent 6px, var(--paper-pure) 6.2px) 0 0 / 11px 10px;
+  pointer-events: none;
+}
+
+.atmReceipt::before {
+  bottom: calc(100% - 1px);
+}
+
+.atmReceipt::after {
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
+}
+
+.coinArt {
+  position: absolute;
+  top: -6%;
+  right: -4%;
+  z-index: 2;
+  width: 22%;
+  height: auto;
+  transform: rotate(12deg);
+  pointer-events: none;
+  filter: drop-shadow(3px 7px 6px var(--g-scrim-photo-1));
+}
+
+.receiptTitle {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.875rem, 2.65vw, 2.375rem);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
+}
+
+.practiceTag {
+  margin: 0.25rem 0 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--ink);
+}
+
+.atmRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--g-line);
+  font-size: 1.0625rem;
+}
+
+.atmRow strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.atmTotal {
+  padding-top: 0.875rem;
+  border-bottom: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.mailCheck {
+  position: relative;
+  width: min(95%, 29.875rem);
+  margin-bottom: 1.125rem;
+  padding: 0.4375rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(3deg);
+}
+
+.mailInner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.75rem 1.75rem 1.5rem;
+  border: 2px solid var(--ink);
+  background-color: var(--g-report-bg-top);
+}
+
+.mailInner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(100deg, transparent 22%, var(--g-paper-sheet-top));
+  pointer-events: none;
+}
+
+.mailContent {
+  position: relative;
+  z-index: 1;
+}
+
+.mailHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.375rem;
+}
+
+.mailTitle {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.mailTag {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
+.mailLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.4375rem;
+  border-bottom: 1px solid var(--ink);
+  font-size: 1.0625rem;
+}
+
+.mailAmount {
+  font-size: 1.4375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stamp {
+  display: inline-block;
+  margin: 1rem 0 0 auto;
+  padding: 0.25rem 0.75rem;
+  border: 4px double var(--pencil);
+  color: var(--pencil);
+  font-family: var(--font-head);
+  font-size: 1.5625rem;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  transform: rotate(-6deg);
+}
+
+.stampRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mailBtns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4375rem;
+}
+
+.mailBtn {
+  min-height: 2.875rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.4375rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  box-shadow: var(--g-shadow-paper);
+}
+
+.mailBtnOn {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+@keyframes props-stamp-seal {
+  from {
+    scale: 1.32;
+    opacity: 0;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .stamp {
+    animation: props-stamp-seal 320ms cubic-bezier(0.33, 0.33, 0.27, 1.62) both;
+  }
+}
+
+@media screen and (max-width: 56.25em) {
+  .atmReceipt {
+    transform: rotate(-1deg);
+  }
+
+  .mailCheck {
+    margin-bottom: 0.75rem;
+    transform: rotate(3deg);
+  }
+
+  .mailInner {
+    padding: 1.25rem 1.125rem 1.125rem;
+  }
+
+  .mailHead {
+    margin-bottom: 0.75rem;
+  }
+
+  .stamp {
+    font-size: 1.25rem;
+  }
+}

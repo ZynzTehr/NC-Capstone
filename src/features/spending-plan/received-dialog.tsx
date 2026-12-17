@@ -1,6 +1,6 @@
 // src/features/spending-plan/received-dialog.tsx
 // "Money received" pay receipt recorder modal body (frame 13-receipt).
-import { useEffect, useState, type ReactElement } from 'react'
+import { useLayoutEffect, useState, type ReactElement } from 'react'
 import { parseMoney, type LocalDate, type PayReceiptInput, type ReceiptPocket, type Session } from '../../domain'
 import { dollarsOf, type SpendingPlanData } from '../../domain/spending-plan'
 import dlg from '../../design/layout/guide-dialog.module.css'
@@ -36,10 +36,10 @@ export function ReceivedDialogBody(props: {
     alreadyIncluded !== null ||
     !keepRemaining ||
     remainingDate !== defaultRemainingDate
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirtyChange(dirty)
-    return () => onDirtyChange(false)
   }, [dirty, onDirtyChange])
+  useLayoutEffect(() => () => onDirtyChange(false), [onDirtyChange])
 
   const pocketCents = (p: ReceiptPocket): number | null => {
     const amt =

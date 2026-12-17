@@ -1,0 +1,98 @@
+/* src/features/wren/wren-spotlight.module.css */
+/* Spotlight veil, target ring, and callout card rendered lazily by Spotlight. */
+.face {
+  display: grid;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper-2);
+}
+.face svg {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-top: 0.25rem;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: transparent;
+  cursor: pointer;
+}
+.ring {
+  position: fixed;
+  z-index: 51;
+  left: calc(var(--wren-x, 0) * 1px);
+  top: calc(var(--wren-y, 0) * 1px);
+  width: calc(var(--wren-w, 0) * 1px);
+  height: calc(var(--wren-h, 0) * 1px);
+  border: 4px solid var(--pencil);
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 3px var(--paper-pure),
+    0 0 0 200vmax var(--backdrop);
+  pointer-events: none;
+}
+.spot {
+  position: fixed;
+  z-index: 52;
+  left: calc(var(--wren-card-x, 0) * 1px);
+  top: calc(var(--wren-card-y, 0) * 1px);
+  display: flex;
+  gap: var(--space-3);
+  width: 21.25rem;
+  max-width: calc(100vw - 1.25rem);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper-pure);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+.say {
+  margin: 0;
+  max-width: none;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.spotBody {
+  flex: 1;
+  min-width: 0;
+}
+.spotButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.countdown {
+  margin: var(--space-2) 0 0;
+  max-width: none;
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+}
+
+@media print {
+  .veil,
+  .ring,
+  .spot {
+    display: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .ring {
+    border-color: Highlight;
+    box-shadow: none;
+  }
+  .spot {
+    border-color: CanvasText;
+  }
+}

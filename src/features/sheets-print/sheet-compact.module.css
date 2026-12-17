@@ -1,0 +1,94 @@
+/* src/features/sheets-print/sheet-compact.module.css */
+/* Compact screen & print spacing modifiers for credit-route and hardship-request sheets. */
+.route caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.route li[data-sheet-row] {
+  align-items: flex-start;
+}
+
+.route [data-sheet-box] {
+  margin-top: calc((1lh - 5mm) / 2);
+}
+
+@media print {
+  .route h2 {
+    margin: 1.5mm 0 1mm;
+  }
+
+  .route p,
+  .route [data-sheet-write-in],
+  .route ul {
+    margin: 0.5mm 0;
+  }
+
+  .route section[data-sheet-section] {
+    margin-bottom: 1.5mm;
+  }
+
+  .route section[tabindex] {
+    margin: 0 0 1mm;
+  }
+
+  .route th,
+  .route td {
+    padding: 0.5mm 2mm;
+  }
+
+  .route [data-sheet-blank] {
+    min-height: 6mm;
+  }
+
+  .route [data-sheet-ruled] {
+    min-height: 6.5mm;
+  }
+
+  .hardship section[data-sheet-section] {
+    margin-bottom: 2mm;
+  }
+
+  .hardship h2 {
+    margin: 1.5mm 0 1mm;
+  }
+
+  .hardship h3 {
+    margin: 1.5mm 0 0.5mm;
+  }
+
+  .hardship p,
+  .hardship [data-sheet-write-in],
+  .hardship [data-sheet-fields] {
+    margin: 1mm 0;
+  }
+
+  .hardship [data-sheet-field] {
+    padding: 0.5mm 0;
+  }
+
+  .hardship th,
+  .hardship td {
+    padding: 0.5mm 2mm;
+  }
+
+  .hardship section[tabindex] {
+    margin: 0 0 1mm;
+  }
+
+  .hardship caption {
+    padding: 0.5mm 0;
+  }
+
+  .hardship [data-sheet-blank] {
+    min-height: 6mm;
+  }
+
+  .hardship [data-sheet-ruled] {
+    min-height: 6.5mm;
+  }
+}

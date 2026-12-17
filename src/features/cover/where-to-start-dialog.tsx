@@ -5,7 +5,7 @@ import { GuideDialog } from '../../design/layout/guide-dialog'
 import modal from '../../design/layout/guide-dialog.module.css'
 import { GuideIcon } from '../../design/layout/guide-icons'
 import type { ScreenId } from '../../app/screen-ids'
-import styles from './start.module.css'
+import styles from './start-topics.module.css'
 
 type Choice = { title: string; subtitle: string; to: ScreenId }
 

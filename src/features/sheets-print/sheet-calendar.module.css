@@ -1,0 +1,123 @@
+/* src/features/sheets-print/sheet-calendar.module.css */
+/* Printed and on-screen monthly calendar table and cells for SheetCalendar. */
+.calTable {
+  width: 100%;
+  min-width: 54rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.calTable th {
+  padding: var(--space-1) var(--space-2);
+  border: var(--edge) solid var(--ink);
+  text-align: center;
+}
+
+.calCell {
+  height: 6rem;
+  padding: var(--space-1);
+  border: var(--edge) solid var(--ink);
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.calShort {
+  border: 2px solid var(--ink);
+}
+
+.calFirst {
+  border: 5px double var(--ink);
+}
+
+.calDate {
+  display: block;
+  font-weight: 400;
+}
+
+.calTag {
+  display: block;
+  font-size: var(--text-label);
+}
+
+.noBreak {
+  white-space: nowrap;
+}
+
+.calOneOff {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.calLegend {
+  display: block;
+  font-weight: 400;
+}
+
+.calActual {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.calLine {
+  display: block;
+  min-height: 8mm;
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.caption {
+  padding: var(--space-1) 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+@media print {
+  .caption {
+    break-after: avoid;
+  }
+
+  .head {
+    display: table-header-group;
+  }
+
+  .calTable {
+    min-width: 0;
+  }
+
+  .calTable th {
+    padding: 0.5mm 1mm;
+    border: 1px solid #000;
+  }
+
+  .calRow {
+    break-inside: avoid;
+  }
+
+  .calCell {
+    height: auto;
+    padding: 1mm;
+    border: 1px solid #000;
+  }
+
+  .calShort {
+    border: 2px solid #000;
+  }
+
+  .calFirst {
+    border: 4px double #000;
+  }
+
+  .calLine {
+    border-bottom: 1px solid #000;
+  }
+
+  .calOneOff {
+    margin-bottom: 0.5mm;
+    padding-bottom: 0.5mm;
+    border-bottom: 1px solid #000;
+  }
+}

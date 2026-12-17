@@ -25,8 +25,7 @@ function rawColours(file: string): string[] {
 /** Black and white in the print rules. */
 function isAllowed(entry: string): boolean {
   return (
-    (entry.startsWith('src/design/styles/print.css') ||
-      entry.startsWith('src/features/sheets-print/sheet-view.module.css')) &&
+    (entry.startsWith('src/design/styles/print.css') || entry.startsWith('src/features/sheets-print/sheet-')) &&
     /: #(000|fff)$/.test(entry)
   )
 }

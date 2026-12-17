@@ -5,6 +5,7 @@ import { MAX_INCOMES, payRuleWords } from '../../domain'
 import { useGuideChrome } from '../../design/layout/guide-chrome'
 import { GuideHeader } from '../../design/layout/guide-header'
 import { GuideIcon } from '../../design/layout/guide-icons'
+import spreadShell from '../../design/layout/guide-spread-shell.module.css'
 import spread from '../../design/layout/guide-spread.module.css'
 import { Lightroom } from '../../design/layout/lightroom'
 import { TopicObject } from '../../design/layout/topic-object'
@@ -52,10 +53,10 @@ export function Enter(): ReactElement {
   const hasExistingPlan = session.snapshot !== null && session.plan !== null
 
   return (
-    <div className={spread.spread}>
-      <div className={`${spread.paperLayer} surface-paper`} aria-hidden="true" />
+    <div className={spreadShell.spread}>
+      <div className={`${spreadShell.paperLayer} surface-paper`} aria-hidden="true" />
 
-      <div className={`${spread.headerCell} ${styles.entryHeaderCell}`}>
+      <div className={`${spreadShell.headerCell} ${styles.entryHeaderCell}`}>
         <div className={styles.mobileBanner} aria-hidden="true">
           <Lightroom scene="table" focal="top" scrim="default" wasTable />
           <span className={styles.mobileBannerScrim} />
@@ -63,7 +64,7 @@ export function Enter(): ReactElement {
         <GuideHeader variant="paper" askSlotRef={chrome.setAskSlot} showWrenSlot={chrome.showWren} />
       </div>
 
-      <main id="main" className={`${spread.mainCell} ${styles.entryMainCell}`}>
+      <main id="main" className={`${spreadShell.mainCell} ${styles.entryMainCell}`}>
         <div className={`${spread.subBar} ${styles.entrySubBar}`}>
           <button type="button" className={spread.backLink} onClick={() => f.navigate('start')}>
             <GuideIcon name="prev" size={16} />

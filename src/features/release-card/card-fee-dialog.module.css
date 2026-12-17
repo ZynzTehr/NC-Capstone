@@ -1,0 +1,85 @@
+/* src/features/release-card/card-fee-dialog.module.css */
+/* My card fees modal list, inputs, and live fee ticket preview. */
+.savedList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.savedItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
+  background: var(--paper-pure);
+}
+
+.checkInline {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--control);
+  font-size: 0.96875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkInline input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.fieldLabel {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.96875rem;
+  font-weight: 650;
+}
+
+.textIn {
+  width: 100%;
+  min-height: var(--control);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--g-line-field);
+  border-radius: 0.4375rem;
+  background: var(--paper-pure);
+  color: var(--ink);
+  font: inherit;
+}
+
+.error {
+  display: block;
+  min-height: 1.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--pencil);
+}
+
+.error:empty {
+  min-height: 0;
+}
+
+.feeTicket {
+  padding: 0.75rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.4375rem;
+  background: var(--paper-field);
+}
+
+@keyframes fee-open-pick {
+  from {
+    opacity: 0.25;
+    transform: translateY(-4px);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .feeTicket {
+    animation: fee-open-pick 250ms ease-out backwards;
+  }
+}

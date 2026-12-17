@@ -1,0 +1,233 @@
+/* src/features/wren/wren-messages.module.css */
+/* Message log, local/clarification cards, action buttons, and suggestion chips for WrenPanel. */
+.greeting p {
+  margin: 0 0 0.375rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  max-width: none;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.localReply p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.46;
+  max-width: none;
+}
+.localReply p + p {
+  margin-top: 0.625rem;
+}
+.clarifyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.bubble {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.75rem 0.75rem 0.75rem 0.25rem;
+  background: var(--paper-pure);
+  line-height: 1.46;
+  overflow-wrap: anywhere;
+}
+.bubble p {
+  margin: 0;
+  max-width: none;
+}
+.bubble p + p {
+  margin-top: var(--space-2);
+}
+.mine {
+  align-self: flex-end;
+  border: 0;
+  border-radius: 0.75rem 0.75rem 0.25rem 0.75rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+.tag {
+  display: block;
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.cannot {
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+}
+.localReply .localHeading,
+.clarifyPrompt {
+  margin: 0 0 0.375rem;
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 5vw, 2.0625rem);
+  font-weight: 580;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.clarifyNote {
+  margin: 0.375rem 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--muted-ink);
+}
+.clarifyChoices {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.25rem;
+}
+.clarifyBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--g-line-field);
+  border-radius: 0.4375rem;
+  background: var(--paper-pure);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: left;
+}
+.clarifyBtn:hover,
+.clarifyBtn:focus-visible {
+  background: var(--gold-note);
+  color: var(--ink);
+}
+.clarifyBtn svg {
+  color: var(--primary);
+}
+.clarifyOther {
+  align-self: flex-start;
+  min-height: var(--control);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.clarifyOther:hover {
+  color: var(--primary);
+}
+.chipsWrap {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--g-line);
+}
+.thinking {
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted-ink);
+}
+.dots {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.dots span {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--muted-ink);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.5rem 1.125rem;
+  border: 1px solid var(--ink);
+  border-radius: 0.4375rem;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+}
+.small:hover {
+  background: var(--hover-tint);
+}
+.solid {
+  background: var(--ink);
+  color: var(--paper);
+}
+.solid:hover {
+  background: var(--primary-hover);
+}
+
+.chipBox {
+  min-width: 0;
+}
+.chipHeading {
+  margin: 0 0 0.35rem;
+  max-width: none;
+  color: var(--muted-ink);
+  font-size: 0.78125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 0.375rem;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  min-height: var(--control);
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--g-line-field);
+  border-radius: 999px;
+  background: var(--paper-pure);
+  color: var(--ink);
+  font-size: 0.90625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+.chip:hover {
+  background: var(--gold-note);
+}
+
+@media (forced-colors: active) {
+  .chip,
+  .small {
+    border-color: CanvasText;
+  }
+}

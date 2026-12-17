@@ -1,0 +1,326 @@
+/* src/features/release-card/card-flip-stage.module.css */
+/* 3D flippable release card stage and Two separate fees disclosure card. */
+.stageInner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 30rem);
+  padding: 0;
+}
+
+.cardStage {
+  width: min(89%, 53svh, 30rem);
+  margin: 0 0 2.125rem;
+  perspective: 1200px;
+  touch-action: pan-y;
+}
+
+.cardRotor {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.58;
+  transform-style: preserve-3d;
+  transform: rotate(-8deg);
+}
+
+.cardFlipped {
+  transform: rotate(-8deg) rotateY(180deg);
+}
+
+.cardFace {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 6% / 10%;
+  box-shadow:
+    0 16px 40px var(--g-scrim-photo-1),
+    0 0 0 1px var(--g-white-faint);
+}
+
+.cardFront {
+  overflow: hidden;
+}
+
+.cardBack {
+  transform: rotateY(180deg);
+  overflow: hidden;
+  background: linear-gradient(140deg, var(--g-card-back-1), var(--g-card-back-2));
+  color: var(--ink);
+  container-type: inline-size;
+}
+
+.magStripe {
+  position: absolute;
+  top: 10%;
+  left: 0;
+  right: 0;
+  height: 24%;
+  background: var(--g-card-stripe);
+}
+
+.sigStrip {
+  position: absolute;
+  top: 40%;
+  left: 8%;
+  width: 80%;
+  height: 13%;
+  background: repeating-linear-gradient(-45deg, var(--paper-2) 0 3px, var(--paper-pure) 3px 6px);
+}
+
+.helpLine {
+  position: absolute;
+  bottom: 24%;
+  left: 8%;
+  right: 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  white-space: nowrap;
+  font-family: var(--font);
+  font-size: 4cqw;
+  font-weight: 700;
+}
+
+.phoneRing {
+  position: relative;
+  display: inline-block;
+  padding: 0.2em 0.5em;
+  white-space: nowrap;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 4cqw;
+  letter-spacing: 0.01em;
+}
+
+.ringOval {
+  position: absolute;
+  inset: -32% -14%;
+  width: 128%;
+  height: 164%;
+  pointer-events: none;
+}
+
+.ringPath {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+
+.backNote {
+  position: absolute;
+  bottom: 8%;
+  left: 8%;
+  font-size: 3cqw;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.stagePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: min(100%, 14.25rem);
+  min-height: 3rem;
+  padding: 0.5rem 1.375rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper-pure);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  box-shadow: var(--g-shadow-paper);
+}
+
+.stagePill:hover {
+  background: var(--gold-note);
+}
+
+.stageCaption {
+  margin: 0;
+  max-width: 34ch;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.38;
+  color: var(--paper);
+  text-shadow: 0 1px 5px var(--g-scrim-photo-1);
+}
+
+.feeDisclosure {
+  width: min(100%, 26rem);
+  padding: 1.75rem 1.75rem 1.625rem;
+  background: var(--paper-pure);
+  color: var(--ink);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(-3deg);
+  text-align: left;
+}
+
+.feeKicker {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-ink);
+}
+
+.feeTitle {
+  margin: 0.375rem 0 0.875rem;
+  font-family: var(--serif);
+  font-size: clamp(1.625rem, 2.6vw, 2.125rem);
+  font-weight: 560;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.discloseBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0.625rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--g-line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 550;
+  text-align: left;
+}
+
+.discloseBtn:hover {
+  background: var(--hover-tint);
+}
+
+.discloseBtn strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.discloseBtnOn {
+  background: linear-gradient(178deg, transparent 9%, var(--gold-soft) 10% 85%, transparent 86%);
+  font-weight: 700;
+}
+
+.discloseBtnOn:hover {
+  background: linear-gradient(178deg, transparent 9%, var(--gold-soft) 10% 85%, transparent 86%);
+}
+
+.feeNote {
+  margin: 0.875rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--g-line-soft);
+  font-size: 0.96875rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+@keyframes stage-place {
+  from {
+    translate: 0 16px;
+    rotate: -1.3deg;
+  }
+}
+
+@keyframes stage-appear {
+  from {
+    translate: 6px 0;
+    opacity: 0.7;
+  }
+}
+
+@keyframes stage-glint {
+  from {
+    transform: translateX(-76%);
+  }
+  to {
+    transform: translateX(98%);
+  }
+}
+
+@keyframes stage-oval-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .stageInner {
+    animation: stage-place 400ms cubic-bezier(0.19, 0.71, 0.25, 1) backwards;
+  }
+
+  :root[data-motion='full'] .cardFront::after {
+    content: '';
+    position: absolute;
+    inset: -40% -20%;
+    background: linear-gradient(104deg, transparent 30%, var(--g-card-glint) 46%, transparent 55%);
+    pointer-events: none;
+    animation: stage-glint 1600ms ease 400ms both;
+  }
+
+  :root[data-motion='full'] .cardRotor {
+    transition: transform 680ms cubic-bezier(0.24, 0.7, 0.22, 1);
+  }
+
+  :root[data-motion='full'] .cardFlipped .ringOval {
+    animation: stage-oval-draw 390ms ease-out both;
+  }
+
+  :root[data-motion='full'] .feeNote {
+    animation: stage-appear 300ms ease-out backwards;
+  }
+
+  :root[data-motion='full'] .feeNoteSwap {
+    animation: stage-appear 230ms ease-out backwards;
+  }
+
+  :root[data-motion='light'] .stagePill {
+    transition: background-color var(--motion-fast) var(--motion-ease-state);
+  }
+}
+
+@media screen and (max-width: 56.25em) {
+  .stageInner {
+    padding-top: 0;
+    width: min(100%, 26rem);
+  }
+
+  .cardStage {
+    width: clamp(13.5rem, 62vw, 19rem);
+    margin: 0.375rem 0 1.25rem;
+  }
+
+  .cardRotor {
+    transform: rotate(-6deg);
+  }
+
+  .cardFlipped {
+    transform: rotate(-6deg) rotateY(180deg);
+  }
+
+  .feeDisclosure {
+    transform: rotate(-1deg);
+  }
+}
+
+@media screen and (max-width: 37.5em) {
+  .stagePill {
+    font-size: 0.9375rem;
+    min-height: 2.75rem;
+  }
+
+  .stageCaption {
+    font-size: 0.875rem;
+  }
+}
