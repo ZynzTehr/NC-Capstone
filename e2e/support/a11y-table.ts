@@ -1,7 +1,7 @@
 // e2e/support/a11y-table.ts
 // The table of screens by states. The shared accessibility fixture reads SCREENS and STATES from here, so there is one
 // source, and `scripts/a11y-coverage.ts` compares the cells marked visited with the labels the fixture recorded.
-import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
+import { SCREEN_IDS } from '../../src/app/screen-ids.ts'
 
 /** The closed list of screen ids, read from the shell, with the three that are not in it. About and limits is a dialog of the
  *  frame and not a screen (ticket 56, stage D), but it has its own states, so it keeps its row. */

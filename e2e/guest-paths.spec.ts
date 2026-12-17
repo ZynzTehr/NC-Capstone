@@ -3,8 +3,8 @@
 // (ticket 40); its number is not reused. The opening page is passed by the shared fixture, and Start now has two doors, a quiet row
 // with Sign up, and food help is by ZIP code or county: the ZIP box is the one optional input, and G2 and G10 use the county list.
 // The clock is fixed at 2026-12-02 and window.print is stubbed. Controls are found by role and name.
-import { longDate, register } from '../src/packages/content/index.ts'
-import { checkedDate } from '../src/packages/content/register-dates.ts'
+import { longDate, register } from '../src/content/index.ts'
+import { checkedDate } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'

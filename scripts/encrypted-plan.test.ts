@@ -2,7 +2,7 @@
 // Real Web Crypto (600,000 PBKDF2-HMAC-SHA-256 + AES-256-GCM) unit suite for the personal-device vault adapter.
 // Lives in scripts/ because it stubs globalThis.localStorage with Object.defineProperty (which src/ bans).
 import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
-import { apply, danaExampleSession, emptySession, type Session } from '../src/packages/domain/index.ts'
+import { apply, danaExampleSession, emptySession, type Session } from '../src/domain/index.ts'
 import {
   createAndSave,
   deleteRecord,
@@ -19,7 +19,7 @@ import {
   unlockRecord,
   updateSaved,
   VAULT_VERSION,
-} from '../src/ui/private-save/encrypted-plan.ts'
+} from '../src/app/private-save/encrypted-plan.ts'
 
 type MemoryStorage = Storage & {
   reads: number

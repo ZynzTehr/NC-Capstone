@@ -3,8 +3,8 @@
 // Copy by hand, Continue my work word grid, Scan a code with camera & BarcodeDetector/jsQR, and privacy rows,
 // migrated to the third-build Start / Spending Plan / My week sheet / Continue my work flows.
 import { name } from '../app.config.ts'
-import { compactOf } from '../src/packages/domain/resume-code.ts'
-import { RESUME_WORDS } from '../src/packages/domain/resume-words.ts'
+import { compactOf } from '../src/domain/resume-code.ts'
+import { RESUME_WORDS } from '../src/domain/resume-words.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { closeAbout, openAbout } from './support/about-dialog.ts'

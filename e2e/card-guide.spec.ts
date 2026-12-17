@@ -2,9 +2,9 @@
 // Browser suite card-guide: rows B1 to B15 and B17 to B20 of ticket 20, migrated to the third-build Release Card & Bank guide.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
-import { longDate } from '../src/packages/content/dates.ts'
-import { register } from '../src/packages/content/register.ts'
-import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
+import { longDate } from '../src/content/dates.ts'
+import { register } from '../src/content/register.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'

@@ -1,8 +1,8 @@
 // e2e/wren-marks-credit.spec.ts
 // Browser suite wren-marks-credit: rows HM1 to HM7, AX2, AX8, PR1 (marks) of stage D, rows CR1, CR2, OG11, OO3 hop of
 // stage F, and clear-button arrives with a drafted card bill (ticket 58). Runs in Chromium and WebKit on the built out/.
-import { creditReader } from '../src/packages/content/index.ts'
-import { firstStaleDay } from '../src/packages/content/register-dates.ts'
+import { creditReader } from '../src/content/index.ts'
+import { firstStaleDay } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, START_HEADING, heading, openAt, z0, z1 } from './support/a11y-states.ts'

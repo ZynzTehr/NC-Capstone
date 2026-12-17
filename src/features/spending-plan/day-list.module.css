@@ -1,0 +1,101 @@
+/* src/features/spending-plan/day-list.module.css */
+/* Seven-day paged list view and inline day breakdown rows. */
+.listTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0.125rem;
+}
+
+.listRangeTitle {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dayRows {
+  margin: 0.375rem 0 0.5rem;
+}
+
+.dayRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 1.0625rem;
+  align-items: center;
+  gap: 0.4375rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.8125rem 0.5625rem;
+  border: 0;
+  border-top: 1px solid var(--g-line-soft);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+}
+
+.dayRowLabel {
+  display: block;
+  min-width: 0;
+}
+
+.dayRowLabel small {
+  display: block;
+  margin-top: 0.3125rem;
+  font-size: 0.9375rem;
+  font-weight: 450;
+  line-height: 1.35;
+  color: var(--muted-ink);
+  overflow-wrap: anywhere;
+}
+
+.dayRowBal {
+  max-width: 9em;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+
+.dayRowRisk .dayRowBal {
+  color: var(--pencil-dark);
+}
+
+.dayRowActive {
+  border-top-color: transparent;
+  border-radius: 0.375rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.dayRowActive .dayRowLabel small {
+  color: var(--paper);
+}
+
+.dayRowActive .dayRowBal {
+  color: var(--gold-soft);
+}
+
+.inlineDay {
+  padding: 0.75rem 0.75rem 0.9375rem;
+  margin-bottom: 0.3125rem;
+  background: var(--g-row-hover);
+  border-bottom: 1px dashed var(--g-seam);
+  color: var(--ink);
+}
+
+@media screen and (max-width: 40em) {
+  .dayRow {
+    font-size: 0.9375rem;
+    padding-inline: 0.5rem;
+  }
+
+  .dayRowBal {
+    font-size: 1rem;
+    max-width: 7em;
+  }
+}

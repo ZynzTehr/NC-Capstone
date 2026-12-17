@@ -4,7 +4,7 @@
 // It lives in scripts/ because a test under src/ may not import from scripts/ or node:fs.
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { DEMONSTRATION_LINE } from '../src/ui/shell/demonstration-line.ts'
+import { DEMONSTRATION_LINE } from '../src/app/demonstration-line.ts'
 import { DEMONSTRATION_LINE as POLICY_LINE } from './policy.ts'
 
 describe('the demonstration line', () => {
@@ -13,7 +13,7 @@ describe('the demonstration line', () => {
     expect(readFileSync('index.html', 'utf8')).toContain(`<p>${DEMONSTRATION_LINE}</p>`)
   })
   test('LS3b the foot reads the shared module and keeps no copy of the words', () => {
-    for (const path of ['src/ui/shell/app-chrome.tsx']) {
+    for (const path of ['src/app/app-chrome.tsx']) {
       const text = readFileSync(path, 'utf8')
       expect(text, path).toContain('demonstration-line')
       expect(text, path).not.toContain('Demonstration build')

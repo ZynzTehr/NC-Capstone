@@ -2,7 +2,7 @@
 // Rows RC1 to RC10 and RC14 to RC17 of ticket 41. No test makes a network request: every fetch is a stub.
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { californiaRecords } from '../src/packages/content/index.ts'
+import { californiaRecords } from '../src/content/index.ts'
 import {
   fetchOnce,
   pageHolds,
@@ -313,7 +313,7 @@ describe('RC8 the source of the script', () => {
     )
     expect(specifiers.length).toBeGreaterThan(0)
     for (const specifier of specifiers) {
-      expect(specifier === '../src/packages/content/index.ts' || specifier?.startsWith('node:')).toBe(true)
+      expect(specifier === '../src/content/index.ts' || specifier?.startsWith('node:')).toBe(true)
     }
     expect(source).not.toMatch(/\bimport\s*\(|\brequire\s*\(|^\s*import\s+['"]/m)
   })

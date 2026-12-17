@@ -1,6 +1,6 @@
 // scripts/check-content-options.ts
 // The options of scripts/check-content.ts, kept apart so a test imports them without running the script.
-import { checkContent, daysFrom, isContentDate, isStale, type Register } from '../src/packages/content/index.ts'
+import { checkContent, daysFrom, isContentDate, isStale, type Register } from '../src/content/index.ts'
 
 export type Options = { due: boolean; today: string | null } | { error: string }
 

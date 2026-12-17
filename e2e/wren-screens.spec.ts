@@ -2,8 +2,8 @@
 // Browser suite wren-screens: the rows of ticket 58, stage C (Wren on the rest of the screens and inside About), in Chromium and
 // WebKit, on the built `out/` folder under the privacy guard. Day 1 is Tue Dec 1, 2026 and the clock is fixed. Playwright asks
 // for reduced motion, so Wren answers at once. A row whose number is in the title is that row of the ticket.
-import { ENTRIES, entryById, suggestedFor } from '../src/ui/wren/knowledge/index.ts'
-import { TARGET_LIST, type WrenScreen } from '../src/ui/wren/targets.ts'
+import { ENTRIES, entryById, suggestedFor } from '../src/features/wren/knowledge/index.ts'
+import { TARGET_LIST, type WrenScreen } from '../src/design/primitives/targets.ts'
 import { seeds } from './seeds.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'

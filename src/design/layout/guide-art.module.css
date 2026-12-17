@@ -1,0 +1,6 @@
+/* src/design/layout/guide-art.module.css */
+.art {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}

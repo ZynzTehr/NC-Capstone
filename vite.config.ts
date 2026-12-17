@@ -22,7 +22,7 @@ function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
 
-/** The files in public/guide/, for src/ui/guide/guide-assets.ts. Closed, predeclared guide art and font manifest. */
+/** The files in public/guide/, for src/design/layout/guide-assets.ts. Closed, predeclared guide art and font manifest. */
 function guideFiles(): string[] {
   return existsSync('public/guide')
     ? readdirSync('public/guide')
@@ -82,7 +82,7 @@ const BANNED_GLOBALS = [
   'DOMParser',
   'ReportingObserver',
 ]
-/** Group 3: the address and history. Lifted only in src/ui/shell/history.ts (PS-05), which the scan holds to B35–B37. */
+/** Group 3: the address and history. Lifted only in src/app/history.ts (PS-05), which the scan holds to B35–B37. */
 const ADDRESS_GLOBALS = ['history', 'location', 'navigation']
 /** Every script extension under src/ plus app.config.ts (PS-05), so no shipped code file escapes lint. */
 const SCRIPT_FILES = [
@@ -91,13 +91,13 @@ const SCRIPT_FILES = [
 ]
 /** The five files that legitimately use `window` (for print() or window event listeners; PS-05). */
 const WINDOW_LIFTED_FILES = [
-  'src/ui/shell/history.ts',
-  'src/ui/shell/leave-rules.ts',
-  'src/ui/shell/lock-on-print.ts',
-  'src/ui/screens/week-sheet/week-sheet.tsx',
-  'src/ui/screens/preview/preview.tsx',
+  'src/app/history.ts',
+  'src/app/leave-rules.ts',
+  'src/app/lock-on-print.ts',
+  'src/features/sheets-print/week-sheet.tsx',
+  'src/features/sheets-print/preview.tsx',
 ]
-const HISTORY_LIFTED_FILES = ['src/ui/shell/history.ts']
+const HISTORY_LIFTED_FILES = ['src/app/history.ts']
 /** The files that may use the global navigator: the keys of the allowed-files table in scripts/source-bans.ts (ticket 60, stage D,
  *  the camera; ticket 62, stage 2, the signals that choose how much moves; the owner's word of 2026-12-08 for both). The lint rule
  *  cannot tell navigator.mediaDevices from navigator.clipboard, so row B17 of that scan holds each file to its own properties:
@@ -123,8 +123,8 @@ function bannedProperties(names: string[]) {
 
 /** True only in the build that scripts/build-withdrawn-export.ts starts. It changes three things together: the register, the output folder and a marker in the document. */
 const TEST_REGISTER = process.env['TEST_REGISTER'] === 'withdrawn'
-const SHIPPED_REGISTER = resolve('src/packages/content/register.ts')
-const WITHDRAWN_REGISTER = resolve('src/packages/content/test-registers/withdrawn.ts')
+const SHIPPED_REGISTER = resolve('src/content/register.ts')
+const WITHDRAWN_REGISTER = resolve('src/content/test-registers/withdrawn.ts')
 
 function testRegister(): Plugin {
   return {
@@ -224,7 +224,11 @@ export default defineConfig({
         // nowhere else: the sheet's tables, the body of the About dialog, which has no control of its own to scroll by,
         // and the body of the Motion dialog (ticket 62), whose last lines lie below its last radio when the text is large
         // and an arrow key on a radio changes the choice instead of scrolling.
-        files: ['src/ui/parts/sheet-view.tsx', 'src/ui/screens/about/about.tsx', 'src/ui/motion/motion-dialog.tsx'],
+        files: [
+          'src/features/sheets-print/sheet-view.tsx',
+          'src/features/utility/about.tsx',
+          'src/design/primitives/motion/motion-dialog.tsx',
+        ],
         rules: {
           'jsx-a11y/no-noninteractive-tabindex': [
             'error',
@@ -234,7 +238,7 @@ export default defineConfig({
       },
       {
         // CustomSelect implements the WAI-ARIA select-only combobox/listbox pattern to replace native <select> controls.
-        files: ['src/ui/parts/custom-select.tsx'],
+        files: ['src/design/primitives/custom-select.tsx'],
         rules: {
           'jsx-a11y/prefer-tag-over-role': 'off',
         },
@@ -254,7 +258,7 @@ export default defineConfig({
         },
       },
       {
-        // Only src/ui/shell/history.ts may use history, location and window (PS-05). navigation and all other holders stay banned.
+        // Only src/app/history.ts may use history, location and window (PS-05). navigation and all other holders stay banned.
         files: HISTORY_LIFTED_FILES,
         rules: {
           'no-restricted-globals': [

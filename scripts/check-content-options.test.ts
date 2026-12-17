@@ -2,8 +2,8 @@
 // Rows RC11 and RC12 of ticket 41. The expected values are the ticket's own literals.
 import { spawnSync } from 'node:child_process'
 import { describe, expect, test } from 'vite-plus/test'
-import { californiaRecords, register, type Register } from '../src/packages/content/index.ts'
-import { addDays, checkedDate, lastCurrentDay } from '../src/packages/content/register-dates.ts'
+import { californiaRecords, register, type Register } from '../src/content/index.ts'
+import { addDays, checkedDate, lastCurrentDay } from '../src/content/register-dates.ts'
 import { dueLine, dueRows, parseArgs, runCheckContent } from './check-content-options.ts'
 
 const base = californiaRecords.find((record) => record.id === 'california')

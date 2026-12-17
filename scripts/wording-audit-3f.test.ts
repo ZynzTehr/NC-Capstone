@@ -6,23 +6,18 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
-import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
-import {
-  releaseCardHeading,
-  releaseCardLine,
-  tierHeadingMaintained,
-  unknownLine,
-} from '../src/packages/content/strings.ts'
-import { foodHelpHintWords } from '../src/packages/content/food-help-hint.ts'
-import { creditRouteWords } from '../src/packages/content/credit-strings.ts'
-import { zipFieldHint } from '../src/packages/content/strings.ts'
-import { errorSummary, MESSAGE_GENERIC } from '../src/ui/screens/enter/entry-form.ts'
-import { recordWords } from '../src/ui/screens/record/record-words.ts'
-import { updateWords } from '../src/ui/screens/update/update-words.ts'
-import { codeWords } from '../src/ui/screens/continue/code-words.ts'
-import { continueWords } from '../src/ui/screens/continue/continue-words.ts'
-import { planWeeksNotice } from '../src/ui/screens/week-sheet/section-options.ts'
-import { ENTRIES } from '../src/ui/wren/knowledge/index.ts'
+import { findBannedPhrases } from '../src/content/banned-phrases.ts'
+import { releaseCardHeading, releaseCardLine, tierHeadingMaintained, unknownLine } from '../src/content/strings.ts'
+import { foodHelpHintWords } from '../src/content/food-help-hint.ts'
+import { creditRouteWords } from '../src/content/credit-strings.ts'
+import { zipFieldHint } from '../src/content/strings.ts'
+import { errorSummary, MESSAGE_GENERIC } from '../src/features/spending-plan/entry-form.ts'
+import { recordWords } from '../src/design/primitives/forms/record-words.ts'
+import { updateWords } from '../src/features/spending-plan/update-words.ts'
+import { codeWords } from '../src/features/resume/code-words.ts'
+import { continueWords } from '../src/features/resume/continue-words.ts'
+import { planWeeksNotice } from '../src/features/sheets-print/section-options.ts'
+import { ENTRIES } from '../src/features/wren/knowledge/index.ts'
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 
@@ -32,49 +27,49 @@ type Row = { card: string; file: string; now: string; was: string }
 const ROWS: Row[] = [
   {
     card: 'F07',
-    file: 'src/ui/screens/enter/enter.tsx',
+    file: 'src/features/spending-plan/enter.tsx',
     now: 'Check what you have. If you don’t know a balance, choose “Not sure.” Enter 0 only if you know it’s zero.',
     was: "What you have now and what you must pay. Not sure? Choose I don't know.",
   },
   {
     card: 'F08',
-    file: 'src/ui/screens/enter/enter.tsx',
+    file: 'src/features/spending-plan/enter-folds.tsx',
     now: 'Also add <small>(optional)</small>: time I counted, pay I expect, cash I took out',
     was: 'Also note down <small>optional</small>',
   },
   {
     card: 'F09',
-    file: 'src/ui/screens/enter/enter.tsx',
+    file: 'src/features/spending-plan/enter-folds.tsx',
     now: 'Do my cash and card amounts above already include this withdrawal?',
     was: 'Do the balances above already include this withdrawal?',
   },
   {
     card: 'F06',
-    file: 'src/ui/screens/enter/enter.tsx',
+    file: 'src/features/spending-plan/use-enter-form.ts',
     now: 'This did not work. Check the form and try again.',
     was: 'This could not be saved. Check the form and try again.',
   },
   {
     card: 'F13',
-    file: 'src/ui/screens/money/money-dialogs.tsx',
+    file: 'src/features/spending-plan/money-info-dialogs.tsx',
     now: 'See the official ways to apply for food assistance. This step asks no money questions.',
     was: 'Official ways to apply for food assistance. No money questions.',
   },
   {
     card: 'F20',
-    file: 'src/ui/screens/week-sheet/week-sheet.tsx',
+    file: 'src/features/sheets-print/week-sheet.tsx',
     now: 'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.',
     was: 'If nothing printed, copy the boxed lines by hand. Your work is still here.',
   },
   {
     card: 'F20',
-    file: 'src/ui/screens/preview/preview.tsx',
+    file: 'src/features/sheets-print/preview.tsx',
     now: 'If nothing printed, choose Copy by hand instead and write the boxed lines on paper. Your work is still here.',
     was: 'If nothing printed, copy the boxed lines by hand. Your work is still here.',
   },
   {
     card: 'saved to kept',
-    file: 'src/ui/screens/about/about.tsx',
+    file: 'src/features/utility/about.tsx',
     now: 'We keep your plan in this tab unless you choose to save an encrypted copy on your own device. Nothing is sent anywhere.',
     was: "What you type stays in this browser tab's memory. It is not saved and it is not sent anywhere.",
   },
@@ -125,7 +120,7 @@ describe('the word tables, word for word', () => {
   })
   test('F19 the plan-over-six-weeks notice names the tick boxes', () => {
     expect(planWeeksNotice).toBeTypeOf('function')
-    expect(read('src/ui/screens/week-sheet/section-options.ts')).toContain(
+    expect(read('src/features/sheets-print/section-options.ts')).toContain(
       'To print fewer pages, untick Costs and the calendar.',
     )
   })
@@ -309,7 +304,11 @@ describe('the sweep: no string a person reads says this computer, or says saved 
         if (KEEP.some((kept) => text.includes(kept)) || KEEP_WHOLE.includes(text)) continue
         // An element id, and the lowercase words Wren matches a question against, are not a sentence a person reads.
         if (/^[a-z]+(?:-[a-z]+)+$/.test(text)) continue
-        if (file.startsWith('src/ui/wren/') && /^[a-z -]+$/.test(text)) continue
+        if (
+          (file.startsWith('src/features/wren/') || file === 'src/design/primitives/targets.ts') &&
+          /^[a-z -]+$/.test(text)
+        )
+          continue
         hits.push(`${file}: ${text}`)
       }
     }

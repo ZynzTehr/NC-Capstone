@@ -1,0 +1,191 @@
+/* src/features/spending-plan/live-tally-aside.module.css */
+/* Angled desk receipt live tally and pencil artwork on the Enter spread. */
+.deskCell {
+  justify-content: flex-end;
+  padding-top: 3rem;
+  padding-bottom: clamp(2rem, 7svh, 4.75rem);
+}
+
+@media screen and (min-width: 64em) {
+  .deskCell {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    max-height: 100vh;
+  }
+
+  :global(body):has(dialog[open]) .deskCell {
+    position: relative;
+  }
+}
+
+.tallyBoard {
+  position: relative;
+  z-index: 2;
+  width: min(88%, 30.5rem);
+}
+
+.receiptCard {
+  position: relative;
+  overflow: visible;
+  margin-block: 0.5rem;
+  padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.5rem, 3vw, 2.5rem);
+  background-color: var(--paper-pure);
+  color: var(--ink);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(-3deg);
+}
+
+.receiptCard::before,
+.receiptCard::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(135deg, transparent 6px, var(--paper-pure) 6.2px) 0 0 / 11px 10px;
+  pointer-events: none;
+}
+
+.receiptCard::before {
+  bottom: calc(100% - 1px);
+}
+
+.receiptCard::after {
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
+}
+
+.receiptExclusion {
+  margin: 0.75rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--pencil);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.38;
+  color: var(--ink);
+}
+
+.receiptInner {
+  position: relative;
+  z-index: 1;
+}
+
+.receiptHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem 0.75rem;
+}
+
+.receiptDate {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.receiptWhy {
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.receiptFigure {
+  display: block;
+  margin: 0.5rem 0 0.875rem;
+  font-family: var(--font-head);
+  font-size: clamp(2.5rem, 4.3vw, 4.25rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.receiptSub {
+  margin: 0;
+  max-width: none;
+  font-size: 0.96875rem;
+  color: var(--muted-ink);
+}
+
+.receiptBreakdown {
+  margin: 0.875rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--g-line);
+  font-size: 0.9375rem;
+}
+
+.receiptBreakdown > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.2rem 0;
+}
+
+.receiptBreakdown dt {
+  color: var(--muted-ink);
+}
+
+.receiptBreakdown dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.receiptNote {
+  margin: 0.375rem 0 0;
+  max-width: none;
+  font-size: 0.875rem;
+  color: var(--muted-ink);
+}
+
+.pencilLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pencilArt {
+  position: absolute;
+  right: -5.5%;
+  bottom: 3%;
+  width: min(31%, 11.5rem);
+  height: auto;
+  transform: rotate(-23deg);
+  pointer-events: none;
+  filter: drop-shadow(3px 7px 6px var(--g-scrim-photo-1));
+}
+
+@media screen and (max-width: 56.25em) {
+  .deskCell {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+  }
+
+  .pencilLayer,
+  .pencilArt {
+    display: none;
+  }
+}
+
+@keyframes tally-lay-down {
+  from {
+    translate: 8px 36px;
+    rotate: 3deg;
+    opacity: 0.2;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .receiptCard {
+    animation: tally-lay-down 470ms cubic-bezier(0.21, 0.87, 0.26, 1) both;
+  }
+}

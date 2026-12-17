@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { describe, expect, test } from 'vite-plus/test'
-import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
-import { WrenAvatar } from '../src/ui/wren/wren-avatar.tsx'
+import { findBannedPhrases } from '../src/content/banned-phrases.ts'
+import { WrenAvatar } from '../src/design/primitives/wren-avatar.tsx'
 import { cssProblems, firstLoadAssets, inlineProblems } from './export-checks.ts'
 import { DEMONSTRATION_LINE, NOT_FOUND_HEADING } from './policy.ts'
 import { name } from '../app.config.ts'
@@ -17,7 +17,7 @@ const notFound = readFileSync('404.html', 'utf8')
 const index = readFileSync('index.html', 'utf8')
 const notFoundCss = readFileSync('public/not-found.css', 'utf8')
 const bootCss = readFileSync('public/boot.css', 'utf8')
-const tokens = readFileSync('src/ui/styles/tokens.css', 'utf8')
+const tokens = readFileSync('src/design/styles/tokens.css', 'utf8')
 
 const NOT_FOUND_TEXT =
   'The address may have a typo, or the page has moved. Nothing you typed into this site was sent anywhere.'

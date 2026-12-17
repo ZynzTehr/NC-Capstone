@@ -1,0 +1,36 @@
+/* src/design/primitives/date-field.module.css */
+.field {
+  margin: 0 0 var(--space-4);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.labelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+}
+
+.labelRow .label {
+  margin-bottom: 0;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.muted {
+  color: var(--muted-ink);
+}
+
+.error {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+}

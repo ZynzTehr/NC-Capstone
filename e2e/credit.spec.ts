@@ -2,8 +2,8 @@
 // Browser suite credit: rows QS1 to QS6, RS1 to RS15, RD1 to RD4, CE1 to CE12 and PR1 to PR5 of ticket 57,
 // migrated to the third-build Credit & identity tabbed spread + step-by-step CreditRoute screens.
 import { name } from '../app.config.ts'
-import { register } from '../src/packages/content/index.ts'
-import { firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
+import { register } from '../src/content/index.ts'
+import { firstStaleDay, lastCurrentDay } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture, heading, openAt } from './support/a11y-states.ts'

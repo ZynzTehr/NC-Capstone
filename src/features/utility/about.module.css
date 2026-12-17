@@ -1,0 +1,147 @@
+/* src/features/utility/about.module.css */
+/* About and limits as the mockup's dialog (ticket 56, stage D): radius 18, a 10 pixel offset shadow, up to 640 pixels wide,
+   a head that stays in view with a level 2 heading and a ghost Close, and a body that scrolls up to 70 percent of the
+   window's height. The backdrop is the page's own (base.css). */
+.dialog {
+  position: fixed;
+  margin: auto;
+  width: calc(100% - 2rem);
+  max-width: 40rem;
+  padding: 0;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius-dialog);
+  background-color: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+  /* The dialog is the container its head is sized by, so the head answers to the text size (a root font size at 200 percent,
+     or the browser's own setting) and not only to the window. */
+  container-type: inline-size;
+}
+
+.dialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(4px);
+}
+
+/* A column: the head is a box of its own above the body, so it stays in view while only the body scrolls. A rule on the
+   open dialog alone, so a closed one stays hidden. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2rem);
+}
+
+.head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--g-line);
+  border-radius: calc(var(--radius-dialog) - 1px) calc(var(--radius-dialog) - 1px) 0 0;
+  background: var(--paper);
+}
+
+.head h2 {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  font-weight: 560;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--space-5);
+  border-top: 1px solid var(--g-line-soft);
+  border-radius: 0 0 calc(var(--radius-dialog) - 2px) calc(var(--radius-dialog) - 2px);
+  background: var(--paper);
+}
+
+.askSlot {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Close keeps its one word whole: the heading beside it wraps first (a phone at 390 wide broke the word). */
+.head button {
+  flex: none;
+  white-space: nowrap;
+  margin-top: 0;
+  min-height: var(--control);
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 70dvh;
+  padding: 0.5rem var(--space-5) var(--space-5);
+  overflow: auto;
+  scrollbar-width: none;
+  border-radius: 0 0 calc(var(--radius-dialog) - 2px) calc(var(--radius-dialog) - 2px);
+  font-family: var(--font);
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.body h3 {
+  margin: var(--space-5) 0 var(--space-1);
+  font-size: 1.25rem;
+}
+
+.body ul {
+  max-width: none;
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+.body li {
+  font-size: 1.03125rem;
+}
+
+.body li + li {
+  margin-top: var(--space-1);
+}
+
+/* Wren's dock sits at the bottom right of the window, over the lower corner of this box. The extra room lets the last lines
+   scroll clear of it (ticket 58). */
+.bodyHelper {
+  padding-bottom: calc(var(--space-5) + 4rem);
+}
+
+/* A dialog under 14 text-widths wide (a phone at 150 percent text or more): the title stands above Close, each on a line of
+   its own, and the text under them keeps the room, so the body shows and scrolls instead of one syllable to a line (review of
+   2026-12-08, F-01). The head's padding and the title's size come down so the body has the most of the window. */
+@container (max-width: 14em) {
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .head h2 {
+    font-size: 1.5rem;
+  }
+
+  .body {
+    padding-right: var(--space-4);
+    padding-left: var(--space-4);
+  }
+}

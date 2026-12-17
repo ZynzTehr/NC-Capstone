@@ -1,0 +1,45 @@
+/* src/design/primitives/projected-amount.module.css */
+.amount {
+  display: block;
+  text-align: right;
+  color: var(--ink);
+}
+
+.figure {
+  display: block;
+  font-family: var(--serif);
+  /* Caps long figures on narrow windows at 200 percent text so amounts never break mid-word, while staying 1.5rem at 100 percent. */
+  font-size: min(var(--text-figure), 10vw);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.line {
+  display: block;
+  font-size: var(--text-label);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.inlineFigure {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A figure is never broken between its sign and its amount, however narrow the room (ticket 61, stage 3a, D5). */
+.whole {
+  white-space: nowrap;
+}
+
+.inlineLines {
+  display: block;
+  color: var(--ink);
+}
+
+.legend {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-label);
+  line-height: 1.4;
+  color: var(--ink);
+}

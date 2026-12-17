@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 import { REASONS, SCREENS, STATES, TABLE, WREN_SCREENS, WREN_STATES } from '../e2e/support/a11y-table.ts'
-import { SCREEN_IDS } from '../src/ui/shell/screen-ids.ts'
+import { SCREEN_IDS } from '../src/app/screen-ids.ts'
 import { coverageProblems, parseVisited, wrenCoverageProblems } from './a11y-coverage-checks.ts'
 
 const everyVisited = (): Set<string> =>

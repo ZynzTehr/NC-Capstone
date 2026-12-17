@@ -2,8 +2,8 @@
 // Browser suite card-bill-journey: rows J1 to J29 (with J3b), K1, K2, L2 and P1 to P4 of ticket 19,
 // migrated to the third-build 3-step Credit Card Payments chapter (prepare -> script -> pending).
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
-import { debtOwedNote, hardshipTemplate, longDate, zeroBufferLine } from '../src/packages/content/index.ts'
-import { addDays, checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
+import { debtOwedNote, hardshipTemplate, longDate, zeroBufferLine } from '../src/content/index.ts'
+import { addDays, checkedDate, firstStaleDay } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'

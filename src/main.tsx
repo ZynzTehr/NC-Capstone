@@ -1,13 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './ui/styles/tokens.css'
-import './ui/styles/fonts.css'
-import './ui/styles/surfaces.css'
-import './ui/styles/base.css'
-import './ui/styles/motion.css'
-import './ui/styles/print.css'
-import { MotionProvider } from './ui/motion/motion-provider'
-import { Shell } from './ui/shell/shell'
+import './design/styles/tokens.css'
+import './design/styles/fonts.css'
+import './design/styles/surfaces.css'
+import './design/styles/base.css'
+import './design/styles/motion.css'
+import './design/styles/print.css'
+import { MotionProvider } from './design/primitives/motion/motion-provider'
+import { Shell } from './app/shell'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('root element missing')

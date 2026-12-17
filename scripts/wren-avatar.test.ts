@@ -4,10 +4,10 @@
 // node:fs, and the drawing is read as text.
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { POSES } from '../src/ui/wren/wren-avatar.tsx'
+import { POSES } from '../src/design/primitives/wren-avatar.tsx'
 
-const source = readFileSync('src/ui/wren/wren-avatar.tsx', 'utf8')
-const sheet = readFileSync('src/ui/wren/wren-trigger.module.css', 'utf8')
+const source = readFileSync('src/design/primitives/wren-avatar.tsx', 'utf8')
+const sheet = readFileSync('src/design/primitives/wren-trigger.module.css', 'utf8')
 
 describe('the drawing of Wren', () => {
   test('there are six poses, each named in the drawing', () => {

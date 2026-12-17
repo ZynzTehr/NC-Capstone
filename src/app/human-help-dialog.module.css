@@ -1,0 +1,185 @@
+/* src/app/human-help-dialog.module.css */
+/* "You're not alone." human help modal styles (frame 29-people). */
+.dialog {
+  width: min(94vw, 31rem);
+  border-radius: 0.9375rem;
+  overflow: hidden;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  position: relative;
+  flex: none;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--white);
+}
+
+.topInner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6875rem;
+  padding: 0.9375rem 0.875rem 0.9375rem 1.375rem;
+}
+
+.heart {
+  flex: none;
+  color: var(--gold-soft);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.625rem, 4.5vw, 2.125rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--white);
+}
+
+.closeBtn {
+  margin-left: auto;
+  background: var(--g-white-faint);
+  color: var(--white);
+}
+
+.closeBtn:hover {
+  background: var(--g-white-hover);
+}
+
+.body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  isolation: isolate;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.bodyInner {
+  position: relative;
+  z-index: 1;
+  padding: 1.125rem 1.5rem 0.875rem;
+  font-family: var(--font);
+}
+
+.lead {
+  margin: 0 0 0.75rem;
+  max-width: none;
+  font-size: 1rem;
+  line-height: 1.44;
+  color: var(--ink);
+}
+
+.callRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.dialBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2.875rem;
+  padding: 0.5rem 1.0625rem;
+  border-radius: 0.4375rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.script {
+  margin: 0 0 0.6875rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--gold-border);
+  background: var(--gold-note);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.note {
+  margin: 0 0 0.625rem;
+  max-width: none;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--muted-ink);
+}
+
+.helpFold {
+  margin: 0;
+  border-top: 1px solid var(--g-line-soft);
+}
+
+.helpFold:last-of-type {
+  border-bottom: 1px solid var(--g-line-soft);
+}
+
+.helpFold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.875rem;
+  padding: 0.5rem 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.helpFold summary::-webkit-details-marker {
+  display: none;
+}
+
+.backBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  margin-top: 0.5rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.backBtn:hover {
+  color: var(--primary);
+}
+
+@media screen and (max-width: 28.75em) {
+  .topInner {
+    padding: 0.75rem 0.6875rem 0.75rem 1.0625rem;
+    gap: 0.5rem;
+  }
+
+  .bodyInner {
+    padding: 1rem 1.125rem 0.75rem;
+  }
+
+  .helpFold summary {
+    font-size: 0.96875rem;
+  }
+}

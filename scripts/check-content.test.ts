@@ -2,7 +2,7 @@
 // Row K1: Node can load the script, and its verdict matches checkContent for the machine's local date.
 import { spawnSync } from 'node:child_process'
 import { describe, expect, test } from 'vite-plus/test'
-import { checkContent } from '../src/packages/content/index.ts'
+import { checkContent } from '../src/content/index.ts'
 
 const pad = (value: number): string => String(value).padStart(2, '0')
 

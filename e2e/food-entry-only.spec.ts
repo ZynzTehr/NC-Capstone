@@ -1,8 +1,8 @@
 // e2e/food-entry-only.spec.ts
 // Browser suite food-entry-only: rows F1 to F14, migrated to third-build Help with essentials & Somewhere else screens.
 import { name } from '../app.config.ts'
-import { longDate } from '../src/packages/content/dates.ts'
-import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/packages/content/register-dates.ts'
+import { longDate } from '../src/content/dates.ts'
+import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/content/register-dates.ts'
 import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'

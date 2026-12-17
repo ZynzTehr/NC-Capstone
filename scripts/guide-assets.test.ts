@@ -2,7 +2,7 @@
 // Pins public/guide/ to GUIDE_FILES, KNOWN_GUIDE_FILE_NAMES, allowed extensions, and export size limits.
 import { readdirSync, statSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { GUIDE_FILES, KNOWN_GUIDE_FILE_NAMES } from '../src/ui/guide/guide-assets.ts'
+import { GUIDE_FILES, KNOWN_GUIDE_FILE_NAMES } from '../src/design/layout/guide-assets.ts'
 import { fileProblems } from './export-checks.ts'
 
 const FOLDER = 'public/guide'

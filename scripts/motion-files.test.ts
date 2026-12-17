@@ -11,14 +11,14 @@ function walk(dir: string): string[] {
   )
 }
 
-const provider = readFileSync('src/ui/motion/motion-provider.tsx', 'utf8')
-const words = readFileSync('src/ui/motion/motion-words.ts', 'utf8')
-const signals = readFileSync('src/ui/motion/device-signals.ts', 'utf8')
+const provider = readFileSync('src/design/primitives/motion/motion-provider.tsx', 'utf8')
+const words = readFileSync('src/design/primitives/motion/motion-words.ts', 'utf8')
+const signals = readFileSync('src/design/primitives/motion/device-signals.ts', 'utf8')
 
-describe('MG7 the raw hints never leave src/ui/motion/', () => {
+describe('MG7 the raw hints never leave src/design/primitives/motion/', () => {
   test('no file outside the folder imports the signals or the probe', () => {
     for (const path of walk('src')) {
-      if (path.startsWith('src/ui/motion/') || !/\.tsx?$/.test(path)) continue
+      if (path.startsWith('src/design/primitives/motion/') || !/\.tsx?$/.test(path)) continue
       const text = readFileSync(path, 'utf8')
       expect(text, path).not.toMatch(/from\s*['"][^'"]*\/(device-signals|frame-probe)(\.tsx?)?['"]/)
     }
@@ -36,7 +36,7 @@ describe('MG7 the raw hints never leave src/ui/motion/', () => {
     }
   })
   test('nothing the signals module reads is logged, stored, sent or put in the address, the title or a cookie', () => {
-    for (const text of [signals, provider, readFileSync('src/ui/motion/frame-probe.ts', 'utf8')]) {
+    for (const text of [signals, provider, readFileSync('src/design/primitives/motion/frame-probe.ts', 'utf8')]) {
       expect(text).not.toMatch(
         /\b(console|fetch|localStorage|sessionStorage|indexedDB|history|location|cookie|title)\b\s*[.([=]/,
       )
@@ -65,17 +65,17 @@ describe('MW5 Automatic claims only what the build reads', () => {
 
 describe('MX3 and MP6 imperative motion goes through one file, with no library and no style written', () => {
   const sources = walk('src').filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
-  test('only src/ui/motion/play.ts calls .animate(', () => {
+  test('only src/design/primitives/motion/play.ts calls .animate(', () => {
     const callers = sources.filter((path) => /\.animate\(/.test(readFileSync(path, 'utf8')))
-    expect(callers).toEqual(['src/ui/motion/play.ts'])
+    expect(callers).toEqual(['src/design/primitives/motion/play.ts'])
   })
   test("no file under src imports the Motion library (ticket 62, Question 1: the browser's own animate)", () => {
     for (const path of sources) {
       expect(readFileSync(path, 'utf8'), path).not.toMatch(/from\s*['"]motion(\/[^'"]*)?['"]/)
     }
   })
-  test('the files of src/ui/motion/ write no style attribute, no style element and no inline style', () => {
-    for (const path of sources.filter((file) => file.startsWith('src/ui/motion/'))) {
+  test('the files of src/design/primitives/motion/ write no style attribute, no style element and no inline style', () => {
+    for (const path of sources.filter((file) => file.startsWith('src/design/primitives/motion/'))) {
       const text = readFileSync(path, 'utf8').replaceAll(/\/\/.*$/gm, '')
       expect(text, path).not.toMatch(/\.style\b|cssText|setAttribute\(\s*['"]style|createElement\(\s*['"]style/)
     }

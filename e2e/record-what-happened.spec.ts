@@ -2,8 +2,8 @@
 // Browser suite record-what-happened: rows K1 to K19 and Y1 to Y7 of ticket 22, migrated to third-build navigation and CustomSelect/CustomCalendarPicker.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { name } from '../app.config.ts'
-import { longDate } from '../src/packages/content/dates.ts'
-import { checkedDate } from '../src/packages/content/register-dates.ts'
+import { longDate } from '../src/content/dates.ts'
+import { checkedDate } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'

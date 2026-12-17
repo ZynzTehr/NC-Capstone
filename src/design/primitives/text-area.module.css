@@ -1,0 +1,6 @@
+/* src/design/primitives/text-area.module.css */
+.area {
+  max-width: 100%;
+  resize: vertical;
+  line-height: 1.4;
+}

@@ -1,11 +1,11 @@
 // scripts/county-card-addresses.test.ts
 // Rows SH1, SH2, SH4 and SH7 of ticket 40, the addresses as literals. Rule B38 of scripts/source-bans.ts bans an address
-// literal under src/ outside the content package, so src/packages/sheets/county-card.test.ts reads them from the register.
+// literal under src/ outside the content package, so src/sheets/county-card.test.ts reads them from the register.
 // This file is outside src/, so it holds the literals the ticket lists, and they are not read from the code under test.
 import { describe, expect, test } from 'vite-plus/test'
-import { countyView, route, type CountyRecord } from '../src/packages/content/index.ts'
-import { caAlpine } from '../src/packages/content/records/counties/alpine.ts'
-import { countyCardSheet, foodChecklistSheet, toPlainText, type SheetModel } from '../src/packages/sheets/index.ts'
+import { countyView, route, type CountyRecord } from '../src/content/index.ts'
+import { caAlpine } from '../src/content/records/counties/alpine.ts'
+import { countyCardSheet, foodChecklistSheet, toPlainText, type SheetModel } from '../src/sheets/index.ts'
 
 const input = { siteUrl: 'site.invalid', printDate: '2026-12-03' }
 const COUNTY_LIST = 'https://www.cdss.ca.gov/county-offices'

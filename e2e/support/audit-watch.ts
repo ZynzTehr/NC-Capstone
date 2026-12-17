@@ -1,7 +1,7 @@
 // e2e/support/audit-watch.ts
 // What the audit run records about itself: the screens it visited, the text it typed, every request, and every
 // attempt to reach a model host. It is set up before the first page load.
-import { SCREEN_IDS } from '../../src/ui/shell/screen-ids.ts'
+import { SCREEN_IDS } from '../../src/app/screen-ids.ts'
 import { seeds } from '../seeds.ts'
 import type { Page } from '../privacy-guard.ts'
 import { MODEL_HOSTS, blockModelHosts } from './model-hosts.ts'

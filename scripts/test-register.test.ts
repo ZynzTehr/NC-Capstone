@@ -4,8 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 import { registerAddresses } from '../e2e/support/register-addresses.ts'
-import { zipTableSource } from '../src/packages/content/california.ts'
-import { shippedRegister } from '../src/packages/content/shipped-register.ts'
+import { zipTableSource } from '../src/content/california.ts'
+import { shippedRegister } from '../src/content/shipped-register.ts'
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -19,8 +19,8 @@ function stripComments(source: string): string {
 }
 
 describe('one 30-day rule and second export wiring: rows S3, T3, T4 and L1b', () => {
-  test('S3 only dates.ts holds the standalone number 31 under src/packages/content/ and no file holds STALE_AFTER_DAYS', () => {
-    const files = walk('src/packages/content').filter(
+  test('S3 only dates.ts holds the standalone number 31 under src/content/ and no file holds STALE_AFTER_DAYS', () => {
+    const files = walk('src/content').filter(
       (path) =>
         path.endsWith('.ts') &&
         !path.endsWith('.test.ts') &&
@@ -36,7 +36,7 @@ describe('one 30-day rule and second export wiring: rows S3, T3, T4 and L1b', ()
       if (found.length > 0) hits.push({ path, count: found.length })
       if (stripped.includes('STALE_AFTER_DAYS')) staleAfter.push(path)
     }
-    expect(hits).toEqual([{ path: 'src/packages/content/dates.ts', count: 1 }])
+    expect(hits).toEqual([{ path: 'src/content/dates.ts', count: 1 }])
     expect(staleAfter).toEqual([])
   })
 

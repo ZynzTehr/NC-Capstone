@@ -1,0 +1,203 @@
+/* src/design/primitives/status-choice.module.css */
+.field {
+  margin: 0 0 var(--space-4);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-3);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* A field in error: a thicker pencil edge. The words under it carry the meaning. */
+.input[aria-invalid='true'] {
+  border-width: var(--focus-outer);
+  border-color: var(--pencil);
+  padding-left: calc(var(--space-3) - 1px);
+}
+
+.error {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+}
+
+.wrap {
+  margin: 0 0 var(--space-4);
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+/* Kept as a real <legend> first child of <fieldset> while floating beside a "?" button outside it (ticket 58, decision 14). */
+.legendInline {
+  float: left;
+  padding: 0;
+  margin: 0 var(--space-1) 0 0;
+  font-weight: 700;
+  line-height: var(--control);
+}
+
+.legendMark {
+  float: left;
+}
+
+.afterLegend {
+  clear: both;
+}
+
+.option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: var(--space-1) 0;
+}
+
+.optionLabel {
+  flex: 1 1 0;
+  /* The label keeps its longest word whole: a word that does not fit beside the radio goes under it (ticket 61, stage 3a, D5). */
+  overflow-wrap: break-word;
+}
+
+.radio {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
+.optionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+/* On a wide screen a short group lays its choices side by side and wraps them: each keeps a target of 44 by 44. Below
+   64em it stays one choice to a line. The unit is em, so 200 percent text returns to the narrow layout. */
+@media (min-width: 64em) {
+  .across {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+  }
+}
+
+/* Enter's segmented control in the redesign mockup (tickets 55 and 56), used by Enter only: the options in one box with a 2
+   pixel Ink frame and a radius of 12, a rule between them, 700 type 46 pixels tall, the chosen one filled Ink with its words in
+   the card colour. Each option keeps its native radio, laid over its segment at no opacity, so it takes the click and the
+   keys, and the browser's own group still moves between them; the ring is drawn on the segment, since the radio itself is not
+   seen. The
+   row wraps only when it cannot fit, as at 320 pixels or at 200 percent text, and on a phone the type and the sides of each
+   segment ease down with the window, so the three sit in one row. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  min-width: min(100%, 22rem);
+  max-width: 100%;
+  overflow: hidden;
+  gap: var(--edge-field);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 0.75rem;
+  background: var(--ink);
+}
+
+/* The rule between segments is the box's Ink showing through the gap, so a row that wraps keeps clean rules. */
+.segments .optionRow {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--white);
+}
+
+/* The segments are one row of words that never go under a radio: the radio is not seen there. */
+.segments .option {
+  position: relative;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: 2.875rem;
+  padding: 0.625rem clamp(0.25rem, 4vw - 0.7rem, 1.125rem);
+  font-size: clamp(0.9375rem, 0.7rem + 0.6vw, 1rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.segments .optionLabel {
+  flex: 0 1 auto;
+}
+
+.segments .radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segments .optionRow:has(input:checked) {
+  background: var(--ink);
+  color: var(--paper-pure);
+}
+
+/* The ring of base.css, drawn inside the segment: the focus line outside and a Field line within it. The chosen segment is Ink,
+   and the focus colour on Ink is under 3 to 1, so the Field line is what keeps the ring seen there. */
+.segments .optionRow:has(input:focus-visible) {
+  outline: var(--focus-outer) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-outer));
+  box-shadow: inset 0 0 0 calc(var(--focus-outer) + var(--focus-inner)) var(--white);
+}
+
+.segments .optionRow:has(input:disabled) {
+  background: var(--paper-2);
+  color: var(--muted-ink);
+  text-decoration: line-through;
+}
+
+/* The reason a segment cannot be chosen, under the box. */
+.noteBelow {
+  margin: var(--space-2) 0 0;
+  color: var(--muted-ink);
+  font-size: 0.9375rem;
+}

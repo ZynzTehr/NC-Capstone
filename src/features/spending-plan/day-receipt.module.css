@@ -1,0 +1,286 @@
+/* src/features/spending-plan/day-receipt.module.css */
+/* Serrated day detail and plan summary receipt, plus DayBreakdown line items. */
+.strip {
+  position: relative;
+  overflow: visible;
+  margin-top: 0.5rem;
+  background-color: var(--paper-pure);
+  color: var(--ink);
+  box-shadow: var(--g-shadow-paper);
+  transform: rotate(1deg);
+  isolation: isolate;
+}
+
+.strip::before,
+.strip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(135deg, transparent 6px, var(--paper-pure) 6.2px) 0 0 / 11px 10px;
+  pointer-events: none;
+}
+
+.strip::before {
+  bottom: calc(100% - 1px);
+}
+
+.strip::after {
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
+}
+
+.stripClip {
+  position: absolute;
+  top: -1.375rem;
+  right: 1rem;
+  z-index: 3;
+  width: 2.75rem;
+  height: auto;
+  transform: rotate(6deg);
+  filter: drop-shadow(1px 1px 1px var(--g-clip-shadow));
+}
+
+.stripInner {
+  position: relative;
+  z-index: 1;
+  padding: 1.75rem clamp(1.25rem, 2vw, 2.25rem) 1.25rem;
+}
+
+.stripHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.stripTitle {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.stripDayTag {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.stripRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.stripPair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--g-line-soft);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.stripPair strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stripFinal {
+  border-bottom: 0;
+  padding: 0.625rem 0 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.payLine {
+  border-bottom: 1px solid var(--g-line-soft);
+}
+
+.payLinePair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0 0;
+  font-size: 1rem;
+}
+
+.payLinePair strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.payLineExcluded .payLinePair {
+  color: var(--muted-ink);
+}
+
+.payLineExcluded .payLinePair strong {
+  font-weight: 500;
+}
+
+.payLineCredited .payLinePair {
+  color: var(--green);
+}
+
+.payLineCredited .payLinePair strong {
+  font-weight: 700;
+}
+
+.payLineMeta {
+  display: block;
+  padding: 0.1875rem 0 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.38;
+  color: var(--muted-ink);
+}
+
+.payLineMeta strong {
+  color: var(--ink);
+}
+
+.stripActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.875rem;
+  margin-top: 0.25rem;
+}
+
+.stripLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--control);
+  padding: 0.125rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.stripLink span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.stripLink:hover {
+  color: var(--primary);
+}
+
+.pocketFold {
+  margin: 0.25rem 0;
+  border: 0;
+}
+
+.pocketSummary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4375rem;
+  min-height: var(--control);
+  padding: 0.375rem 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--ink);
+  list-style: none;
+  cursor: pointer;
+}
+
+.pocketSummary::-webkit-details-marker {
+  display: none;
+}
+
+.pocketFold[open] .pocketSummary svg {
+  transform: rotate(180deg);
+}
+
+.pocketBody {
+  padding-bottom: 0.375rem;
+}
+
+.pocketNote {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted-ink);
+}
+
+.weekly {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--g-line);
+}
+
+.weeklyTop {
+  margin-top: 0.25rem;
+}
+
+.weeklyPair {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--g-line-soft);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.weeklyPair strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weeklyFinal {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.stripEditBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--control);
+  margin-top: 0.25rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.stripEditBtn:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media screen and (max-width: 49.375em) {
+  .strip {
+    transform: none;
+  }
+}
+
+@keyframes receipt-lay-down {
+  from {
+    translate: 8px 36px;
+    rotate: 3deg;
+    opacity: 0.2;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .strip {
+    animation: receipt-lay-down 470ms cubic-bezier(0.21, 0.87, 0.26, 1) both;
+  }
+}

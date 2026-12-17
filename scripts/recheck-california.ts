@@ -5,7 +5,7 @@
 // date and never decides that a source is confirmed. Nothing runs it automatically: not check, not the build, not the deploy.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { californiaRecords, linkOf, type CountyRecord, type CountyWay } from '../src/packages/content/index.ts'
+import { californiaRecords, linkOf, type CountyRecord, type CountyWay } from '../src/content/index.ts'
 
 export type Fetched = { status: number; finalUrl: string; location: string | null; text: string } | { error: string }
 /** What one request is sent with. The test of the stub reads it. */

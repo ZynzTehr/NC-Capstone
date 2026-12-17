@@ -1,7 +1,7 @@
 // scripts/check-content.ts
 // Run as `node scripts/check-content.ts` or `pnpm check:content`. Checks the register against today's date.
 // `--due` lists each record's last current day and days left instead. `--today=YYYY-MM-DD` sets the date.
-import { register } from '../src/packages/content/index.ts'
+import { register } from '../src/content/index.ts'
 import { runCheckContent } from './check-content-options.ts'
 
 const now = new Date()

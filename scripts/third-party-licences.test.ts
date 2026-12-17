@@ -9,8 +9,8 @@ import { join } from 'node:path'
 import { build } from 'vite-plus'
 import { describe, expect, test } from 'vite-plus/test'
 import { name as siteName } from '../app.config.ts'
-import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
-import { ABOUT_LICENCES_LINK, ABOUT_LICENCES_PATH } from '../src/ui/screens/about/about-words.ts'
+import { findBannedPhrases } from '../src/content/banned-phrases.ts'
+import { ABOUT_LICENCES_LINK, ABOUT_LICENCES_PATH } from '../src/features/utility/about-words.ts'
 import {
   buildLicenceFile,
   ENTRIES,

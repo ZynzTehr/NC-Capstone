@@ -1,7 +1,7 @@
 // e2e/food-help-hint.spec.ts
 // Browser suite food-help-hint: rows FH1, FH2, FH4, FH10, FH14 to FH18 and RR1 to RR4, RR9, RR12, RR13, RR16
 // and the printed sheet check for "Food help you can ask for" on the Spending Plan.
-import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
+import { findBannedPhrases } from '../src/content/banned-phrases.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, START_HEADING, expectPicture } from './support/a11y-states.ts'

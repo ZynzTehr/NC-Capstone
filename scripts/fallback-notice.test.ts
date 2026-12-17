@@ -2,8 +2,8 @@
 // Rows C14 and B16: the older-browser notice in index.html, held to the register and to the banned phrases.
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
-import { longDate, register } from '../src/packages/content/index.ts'
+import { findBannedPhrases } from '../src/content/banned-phrases.ts'
+import { longDate, register } from '../src/content/index.ts'
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 const start = html.indexOf('class="fallback"')

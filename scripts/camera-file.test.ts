@@ -1,10 +1,10 @@
 // scripts/camera-file.test.ts
-// Row RM6 of ticket 60 (stage D, tier 3): the camera file keeps no picture and sends nothing. It reads src/ui/screens/continue/camera.ts
+// Row RM6 of ticket 60 (stage D, tier 3): the camera file keeps no picture and sends nothing. It reads src/features/resume/camera.ts
 // as text, which a test under src/ui cannot do, and lists the names that would keep or send a frame.
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 
-const source = readFileSync('src/ui/screens/continue/camera.ts', 'utf8')
+const source = readFileSync('src/features/resume/camera.ts', 'utf8')
 
 const NAMES = [
   'MediaRecorder',

@@ -1,0 +1,772 @@
+/* src/features/sheets-print/sheet-view.module.css */
+/* One look for screen and paper: the same rules, boxes and 1px edges. Print rules are under @media print. */
+
+/* The sheet keeps the type of paper on screen too: its own size and line height, not the page's. */
+.sheet {
+  margin-top: var(--space-4);
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.strip,
+.footer {
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.strip {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.footer {
+  margin-top: var(--space-5);
+  padding-top: var(--space-2);
+  border-top: var(--edge) solid var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+/* The wrapper table reserves room for the strip and repeats the footer on every printed page. On screen it is plain blocks. */
+.wrapper,
+.wrapper > tbody,
+.wrapper > tbody > tr,
+.wrapper > tbody > tr > td,
+.wrapperHead,
+.wrapperFoot,
+.wrapperFoot > tr,
+.footerCell {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+}
+
+.spacerTop {
+  display: none;
+}
+
+.section {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+}
+
+.boxed {
+  padding: var(--space-3);
+  border: var(--edge) solid var(--ink);
+}
+
+.heading {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--text-h2);
+  font-weight: 700;
+}
+
+.blockHeading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.paragraph {
+  margin: var(--space-3) 0;
+  max-width: none;
+}
+
+.hint {
+  display: block;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  margin: 0 0 var(--space-3);
+}
+
+.row {
+  border-bottom: var(--edge) solid var(--rule);
+}
+
+.field {
+  display: grid;
+  border-bottom: 0;
+  /* Two columns, the label and its value, until a column would be under 6.5 rem: then one under the other, so a word keeps its
+     line at 320 wide with large text (ticket 61, stage 3a, D5). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-1) 0;
+  overflow-wrap: break-word;
+}
+
+/* A row left for handwriting puts its label on the ruled line. */
+.fieldBlank {
+  align-items: end;
+}
+
+.scroller {
+  margin: 0 0 var(--space-3);
+  overflow-x: auto;
+}
+
+/* On screen a part wider than the window shows that it scrolls: a shade at each edge that has more behind it. The two shades
+   are fixed to the box and the two covers in the paper's own colour move with the content, so a shade is hidden where the
+   content has come to that edge, and there is none at all where nothing scrolls. No words, no script; the region is still a
+   tab stop with a name. The shade is the control edge, 3 to 1 or more against the paper (row T26b). Paper has no scroll box and
+   no shade (print.css and the print rule below). */
+@media screen {
+  .scroller {
+    background:
+      linear-gradient(to right, var(--sheet-fill) 30%, transparent) 0 0 / 2rem 100% no-repeat local,
+      linear-gradient(to left, var(--sheet-fill) 30%, transparent) 100% 0 / 2rem 100% no-repeat local,
+      linear-gradient(to right, var(--control-edge), transparent) 0 0 / 0.75rem 100% no-repeat scroll,
+      linear-gradient(to left, var(--control-edge), transparent) 100% 0 / 0.75rem 100% no-repeat scroll;
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border: var(--edge) solid var(--ink);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+/* A header word never breaks, and the line number keeps its natural width. */
+.table th {
+  white-space: nowrap;
+}
+
+.caption {
+  padding: var(--space-1) 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+.lineNumber {
+  white-space: nowrap;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.values {
+  min-width: 11rem;
+}
+
+.valueSolo,
+.valuePair {
+  margin: 0 0 var(--space-1);
+}
+
+.valuePair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.blank {
+  position: relative;
+  display: block;
+  min-width: 4rem;
+  min-height: 8mm;
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tag {
+  text-transform: uppercase;
+}
+
+.writeIn {
+  margin: var(--space-3) 0;
+}
+
+.writeInLabel {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ruled {
+  min-height: 8mm;
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+/* The words of a resume code: the line's number, then its six words in numbered framed boxes (matching the Continue grid),
+   one row of six on paper and where the block is wide enough, two rows of three where it is not, and three rows of two with
+   the number above them on a phone. Slot numbers use a CSS counter so plain-text reads and copies stay clean. */
+.codeLines {
+  max-width: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+  container: code / inline-size;
+}
+
+.codeLine {
+  display: grid;
+  grid-template-columns: 1.75rem repeat(6, minmax(0, 1fr));
+  gap: var(--space-1) 0.3125rem;
+  align-items: stretch;
+  padding: var(--space-1) 0;
+  counter-reset: sheet-slot;
+  font-family: var(--serif);
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.codeNumber {
+  align-self: center;
+  font-family: var(--font);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.codeWord {
+  counter-increment: sheet-slot;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: var(--space-1) 0.3125rem;
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--radius-small);
+  background: var(--sheet-fill);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.codeWord::before {
+  content: counter(sheet-slot);
+  color: var(--muted-ink);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media screen {
+  @container code (width < 44rem) {
+    .codeLine {
+      grid-template-columns: 2rem repeat(3, minmax(0, 1fr));
+    }
+
+    .codeNumber {
+      grid-row: span 2;
+    }
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .codeLine {
+    /* Two words across, and one when a word would have under 5.5 rem: 320 wide with large text. Never three: a column is at least 42 percent. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(5.5rem, 42%)), 1fr));
+  }
+
+  .codeNumber {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
+.codeSquare {
+  margin: var(--space-3) 0;
+}
+
+.checklist {
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 8mm;
+}
+
+.box {
+  display: inline-block;
+  flex: none;
+  width: 5mm;
+  height: 5mm;
+  border: var(--edge) solid var(--ink);
+}
+
+/* The printed credit route (ticket 57). Its section headings already name each table, so a table's caption stays for assistive
+   technology and is not drawn twice. A checklist item of the parts of a report runs to several lines, so its box sits by the
+   first line, not the middle. */
+.route .caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.route .item {
+  align-items: flex-start;
+}
+
+.route .box {
+  margin-top: calc((1lh - 5mm) / 2);
+}
+
+/* The calendar: one cell a day, Sunday first, with a line to write the real figure. A short day is a heavy border,
+   the minus sign and the word, with no fill. The first short day has a double border. */
+.calTable {
+  width: 100%;
+  min-width: 54rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.calTable th {
+  padding: var(--space-1) var(--space-2);
+  border: var(--edge) solid var(--ink);
+  text-align: center;
+}
+
+.calCell {
+  height: 6rem;
+  padding: var(--space-1);
+  border: var(--edge) solid var(--ink);
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.calShort {
+  border: 2px solid var(--ink);
+}
+
+.calFirst {
+  border: 5px double var(--ink);
+}
+
+.calDate {
+  display: block;
+  font-weight: 400;
+}
+
+.calTag {
+  display: block;
+  font-size: var(--text-label);
+}
+
+.noBreak {
+  white-space: nowrap;
+}
+
+/* The one-off costs of a day sit under the date, with a line between them and the figure. */
+.calOneOff {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+.calLegend {
+  display: block;
+  font-weight: 400;
+}
+
+.calActual {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.calLine {
+  display: block;
+  min-height: 8mm;
+  border-bottom: var(--edge) solid var(--ink);
+}
+
+@media print {
+  .sheet,
+  .sheet * {
+    color: #000;
+    background: transparent;
+    font-size: 12pt;
+    line-height: 1.3;
+    border-color: #000;
+  }
+
+  .sheet {
+    margin: 0;
+  }
+
+  /* R13: the strip is fixed at the top of every page; the footer repeats via the wrapper tfoot so scrolled prints keep it. */
+  .strip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    margin: 0;
+    background: #fff;
+    height: 10mm;
+    overflow: hidden;
+  }
+
+  .footer {
+    margin: 0;
+    padding-top: 1.5mm;
+    background: #fff;
+    line-height: 1.35;
+    overflow: visible;
+  }
+
+  .wrapper {
+    display: table;
+    table-layout: fixed;
+  }
+
+  .wrapper > tbody {
+    display: table-row-group;
+  }
+
+  .wrapper > tbody > tr,
+  .wrapperFoot > tr {
+    display: table-row;
+  }
+
+  .wrapper > tbody > tr > td {
+    display: table-cell;
+  }
+
+  .wrapperHead {
+    display: table-header-group;
+  }
+
+  .wrapperFoot {
+    display: table-footer-group;
+  }
+
+  .spacerTop {
+    display: table-cell;
+    padding: 0;
+    border: 0;
+    height: 10mm;
+  }
+
+  .footerCell {
+    display: table-cell;
+    height: 17mm;
+    padding: 1.5mm 0 0;
+    border: 0;
+    vertical-align: bottom;
+  }
+
+  .heading {
+    margin: 3mm 0 2mm;
+    font-size: 14pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .blockHeading {
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .caption {
+    break-after: avoid;
+  }
+
+  .section {
+    break-inside: avoid;
+    margin-bottom: 4mm;
+  }
+
+  .breaks {
+    break-inside: auto;
+  }
+
+  /* One way to apply: its name, its lines, its caution and its source stay on one page when they fit one. */
+  .way {
+    break-inside: avoid;
+  }
+
+  .row,
+  .ruled,
+  .item {
+    break-inside: avoid;
+    border-bottom: 1px solid #000;
+  }
+
+  .boxed,
+  .table th,
+  .table td,
+  .strip,
+  .footer,
+  .blank,
+  .ruled,
+  .box {
+    border-width: 1px;
+    border-style: solid;
+    border-color: #000;
+  }
+
+  .boxed {
+    padding: 2mm;
+  }
+
+  /* The section of the resume code (the class is on the section for these rules only) and its words take a little less height
+     on paper: Dana's sheet with the code ticked then prints on the same 4 pages as without it. */
+  .codeLines {
+    margin: 1mm 0;
+  }
+
+  .codeLine {
+    padding: 0.5mm 0;
+    line-height: 1.3;
+  }
+
+  /* On paper the square sits at the left of the three notes, so it takes no height of its own beyond them: the section is a grid of
+     two columns, the heading, the count and the words across both, then the square (with its caption) and the notes beside it. The
+     order of the page is the order of the markup, row by row. */
+  .codeSection {
+    display: grid;
+    grid-template-columns: minmax(44mm, auto) minmax(0, 1fr);
+    column-gap: 3mm;
+    align-items: start;
+  }
+
+  .codeSection > .heading,
+  .codeSection > .codeLines,
+  .codeSection > .paragraph:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .codeSquare {
+    grid-column: 1;
+    grid-row: span 3;
+    margin: 1mm 0;
+    break-inside: avoid;
+  }
+
+  .codeSection > .paragraph:nth-child(n + 5) {
+    grid-column: 2;
+  }
+
+  .codeSection .heading {
+    margin: 1mm 0;
+  }
+
+  .codeSection .paragraph {
+    margin: 1mm 0;
+  }
+
+  .strip {
+    border-width: 0 0 1px;
+  }
+
+  .footer {
+    border-width: 1px 0 0;
+  }
+
+  .blank,
+  .ruled {
+    border-width: 0 0 1px;
+  }
+
+  .table th,
+  .table td {
+    padding: 1mm 2mm;
+  }
+
+  .head {
+    display: table-header-group;
+  }
+
+  .calTable {
+    min-width: 0;
+  }
+
+  .calTable th {
+    padding: 0.5mm 1mm;
+    border: 1px solid #000;
+  }
+
+  .calRow,
+  .whole {
+    break-inside: avoid;
+  }
+
+  .calCell {
+    height: auto;
+    padding: 1mm;
+    border: 1px solid #000;
+  }
+
+  .calShort {
+    border: 2px solid #000;
+  }
+
+  .calFirst {
+    border: 4px double #000;
+  }
+
+  .calLine {
+    border-bottom: 1px solid #000;
+  }
+
+  .calOneOff {
+    margin-bottom: 0.5mm;
+    padding-bottom: 0.5mm;
+    border-bottom: 1px solid #000;
+  }
+
+  .field {
+    border-bottom: 0;
+  }
+
+  .scroller {
+    overflow: visible;
+  }
+
+  /* In the day-by-day table the figure and the line that qualifies it share a row when they fit, to save paper. */
+  .table td [data-projected] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 2mm;
+  }
+
+  /* The numbered lines never end a page just before the lines printed beneath them, so the Check line is not
+     left alone at the top of a page. */
+  .joined {
+    break-after: avoid;
+  }
+
+  .fields {
+    break-inside: avoid;
+  }
+
+  .codeLine {
+    grid-template-columns: 1.5rem repeat(6, minmax(0, 1fr));
+    gap: 1.25mm;
+    padding: 0.75mm 0;
+    font-size: 0.9375rem;
+    break-inside: avoid;
+  }
+
+  .codeWord {
+    padding: 1mm 1.25mm;
+    border: 1px solid #000;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  .codeWord::before {
+    color: #000;
+    font-size: 0.6875rem;
+  }
+
+  /* The printed credit route fits one page, two for the report route: closer headings and paragraphs while keeping 12pt type
+     and blank rows tall enough to write in. */
+  .route .heading {
+    margin: 1.5mm 0 1mm;
+  }
+
+  .route .paragraph,
+  .route .writeIn,
+  .route .checklist {
+    margin: 0.5mm 0;
+  }
+
+  .route .section {
+    margin-bottom: 1.5mm;
+  }
+
+  .route .scroller {
+    margin: 0 0 1mm;
+  }
+
+  .route .table th,
+  .route .table td {
+    padding: 0.5mm 2mm;
+  }
+
+  .route .blank {
+    min-height: 6mm;
+  }
+
+  .route .ruled {
+    min-height: 6.5mm;
+  }
+
+  .values {
+    min-width: 0;
+  }
+
+  /* The printed card bill request keeps 12pt print type and all its words, using the closer paragraph, row and write-in spacing
+     already used by printed credit routes (ticket 19, row P3). */
+  .hardship .section {
+    margin-bottom: 2mm;
+  }
+
+  .hardship .heading {
+    margin: 1.5mm 0 1mm;
+  }
+
+  .hardship .blockHeading {
+    margin: 1.5mm 0 0.5mm;
+  }
+
+  .hardship .paragraph,
+  .hardship .writeIn,
+  .hardship .fields {
+    margin: 1mm 0;
+  }
+
+  .hardship .field {
+    padding: 0.5mm 0;
+  }
+
+  .hardship .table th,
+  .hardship .table td {
+    padding: 0.5mm 2mm;
+  }
+
+  .hardship .scroller {
+    margin: 0 0 1mm;
+  }
+
+  .hardship .caption {
+    padding: 0.5mm 0;
+  }
+
+  .hardship .blank {
+    min-height: 6mm;
+  }
+
+  .hardship .ruled {
+    min-height: 6.5mm;
+  }
+}

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 import { name, siteUrl } from '../app.config.ts'
-import { findBannedPhrases } from '../src/packages/content/banned-phrases.ts'
+import { findBannedPhrases } from '../src/content/banned-phrases.ts'
 import { iconLinkProblems, SHARE_LINE, shareTagProblems } from './deployed-checks.ts'
 import { inlineProblems } from './export-checks.ts'
 

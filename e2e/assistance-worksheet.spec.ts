@@ -2,8 +2,8 @@
 // Browser suite assistance-worksheet: rows A1 to A14 of ticket 21, migrated to third-build essentials & food screens.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { name, siteUrl } from '../app.config.ts'
-import { longDate } from '../src/packages/content/dates.ts'
-import { checkedDate, firstStaleDay } from '../src/packages/content/register-dates.ts'
+import { longDate } from '../src/content/dates.ts'
+import { checkedDate, firstStaleDay } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { START_HEADING, expectPicture } from './support/a11y-states.ts'

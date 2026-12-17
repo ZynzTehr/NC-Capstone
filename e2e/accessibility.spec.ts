@@ -3,7 +3,7 @@
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { readFileSync } from 'node:fs'
 import { name as appName } from '../app.config.ts'
-import { linkNotWorking } from '../src/packages/content/index.ts'
+import { linkNotWorking } from '../src/content/index.ts'
 import { expect, test, type A11y } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import {

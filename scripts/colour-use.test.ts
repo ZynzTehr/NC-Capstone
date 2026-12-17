@@ -25,7 +25,8 @@ function rawColours(file: string): string[] {
 /** Black and white in the print rules. */
 function isAllowed(entry: string): boolean {
   return (
-    (entry.startsWith('src/ui/styles/print.css') || entry.startsWith('src/ui/parts/sheet-view.module.css')) &&
+    (entry.startsWith('src/design/styles/print.css') ||
+      entry.startsWith('src/features/sheets-print/sheet-view.module.css')) &&
     /: #(000|fff)$/.test(entry)
   )
 }
@@ -49,7 +50,7 @@ describe('colour use', () => {
   test('C1 the only raw colours are black and white in the print rules', () => {
     const found = stylesheets().flatMap(rawColours)
     expect(found.filter((entry) => !isAllowed(entry))).toEqual([])
-    const base = readFileSync('src/ui/styles/base.css', 'utf8')
+    const base = readFileSync('src/design/styles/base.css', 'utf8')
     expect(base).not.toMatch(/rgb\(/)
   })
   test('C1b a colour word inside a custom property name is not taken for a raw colour, and a bare one is', () => {

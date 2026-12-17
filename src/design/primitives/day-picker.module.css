@@ -1,0 +1,25 @@
+/* src/design/primitives/day-picker.module.css */
+.field {
+  margin: 0 0 var(--space-4);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted-ink);
+  font-size: var(--text-label);
+}
+
+.error {
+  margin: var(--space-1) 0 0;
+  font-weight: 700;
+}
+
+.date {
+  margin-top: var(--space-3);
+}

@@ -1,0 +1,398 @@
+/* src/design/primitives/wren-trigger.module.css */
+/* Eager styles for WrenAvatar, the Ask Wren mast/dock trigger, and inline "?" HelpMarks.
+   Panel and Spotlight styles stay in wren.module.css and load lazily with wren-runtime.tsx. */
+
+.bird {
+  overflow: visible;
+  flex-shrink: 0;
+}
+.outline {
+  stroke: var(--g-wren-outline);
+}
+.inkFill {
+  fill: var(--ink);
+}
+.legGroup {
+  fill: none;
+}
+.legTint {
+  stroke: var(--g-wren-leg);
+}
+.tail {
+  fill: var(--g-wren-back-2);
+}
+.tailBar {
+  fill: var(--g-wren-tail-bar);
+  stroke: none;
+}
+.tailHighlight {
+  fill: none;
+  stroke: var(--g-wren-back-1);
+}
+.body {
+  fill: var(--wren-body);
+}
+.belly {
+  fill: var(--wren-belly);
+  stroke: none;
+}
+.bellySoft {
+  fill: var(--g-wren-chest-1);
+  stroke: none;
+}
+.feather {
+  fill: none;
+  stroke: var(--g-wren-feather);
+}
+.crown {
+  fill: var(--g-wren-crown-2);
+}
+.cheek {
+  fill: var(--g-wren-cheek);
+  stroke: none;
+}
+.brow {
+  fill: var(--g-wren-brow);
+  stroke: none;
+}
+.crownHighlight {
+  fill: none;
+  stroke: var(--g-wren-crown-1);
+}
+.beakTop {
+  fill: var(--g-wren-beak-top);
+}
+.beak {
+  fill: var(--wren-beak);
+}
+.eyeDark {
+  fill: var(--g-wren-eye-dark);
+  stroke: var(--g-wren-eye-ring);
+}
+.eyeLight {
+  fill: var(--white);
+  stroke: none;
+}
+.eyeWarm {
+  fill: var(--g-wren-chest-2);
+  stroke: none;
+}
+.wingDark {
+  fill: var(--g-wren-wing-dark);
+}
+.paper {
+  fill: var(--wren-wing);
+}
+.fold {
+  fill: var(--g-wren-wing-fold);
+}
+.pencilLine {
+  fill: none;
+  stroke: var(--pencil);
+}
+.wingRule {
+  fill: none;
+  stroke: var(--g-wren-wing-line);
+}
+.wrEye {
+  transform-origin: 46px 42px;
+}
+.wrTail {
+  transform-origin: 96px 74px;
+}
+.wrWing {
+  transform-origin: 60px 70px;
+}
+.wrHead {
+  transform-origin: 52px 55px;
+}
+.wrBody {
+  transform-origin: 65px 80px;
+}
+
+.dock {
+  position: fixed;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0 var(--space-4) 0 var(--space-1);
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper-pure);
+  box-shadow:
+    var(--shadow-button),
+    4px 4px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+}
+.dock:hover {
+  background: var(--paper-2);
+}
+.dock:focus-visible {
+  box-shadow:
+    0 0 0 var(--focus-inner) var(--white),
+    4px 4px 0 var(--ink);
+}
+.dock[hidden] {
+  display: none;
+}
+.dockLabel {
+  display: block;
+}
+.dockSub {
+  display: block;
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.face {
+  display: grid;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-right: var(--space-3);
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper-2);
+}
+.face svg {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 40em) {
+  .dock {
+    display: none;
+  }
+  .dock.inside:not([hidden]) {
+    display: flex;
+    width: 3.5rem;
+    height: 3.5rem;
+    min-height: 3.5rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .dock.inside .face {
+    width: 3rem;
+    height: 3rem;
+    margin: 0;
+  }
+  .dock.inside .face svg {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .dockLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media not all and (max-width: 40em) {
+  :global(html):has(:global([data-wren='dock'])) {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+.askBar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0 0.875rem 0 0.2rem;
+  border: 1px solid var(--g-line);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 2px 0 var(--g-line-soft);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.askBar:hover,
+.askBar:focus-visible {
+  background: var(--gold-note);
+}
+.askBar[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+.askBarBird {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: block;
+  filter: drop-shadow(0 1px 1px var(--g-clip-shadow));
+}
+
+@media screen and (max-width: 37.5em) {
+  .askBar {
+    padding: 0 0.625rem 0 0.15rem;
+    font-size: 0.875rem;
+    gap: 0.125rem;
+  }
+  .askBarBird {
+    width: 2.125rem;
+    height: 2.125rem;
+  }
+}
+@media screen and (max-width: 26em) {
+  .askBar {
+    padding: 0 0.5rem 0 0.125rem;
+    font-size: 0.8125rem;
+    gap: 0.125rem;
+  }
+  .askBarBird {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+}
+@media screen and (max-width: 21em) {
+  .askBar {
+    padding: 0 0.4rem 0 0.1rem;
+    font-size: 0.78125rem;
+    gap: 0.1rem;
+  }
+  .askBarBird {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+
+.helpMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  vertical-align: middle;
+}
+.helpDisc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: var(--edge-field) solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper-pure);
+  color: var(--ink);
+}
+.helpMark:hover .helpDisc {
+  background: var(--paper-2);
+}
+.helpDisc svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.helpDot {
+  fill: currentColor;
+  stroke: none;
+}
+
+@media print {
+  .dock,
+  .helpMark {
+    display: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .dock,
+  .helpDisc {
+    border-color: CanvasText;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .askBarBird {
+    transition: transform 220ms ease-out;
+    transform-origin: 50% 90%;
+  }
+  :root[data-motion='full'] .askBar:hover .askBarBird,
+  :root[data-motion='full'] .askBar:focus-visible .askBarBird {
+    transform: rotate(-8deg) translateY(-1px);
+  }
+  :root[data-motion='light'] .askBar {
+    transition: background-color var(--motion-fast) var(--motion-ease-state);
+  }
+  :root[data-motion='full'] :is(button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad']) .wrEye {
+    animation: wrBlink 2.7s ease-out 200ms;
+  }
+  :root[data-motion='full'] button:is(:hover, :focus-visible) .bird .wrHead {
+    animation: wrLook 1.8s ease-in-out 240ms;
+  }
+  :root[data-motion='full'] :is(button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad']) .wrTail {
+    animation: wrFlick 700ms ease-out 250ms;
+  }
+  :root[data-motion='full'] .bird:is([data-pose='pointing'], [data-pose='glad']) .wrWing {
+    animation: wrWave 820ms ease-out 180ms;
+  }
+}
+
+@keyframes wrLook {
+  26%,
+  58% {
+    transform: rotate(8deg) translateY(-2px);
+  }
+}
+@keyframes wrBlink {
+  0%,
+  10%,
+  16%,
+  86%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  13%,
+  89% {
+    transform: scaleY(0.07);
+  }
+}
+@keyframes wrFlick {
+  30% {
+    transform: rotate(-14deg);
+  }
+  65% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes wrWave {
+  30% {
+    transform: rotate(-24deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+  80% {
+    transform: rotate(-5deg);
+  }
+}

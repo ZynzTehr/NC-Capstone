@@ -17,14 +17,23 @@ type Rule = {
 const CODE: ('code' | 'css')[] = ['code']
 const BOTH: ('code' | 'css')[] = ['code', 'css']
 
+const isAppLayer = (path: string): boolean =>
+  path.startsWith('src/app/') || path.startsWith('src/design/') || path.startsWith('src/features/')
+const isPureLayer = (path: string): boolean =>
+  path.startsWith('src/domain/') || path.startsWith('src/content/') || path.startsWith('src/sheets/')
+const featureOf = (path: string): string | null => {
+  if (!path.startsWith('src/features/')) return null
+  return path.slice('src/features/'.length).split('/')[0] ?? null
+}
+
 /** The one audited guide image component that may render <img> strictly from GUIDE_FILES. */
-const GUIDE_ART_FILE = 'src/ui/guide/guide-art.tsx'
+const GUIDE_ART_FILE = 'src/design/layout/guide-art.tsx'
 /** The single audited consent-gated encrypted personal-device storage adapter (owner decision 2026-12-13, PRIVATE-SAVE.md). */
-export const PRIVATE_SAVE_FILE = 'src/ui/private-save/encrypted-plan.ts'
+export const PRIVATE_SAVE_FILE = 'src/app/private-save/encrypted-plan.ts'
 
 /** Ticket 60, stage D (the owner's word of 2026-12-08): the five narrow lifts of the resume code's square and camera. Each is
  *  one named file and one named use, and planted violations in every other file prove the ban holds there (rows RM10). */
-const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
+const CAMERA_FILE = 'src/features/resume/camera.ts'
 
 /** The allowed-files table for navigator (ticket 62, decision 8; rows MX4 and MX5): each file that may name the global, with the
  *  properties it may read, and no others. A new feature that needs another property adds a row here with the owner's word and
@@ -37,7 +46,7 @@ const CAMERA_FILE = 'src/ui/screens/continue/camera.ts'
  *  device-signals.test.ts, not by this scan. */
 export const NAVIGATOR_FILES: Readonly<Record<string, readonly string[]>> = {
   [CAMERA_FILE]: ['mediaDevices'],
-  'src/ui/motion/device-signals.ts': ['connection', 'deviceMemory', 'hardwareConcurrency'],
+  'src/design/primitives/motion/device-signals.ts': ['connection', 'deviceMemory', 'hardwareConcurrency'],
 }
 
 /** A file's own properties may be narrower still: in camera.ts the lift is exactly two forms, navigator.mediaDevices.getUserMedia(
@@ -78,9 +87,9 @@ const NAVIGATOR_FILE_RULES: Rule[] = Object.keys(NAVIGATOR_FILES).map((file) => 
 }))
 
 /** The one file that may hold a video element (it plays the camera's stream and nothing fetched). */
-const SCAN_PANEL = 'src/ui/screens/continue/scan-panel.tsx'
+const SCAN_PANEL = 'src/features/resume/scan-panel.tsx'
 /** The two files that perform route/feature React.lazy relative imports (ADR 0005). */
-const LAZY_LOADERS = new Set(['src/ui/shell/screens.ts', 'src/ui/wren/wren.tsx'])
+const LAZY_LOADERS = new Set(['src/app/screens.ts', 'src/features/wren/wren.tsx'])
 
 const RULES: Rule[] = [
   { id: 'B1', patterns: [/\blocalStorage\b/], kinds: CODE, skip: (path) => path === PRIVATE_SAVE_FILE },
@@ -192,7 +201,7 @@ const RULES: Rule[] = [
     kinds: CODE,
   },
   {
-    // The value positions, under src/ui/ only: outside it lint's no-restricted-globals already bans every holder as a global, and a
+    // The value positions, under app/design/features only: outside them lint's no-restricted-globals already bans every holder as a global, and a
     // local binding named window (the forecast's days) is the domain's own word.
     id: 'B44',
     patterns: [],
@@ -201,15 +210,15 @@ const RULES: Rule[] = [
       /[{,]\s*(window|self|globalThis)\b(?!\s*(?:\.|\?\.|:))/,
     ],
     kinds: CODE,
-    only: (path) => path.startsWith('src/ui/'),
+    only: isAppLayer,
   },
   {
-    // window is allowed only for print() under src/ui/, so any other code form of it is a hit. The shell has its own rule.
+    // window is allowed only for print() outside src/app/, so any other code form of it is a hit. src/app/ has its own rule.
     id: 'B44',
     patterns: [/=\s*window\b(?!\s*\.\s*print\s*\()/, /[(,]\s*window\s*[,)]/],
     across: [/(?<![\w$.-])window\s*(?:\?\.|\.(?!\s*print\s*\()[A-Za-z_$]|\[)/],
     kinds: CODE,
-    skip: (path) => path.startsWith('src/ui/shell/'),
+    skip: (path) => path.startsWith('src/app/'),
   },
   {
     id: 'B45',
@@ -228,7 +237,7 @@ const RULES: Rule[] = [
       /\b(as|extends|instanceof)\s+(Document|Window|HTMLElement|Element)\b/,
     ],
     kinds: CODE,
-    only: (path) => path.startsWith('src/packages/'),
+    only: isPureLayer,
   },
   { id: 'B24', patterns: [/\.clipboard\b/, /\bexecCommand\b/], kinds: CODE },
   { id: 'B25', patterns: [/\bdownload=["'{]/, /\.download\b/, /\bcreateObjectURL\b/], kinds: CODE },
@@ -327,14 +336,14 @@ const RULES: Rule[] = [
     id: 'B38',
     patterns: [/https?:/i, /["'\x60]\/\/[A-Za-z0-9]/],
     kinds: BOTH,
-    skip: (path) => path.startsWith('src/packages/content/') || path === 'app.config.ts',
+    skip: (path) => path.startsWith('src/content/') || path === 'app.config.ts',
   },
   {
     id: 'B39',
     patterns: [/\b(target|rel)=["'{]/],
     across: [/<a[\s>]/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/parts/external-link.tsx',
+    skip: (path) => path === 'src/design/primitives/external-link.tsx',
   },
   { id: 'B40', patterns: [/\b(oxlint|eslint)-disable/], kinds: BOTH },
   // Ticket 37 (row S3): ban hand-built markup, DOM parsing, risky attribute writes and cross-window messages.
@@ -360,14 +369,14 @@ const RULES: Rule[] = [
     id: 'B47',
     patterns: [/\bcreateElement\b/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/screens/continue/camera.ts',
+    skip: (path) => path === 'src/features/resume/camera.ts',
   },
   {
     id: 'B47',
     patterns: [],
     across: [/\bcreateElement\s*\(\s*(?!["']canvas["']\s*\))/],
     kinds: CODE,
-    only: (path) => path === 'src/ui/screens/continue/camera.ts',
+    only: (path) => path === 'src/features/resume/camera.ts',
   },
   {
     id: 'B47',
@@ -437,9 +446,9 @@ const UI_PACKAGES = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/clien
 const ALLOWED_PACKAGES: Readonly<Record<string, readonly string[]>> = {
   // Ticket 60, stage D: the square is drawn by qrcode in one component and its test, and read back by jsqr in the same test. The
   // camera names jsqr in an import() only (row B27 holds the form), so the reader is a lazy chunk.
-  'src/ui/parts/qr-square.tsx': ['qrcode'],
-  'src/ui/parts/qr-square.test.ts': ['qrcode', 'jsqr'],
-  'src/ui/screens/continue/camera.ts': ['jsqr'],
+  'src/design/primitives/qr-square.tsx': ['qrcode'],
+  'src/design/primitives/qr-square.test.ts': ['qrcode', 'jsqr'],
+  'src/features/resume/camera.ts': ['jsqr'],
 }
 
 function isAllowedPackage(path: string, specifier: string): boolean {
@@ -467,25 +476,32 @@ function importProblems(path: string, text: string): { id: string; specifier: st
     const relative = specifier.startsWith('.')
     const resolved = relative ? resolveFrom(path, specifier) : specifier
     const add = (id: string) => problems.push({ id, specifier })
-    if (path.startsWith('src/packages/domain/')) {
-      if (!relative || !isInside(resolved, 'src/packages/domain') || specifier.endsWith('.css')) add('I1')
-    } else if (path.startsWith('src/packages/content/')) {
+    if (path.startsWith('src/domain/')) {
+      if (!relative || !isInside(resolved, 'src/domain') || specifier.endsWith('.css')) add('I1')
+    } else if (path.startsWith('src/content/')) {
       const typeFromDomain =
         relative &&
-        isInside(resolved, 'src/packages/domain') &&
+        isInside(resolved, 'src/domain') &&
         item.typeOnly &&
         item.names.length > 0 &&
         item.names.every((name) => name === 'LocalDate' || name === 'DateValue')
-      if (!(relative && (isInside(resolved, 'src/packages/content') || isConfig(resolved))) && !typeFromDomain)
-        add('I2')
-    } else if (path.startsWith('src/packages/sheets/')) {
-      const insidePackages = relative && (isInside(resolved, 'src/packages') || isConfig(resolved))
-      if (!insidePackages || specifier.endsWith('.css')) add('I3')
-    } else if (path.startsWith('src/ui/') || path === 'src/main.tsx') {
+      if (!(relative && (isInside(resolved, 'src/content') || isConfig(resolved))) && !typeFromDomain) add('I2')
+    } else if (path.startsWith('src/sheets/')) {
+      const insidePure =
+        relative &&
+        (isInside(resolved, 'src/sheets') ||
+          isInside(resolved, 'src/domain') ||
+          isInside(resolved, 'src/content') ||
+          isConfig(resolved))
+      if (!insidePure || specifier.endsWith('.css')) add('I3')
+    } else if (isAppLayer(path) || path === 'src/main.tsx') {
       const allowed = relative
         ? isInside(resolved, 'src') || isConfig(resolved)
         : UI_PACKAGES.includes(specifier) || isAllowedPackage(path, specifier)
       if (!allowed) add('I4')
+      const fromFeature = featureOf(path)
+      const toFeature = relative ? featureOf(resolved) : null
+      if (fromFeature !== null && toFeature !== null && fromFeature !== toFeature) add('I6')
     }
     const outside = relative && ['e2e', 'scripts', 'docs'].some((folder) => isInside(resolved, folder))
     const strangePackage = !relative && !UI_PACKAGES.includes(specifier) && !isAllowedPackage(path, specifier)
@@ -532,14 +548,14 @@ export function findBans(path: string, text: string): BanHit[] {
   }
 
   const lineOf = (offset: number) => text.slice(0, offset).split('\n').length - 1
-  // The address tokens. A token in an import path or a file name (history.ts, '../shell/history') is not a use.
-  if (kind === 'code' && !path.startsWith('src/ui/shell/')) {
+  // The address tokens. A token in an import path or a file name (history.ts, '../app/history') is not a use.
+  if (kind === 'code' && !path.startsWith('src/app/')) {
     // Code forms only: the global followed by a dot, a bracket or an optional chain, or assigned from.
     lines.forEach((line, index) => {
       if (ADDRESS_FORMS.some((pattern) => pattern.test(line))) hit('B34', index)
     })
   }
-  if (kind === 'code' && path.startsWith('src/ui/shell/')) {
+  if (kind === 'code' && path.startsWith('src/app/')) {
     const after = (match: RegExpMatchArray) => text.slice((match.index ?? 0) + match[0].length)
     for (const match of text.matchAll(tokens('history'))) {
       if (!/^\s*\.\s*(state\b|pushState\(|replaceState\(|back\(\s*\))/.test(after(match)))
@@ -560,7 +576,7 @@ export function findBans(path: string, text: string): BanHit[] {
     }
   }
   // The subject changes only through navigate, so only the shell's own files may name the merge hook.
-  if (kind === 'code' && path !== 'src/ui/shell/shell.tsx' && path !== 'src/ui/shell/memory.tsx') {
+  if (kind === 'code' && path !== 'src/app/shell.tsx' && path !== 'src/app/memory.tsx') {
     lines.forEach((line, index) => {
       if (/\buseMergeSubject\b/.test(line)) hit('M1', index)
     })

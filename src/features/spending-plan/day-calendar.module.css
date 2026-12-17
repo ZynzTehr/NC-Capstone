@@ -1,0 +1,354 @@
+/* src/features/spending-plan/day-calendar.module.css */
+/* Monthly calendar grid, day tags, mobile mini marks, and calendar key. */
+.calTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.5rem 0 0.375rem;
+  border-block: 1px solid var(--g-line-soft);
+}
+
+.calMonthTitle {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.monthBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--ink);
+}
+
+.monthBtn:disabled {
+  color: var(--g-faint);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.monthBtn:not(:disabled):hover {
+  background: var(--gold-note);
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3125rem;
+  margin: 0.5rem 0 0.625rem;
+  touch-action: pan-y;
+}
+
+.weekdayHead {
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.calPad {
+  min-height: 3.5rem;
+}
+
+.calCell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.0625rem;
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: 0.375rem 0.125rem 0.5rem;
+  border: 1px solid var(--g-cell-border);
+  border-radius: 0.1875rem;
+  background: var(--green-bg);
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.calHasTags {
+  padding-bottom: 0.25rem;
+}
+
+.calCell:hover {
+  outline: 1px solid currentColor;
+}
+
+.calFirstDay::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold-edge);
+  pointer-events: none;
+}
+
+.calDeficit {
+  color: var(--pencil-dark);
+  background: var(--g-deficit-hatch);
+}
+
+.calFirstShort::before {
+  content: '';
+  position: absolute;
+  inset: 2px -2px;
+  border: 2px solid var(--pencil);
+  border-radius: 49% 44% 53% 49%;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+.calSelected {
+  background: var(--ink);
+  color: var(--white);
+  border-color: var(--ink);
+}
+
+.calSelected::before {
+  content: '';
+  position: absolute;
+  inset: 2px -2px;
+  border: 2px solid currentColor;
+  border-radius: 49% 44% 53% 49%;
+  transform: rotate(-9deg);
+  box-shadow: 1px 1px currentColor;
+  pointer-events: none;
+}
+
+.calDeficit.calSelected {
+  background: var(--pencil);
+  color: var(--white);
+  border-color: var(--pencil);
+}
+
+.calDeficit.calSelected::before {
+  border-style: dashed;
+  border-color: currentColor;
+  box-shadow: 1px 1px currentColor;
+}
+
+.calNum {
+  font-family: var(--serif);
+  font-size: 1.3125rem;
+  font-weight: 500;
+  line-height: 1;
+  padding-top: 0.0625rem;
+}
+
+.calBal {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayTags {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  justify-items: center;
+  width: 100%;
+  margin-top: 0.125rem;
+}
+
+.tagUsable,
+.tagExpected,
+.tagBill {
+  max-width: 100%;
+  padding: 2px 3px;
+  border-radius: 0.1875rem;
+  font-style: normal;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tagUsable {
+  background: var(--green);
+  color: var(--white);
+}
+
+.tagExpected,
+.tagBill {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+.miniMarks,
+.calendarKey,
+.dayGlance {
+  display: none;
+}
+
+.calMark {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--ochre);
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1px var(--paper);
+}
+
+.calMarkUsable {
+  background: var(--green);
+  border-color: var(--green);
+  border-radius: 1px;
+}
+
+.calMarkOutgoing {
+  width: 10px;
+  height: 4px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.calMarkPaper {
+  background: var(--paper);
+  border: 2px solid var(--ochre);
+}
+
+.calMarkCheck {
+  background: var(--paper);
+  border: 2px solid var(--green);
+  border-radius: 1px;
+}
+
+.dayHint {
+  margin: 0.75rem 0 0;
+  max-width: none;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.gapKey {
+  padding: 0.0625rem 0.25rem;
+  color: var(--pencil-dark);
+  background: var(--g-deficit-hatch);
+}
+
+@media screen and (max-width: 49.375em) {
+  .dayGlance {
+    display: block;
+    margin: 0.6875rem 0 0.5625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .calendarGrid {
+    gap: 0.1875rem;
+  }
+
+  .weekdayHead {
+    font-size: 0.75rem;
+  }
+
+  .calCell {
+    min-height: 3.75rem;
+    padding: 0.25rem 0.0625rem 0.3125rem;
+  }
+
+  .calFirstDay::after {
+    top: 4px;
+    left: 3px;
+    width: 4px;
+    height: 4px;
+  }
+
+  .calNum {
+    font-size: 1.1875rem;
+  }
+
+  .calBal {
+    font-size: 0.75rem;
+  }
+
+  .dayTags {
+    display: none;
+  }
+
+  .miniMarks {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    margin: 0.25rem auto 0.125rem;
+  }
+
+  .calendarKey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4375rem 0.9375rem;
+    padding: 0.75rem 0.1875rem 0.1875rem;
+    font-size: 0.875rem;
+    font-weight: 620;
+    color: var(--ink);
+  }
+
+  .calendarKey > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    line-height: 1.35;
+  }
+}
+
+@media screen and (max-width: 20.75em) {
+  .calendarGrid {
+    grid-template-columns: repeat(7, minmax(2.75rem, 1fr));
+    gap: 0.125rem;
+    overflow-x: auto;
+  }
+}
+
+@keyframes cal-circle-it {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .calCell {
+    transition: background-color 180ms ease;
+  }
+
+  :root[data-motion='light'] .calCell {
+    transition: background-color var(--motion-fast) ease-out;
+  }
+
+  :root[data-motion='full'] .calSelected::before {
+    animation: cal-circle-it 390ms ease-out both;
+  }
+}

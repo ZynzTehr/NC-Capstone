@@ -21,7 +21,7 @@ function lint(path: string, text: string): { status: number | null; output: stri
   }
 }
 
-const PLANTED = 'src/ui/zz-planted.ts'
+const PLANTED = 'src/features/cover/zz-planted.ts'
 
 const groupOne: [string, string, string][] = [
   ['B1', 'localStorage', "localStorage.setItem('a', 'b')"],
@@ -73,25 +73,25 @@ describe('group 1: banned global names are held by Oxlint', () => {
 describe('B34 history, location and navigation outside the shell', () => {
   const text = "history.pushState({}, '')\nlocation.assign('/a')\n"
   test('caught outside the shell', () => {
-    const result = lint('src/ui/screens/zz-planted.ts', text)
+    const result = lint('src/features/cover/zz-planted.ts', text)
     expect(result.status).not.toBe(0)
     expect(result.output).toContain("Unexpected use of 'history'")
     expect(result.output).toContain("Unexpected use of 'location'")
   })
   test('window forms are caught outside the shell', () => {
     const result = lint(
-      'src/ui/screens/zz-planted.ts',
+      'src/features/cover/zz-planted.ts',
       "window.history.pushState({}, '')\nwindow.location.assign('/a')\n",
     )
     expect(result.output).toContain("'window.history' is restricted")
     expect(result.output).toContain("'window.location' is restricted")
   })
   test('the same text in another shell file is now caught by B34 (PS-05), while real history.ts passes', () => {
-    const planted = lint('src/ui/shell/zz-planted.ts', text)
+    const planted = lint('src/app/zz-planted.ts', text)
     expect(planted.status).not.toBe(0)
     expect(planted.output).toContain("Unexpected use of 'history'")
     expect(planted.output).toContain("Unexpected use of 'location'")
-    const real = spawnSync('vp', ['lint', 'src/ui/shell/history.ts'], { encoding: 'utf8' })
+    const real = spawnSync('vp', ['lint', 'src/app/history.ts'], { encoding: 'utf8' })
     expect(real.status, `${real.stdout}${real.stderr}`).toBe(0)
   })
 })
@@ -99,7 +99,7 @@ describe('B34 history, location and navigation outside the shell', () => {
 describe('review fixes: other script extensions and aliased holders', () => {
   for (const ext of ['mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']) {
     test(`a ${ext} file under src is linted with the group 1 bans`, () => {
-      const result = lint(`src/ui/screens/zz-planted.${ext}`, "localStorage.setItem('k', 'v')\n")
+      const result = lint(`src/features/cover/zz-planted.${ext}`, "localStorage.setItem('k', 'v')\n")
       expect(result.status).not.toBe(0)
       expect(result.output).toContain("Unexpected use of 'localStorage'")
     })
@@ -112,7 +112,7 @@ describe('review fixes: other script extensions and aliased holders', () => {
     })
   }
   test('B2x the holder window is banned in the logic packages', () => {
-    const result = lint('src/packages/sheets/zz-planted.ts', 'const w = window\nexport { w }\n')
+    const result = lint('src/sheets/zz-planted.ts', 'const w = window\nexport { w }\n')
     expect(result.status).not.toBe(0)
     expect(result.output).toContain("Unexpected use of 'window'")
   })
@@ -122,7 +122,7 @@ describe('review fixes: other script extensions and aliased holders', () => {
     expect(generic.output).toContain("Unexpected use of 'window'")
     const banned = lint(PLANTED, 'window.localStorage\n')
     expect(banned.output).toContain("'window.localStorage' is restricted")
-    for (const file of ['src/ui/screens/week-sheet/week-sheet.tsx', 'src/ui/screens/preview/preview.tsx']) {
+    for (const file of ['src/features/sheets-print/week-sheet.tsx', 'src/features/sheets-print/preview.tsx']) {
       const real = spawnSync('vp', ['lint', file], { encoding: 'utf8' })
       expect(real.status, `${file}: ${real.stdout}${real.stderr}`).toBe(0)
     }
@@ -133,11 +133,11 @@ describe('review fixes: other script extensions and aliased holders', () => {
   })
   test('PS-05 arbitrary shell files cannot use window or other holders, while real listener files pass', () => {
     for (const holder of ['window', 'self', 'globalThis', 'top', 'parent', 'frames']) {
-      const result = lint('src/ui/shell/zz-planted.ts', `const w = ${holder}\nexport { w }\n`)
+      const result = lint('src/app/zz-planted.ts', `const w = ${holder}\nexport { w }\n`)
       expect(result.status, holder).not.toBe(0)
       expect(result.output, holder).toContain(`Unexpected use of '${holder}'`)
     }
-    for (const file of ['src/ui/shell/history.ts', 'src/ui/shell/leave-rules.ts', 'src/ui/shell/lock-on-print.ts']) {
+    for (const file of ['src/app/history.ts', 'src/app/leave-rules.ts', 'src/app/lock-on-print.ts']) {
       const real = spawnSync('vp', ['lint', file], { encoding: 'utf8' })
       expect(real.status, `${file}: ${real.stdout}${real.stderr}`).toBe(0)
     }
@@ -172,14 +172,14 @@ const planted = (tag: string) =>
 describe('tabIndex 0 is allowed on a section in the sheet view and nowhere else', () => {
   for (const tag of ['div', 'p', 'section']) {
     test(`${tag} in another file fails`, () => {
-      const result = lint('src/ui/zz-planted.tsx', planted(tag))
+      const result = lint('src/features/cover/zz-planted.tsx', planted(tag))
       expect(result.status).not.toBe(0)
       expect(result.output).toContain('no-noninteractive-tabindex')
     })
   }
   test('the sheet view, which has a section with a tab stop, passes', () => {
-    expect(readFileSync('src/ui/parts/sheet-view.tsx', 'utf8')).toContain('<section tabIndex={0}')
-    const result = spawnSync('vp', ['lint', 'src/ui/parts/sheet-view.tsx'], { encoding: 'utf8' })
+    expect(readFileSync('src/features/sheets-print/sheet-view.tsx', 'utf8')).toContain('<section tabIndex={0}')
+    const result = spawnSync('vp', ['lint', 'src/features/sheets-print/sheet-view.tsx'], { encoding: 'utf8' })
     expect(`${result.stdout}${result.stderr}`).not.toContain('no-noninteractive-tabindex')
     expect(result.status).toBe(0)
   })
@@ -189,11 +189,11 @@ describe('RM10 navigator.mediaDevices in one file only, and a muted video only (
   const MEDIA = 'const stream = await navigator.mediaDevices.getUserMedia({ video: true })\nexport { stream }\n'
   test('navigator.mediaDevices fails no-restricted-globals in any other file, beside camera.ts or far away', () => {
     for (const path of [
-      'src/ui/screens/continue/zz-planted.ts',
-      'src/ui/screens/continue/zz-planted.tsx',
-      'src/ui/screens/continue/camera-planted.ts',
-      'src/ui/parts/zz-planted.ts',
-      'src/ui/shell/zz-planted.ts',
+      'src/features/resume/zz-planted.ts',
+      'src/features/resume/zz-planted.tsx',
+      'src/features/resume/camera-planted.ts',
+      'src/design/primitives/zz-planted.ts',
+      'src/app/zz-planted.ts',
       'src/zz-planted.ts',
     ]) {
       const result = lint(path, MEDIA)
@@ -208,7 +208,7 @@ describe('RM10 navigator.mediaDevices in one file only, and a muted video only (
     expect(result.output).toContain("'window.navigator' is restricted")
   })
   test('the real camera.ts passes lint, which is the lift working on its one file', () => {
-    const result = spawnSync('vp', ['lint', 'src/ui/screens/continue/camera.ts'], { encoding: 'utf8' })
+    const result = spawnSync('vp', ['lint', 'src/features/resume/camera.ts'], { encoding: 'utf8' })
     const output = `${result.stdout}${result.stderr}`
     expect(output).not.toContain('no-restricted-globals')
     expect(result.status, output).toBe(0)
@@ -216,8 +216,8 @@ describe('RM10 navigator.mediaDevices in one file only, and a muted video only (
   test('the lift in vite.config.ts names the files of the allowed-files table, and removes navigator and nothing else', () => {
     const config = readFileSync('vite.config.ts', 'utf8')
     // The files are named once, in the table of scripts/source-bans.ts, and the config reads that table.
-    expect(config).not.toMatch(/src\/ui\/screens\/continue\/camera\.ts/)
-    expect(config).not.toMatch(/src\/ui\/motion\/device-signals\.ts/)
+    expect(config).not.toMatch(/src\/features\/resume\/camera\.ts/)
+    expect(config).not.toMatch(/src\/design\/primitives\/motion\/device-signals\.ts/)
     expect(config).toContain("import { NAVIGATOR_FILES, PRIVATE_SAVE_FILE } from './scripts/source-bans.ts'")
     expect(config.match(/Object\.keys\(NAVIGATOR_FILES\)/g)).toHaveLength(1)
     const lift = /files: NAVIGATOR_LIFTED_FILES[\s\S]*?\n {6}\},/.exec(config)?.[0] ?? ''
@@ -227,13 +227,13 @@ describe('RM10 navigator.mediaDevices in one file only, and a muted video only (
   })
   test('a video with no muted attribute fails jsx-a11y/media-has-caption, and a muted one passes it', () => {
     const bare = lint(
-      'src/ui/screens/continue/zz-planted.tsx',
+      'src/features/resume/zz-planted.tsx',
       'export function Planted() {\n  return <video aria-label="x" />\n}\n',
     )
     expect(bare.status).not.toBe(0)
     expect(bare.output).toContain('media-has-caption')
     const muted = lint(
-      'src/ui/screens/continue/zz-planted.tsx',
+      'src/features/resume/zz-planted.tsx',
       'export function Planted() {\n  return <video aria-label="x" muted playsInline />\n}\n',
     )
     expect(muted.output).not.toContain('media-has-caption')
@@ -241,17 +241,17 @@ describe('RM10 navigator.mediaDevices in one file only, and a muted video only (
 })
 
 describe('MX4 and MX5 navigator in the signals file only, with every other form restricted (ticket 62, stage 2)', () => {
-  const SIGNALS = 'src/ui/motion/device-signals.ts'
+  const SIGNALS = 'src/design/primitives/motion/device-signals.ts'
   const OWN = 'const link = navigator.connection\nexport { link }\n'
   test('navigator fails no-restricted-globals in every other file, beside device-signals.ts or far away', () => {
     for (const path of [
-      'src/ui/motion/zz-planted.ts',
-      'src/ui/motion/zz-planted.tsx',
-      'src/ui/motion/device-signals-planted.ts',
-      'src/ui/motion/device-signals.planted.ts',
-      'src/ui/screens/continue/zz-planted.ts',
-      'src/ui/parts/zz-planted.ts',
-      'src/ui/shell/zz-planted.ts',
+      'src/design/primitives/motion/zz-planted.ts',
+      'src/design/primitives/motion/zz-planted.tsx',
+      'src/design/primitives/motion/device-signals-planted.ts',
+      'src/design/primitives/motion/device-signals.planted.ts',
+      'src/features/resume/zz-planted.ts',
+      'src/design/primitives/zz-planted.ts',
+      'src/app/zz-planted.ts',
       'src/zz-planted.ts',
     ]) {
       const result = lint(path, OWN)
@@ -268,7 +268,11 @@ describe('MX4 and MX5 navigator in the signals file only, with every other form 
     }
   })
   test('clientInformation, the navigator under another name, fails lint in other files (the two files of the table are held by B17 in source-bans.test.ts; the lint helper deletes its file, so it never plants over a real one)', () => {
-    for (const path of ['src/ui/motion/zz-planted.ts', 'src/ui/screens/continue/zz-planted.ts', 'src/zz-planted.ts']) {
+    for (const path of [
+      'src/design/primitives/motion/zz-planted.ts',
+      'src/features/resume/zz-planted.ts',
+      'src/zz-planted.ts',
+    ]) {
       const result = lint(path, 'const link = clientInformation.connection\nexport { link }\n')
       expect(result.status, path).not.toBe(0)
       expect(result.output, path).toContain('no-restricted-globals')
@@ -318,16 +322,16 @@ describe('pen-test dynamic code execution bans (ticket 37, row S2)', () => {
 describe('private-save narrow lint lift (PRIVATE-SAVE.md)', () => {
   test('localStorage fails Oxlint in sibling private-save files and everywhere else, while real encrypted-plan.ts passes', () => {
     for (const path of [
-      'src/ui/private-save/zz-planted.ts',
-      'src/ui/private-save/zz-planted.tsx',
-      'src/ui/guide/zz-planted.ts',
+      'src/app/private-save/zz-planted.ts',
+      'src/app/private-save/zz-planted.tsx',
+      'src/design/layout/zz-planted.ts',
     ]) {
       const result = lint(path, "export const v = localStorage.getItem('plan_vault_v1')\n")
       expect(result.status, path).not.toBe(0)
       expect(result.output, path).toContain('no-restricted-globals')
       expect(result.output, path).toContain("'localStorage'")
     }
-    const real = spawnSync('vp', ['lint', 'src/ui/private-save/encrypted-plan.ts'], { encoding: 'utf8' })
+    const real = spawnSync('vp', ['lint', 'src/app/private-save/encrypted-plan.ts'], { encoding: 'utf8' })
     expect(real.status, `${real.stdout}${real.stderr}`).toBe(0)
   })
 })

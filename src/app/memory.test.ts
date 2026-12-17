@@ -1,0 +1,176 @@
+// Unit suite memory: rows DW1 and DW2 of ticket 17, DW5 of ticket 27 and DW6 of ticket 28.
+import { describe, expect, test } from 'vite-plus/test'
+import { apply, danaExampleSession, emptySession, type ApplyResult, type Command } from '../domain'
+import { clearWork } from './clear-work'
+import { toEntryDraft } from '../features/spending-plan/entry-form'
+import { newContinueDraft } from '../features/resume/continue-form'
+import { createCardBillHolder } from './card-bill-slot'
+import { createContinueHolder } from './continue-slot'
+import { createEntryHolder } from './entry-slot'
+import { createQuestionHolder } from './question-slot'
+import { toCardBillDraft } from '../features/card-bill/card-bill-form'
+import { leaveHandlers } from './leave-rules'
+import { dropWork } from './memory'
+import { createUpdateHolder } from './update-slot'
+import { createWrenHolder } from './wren-holder'
+import { newUpdateDraft } from '../features/spending-plan/update-form'
+
+function written() {
+  const entry = createEntryHolder()
+  const continueDraft = createContinueHolder()
+  const update = createUpdateHolder()
+  const cardBill = createCardBillHolder()
+  const question = createQuestionHolder()
+  const wren = createWrenHolder()
+  wren.setOpen(true)
+  wren.add({ ask: 'plan end', word: false, reply: { kind: 'none' } })
+  continueDraft.write({ draft: newContinueDraft(), stored: null })
+  update.write({ draft: newUpdateDraft(danaExampleSession, '2026-12-07'), session: danaExampleSession })
+  entry.write({ draft: toEntryDraft(emptySession, '2026-12-01'), session: emptySession, added: 0 })
+  cardBill.writeDraft({ draft: toCardBillDraft(emptySession, null), session: emptySession })
+  cardBill.writeWording({ text: 'Please call me on weekdays.', reasonId: 'incomeLower' })
+  question.write('x')
+  return {
+    entry,
+    continueDraft,
+    update,
+    cardBill,
+    question,
+    wren,
+    drop: () => dropWork({ entry, continueDraft, update, cardBill, question, wren }),
+  }
+}
+
+const dispatch = (command: Command): ApplyResult => apply(emptySession, command)
+const refuse = (): ApplyResult => ({ ok: false, session: emptySession, rejection: { kind: 'noPlan' } })
+
+describe('dropWork', () => {
+  test('DW1 one call empties all holders', () => {
+    const { entry, cardBill, drop } = written()
+    drop()
+    expect(entry.read()).toBeNull()
+    expect(cardBill.holds()).toBe(false)
+  })
+
+  test('DW2 the leave rules and the Clear screen reach it', () => {
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.entry.read()).toBeNull()
+    expect(leaving.cardBill.holds()).toBe(false)
+
+    const shown = written()
+    leaveHandlers({ dispatch, dropEntryDraft: shown.drop, openStart: () => undefined }).show({ persisted: true })
+    expect(shown.entry.read()).toBeNull()
+    expect(shown.cardBill.holds()).toBe(false)
+
+    const kept = written()
+    leaveHandlers({ dispatch, dropEntryDraft: kept.drop, openStart: () => undefined }).show({ persisted: false })
+    expect(kept.entry.read()).not.toBeNull()
+    expect(kept.cardBill.holds()).toBe(true)
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.entry.read()).toBeNull()
+    expect(accepted.cardBill.holds()).toBe(false)
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.entry.read()).not.toBeNull()
+    expect(rejected.cardBill.holds()).toBe(true)
+  })
+
+  test('DW5 dropWork with the continue holder written leaves it empty', () => {
+    const { continueDraft, drop } = written()
+    expect(continueDraft.holds()).toBe(true)
+    drop()
+    expect(continueDraft.read()).toBeNull()
+    expect(continueDraft.holds()).toBe(false)
+  })
+
+  test('DW6 dropWork empties the update holder, and the leave rules and Clear reach it', () => {
+    const { update, entry, drop } = written()
+    expect(update.holds()).toBe(true)
+    drop()
+    expect(update.read()).toBeNull()
+    expect(entry.read()).toBeNull()
+
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.update.read()).toBeNull()
+
+    const shown = written()
+    leaveHandlers({ dispatch, dropEntryDraft: shown.drop, openStart: () => undefined }).show({ persisted: true })
+    expect(shown.update.read()).toBeNull()
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.update.read()).toBeNull()
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.update.holds()).toBe(true)
+  })
+
+  test('DW7 dropWork empties what was typed to Wren, so Clear my work and a leave end its log (ticket 58, PV2)', () => {
+    const { wren, drop } = written()
+    expect(wren.read().log).toHaveLength(1)
+    expect(wren.read().open).toBe(true)
+    drop()
+    expect(wren.read().log).toEqual([])
+    expect(wren.read().open).toBe(false)
+  })
+
+  test('DW3 dropWork empties the card bill holder draft and wording, and leave rules and Clear reach it (row H4 of ticket 19)', () => {
+    const { cardBill, drop } = written()
+    expect(cardBill.holds()).toBe(true)
+    drop()
+    expect(cardBill.readDraft()).toBeNull()
+    expect(cardBill.readWording()).toBeNull()
+    expect(cardBill.holds()).toBe(false)
+
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.cardBill.holds()).toBe(false)
+
+    const shown = written()
+    leaveHandlers({ dispatch, dropEntryDraft: shown.drop, openStart: () => undefined }).show({ persisted: true })
+    expect(shown.cardBill.holds()).toBe(false)
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.cardBill.holds()).toBe(false)
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.cardBill.holds()).toBe(true)
+  })
+
+  test('DW4 dropWork empties the question holder, and leave rules and Clear reach it (ticket 20)', () => {
+    const { question, drop } = written()
+    expect(question.read()).toBe('x')
+    expect(question.holds()).toBe(true)
+    drop()
+    expect(question.read()).toBeNull()
+    expect(question.holds()).toBe(false)
+
+    const leaving = written()
+    leaveHandlers({ dispatch, dropEntryDraft: leaving.drop, openStart: () => undefined }).leave()
+    expect(leaving.question.holds()).toBe(false)
+
+    const shown = written()
+    leaveHandlers({ dispatch, dropEntryDraft: shown.drop, openStart: () => undefined }).show({ persisted: true })
+    expect(shown.question.holds()).toBe(false)
+
+    const kept = written()
+    leaveHandlers({ dispatch, dropEntryDraft: kept.drop, openStart: () => undefined }).show({ persisted: false })
+    expect(kept.question.holds()).toBe(true)
+
+    const accepted = written()
+    clearWork(dispatch, accepted.drop)
+    expect(accepted.question.holds()).toBe(false)
+
+    const rejected = written()
+    clearWork(refuse, rejected.drop)
+    expect(rejected.question.holds()).toBe(true)
+  })
+})

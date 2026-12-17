@@ -9,8 +9,8 @@
 // wrappers instead.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
-import printCss from '../src/ui/styles/print.css?raw'
-import tokensCss from '../src/ui/styles/tokens.css?raw'
+import printCss from '../src/design/styles/print.css?raw'
+import tokensCss from '../src/design/styles/tokens.css?raw'
 
 type Declaration = { property: string; value: string; selector: string; atRules: string[] }
 

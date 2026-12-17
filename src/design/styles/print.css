@@ -1,0 +1,90 @@
+/* src/design/styles/print.css */
+/* R1 to R4. The rules for the sheet itself are in src/ui/parts/sheet-view.module.css. */
+/* A line that shows on paper only. */
+.print-only {
+  display: none;
+}
+
+@page {
+  size: letter;
+  margin: 0.5in;
+}
+
+@media print {
+  /* Paper keeps its own look: no serif, texture, tinted hatch, shadow, card tint, accent colour or heading type from the
+     screen's tokens. */
+  :root {
+    --serif: var(--font);
+    --hatch-fill: #fff;
+    --hatch: repeating-linear-gradient(135deg, #000 0 1px, #fff 1px 7px);
+    --primary: #000;
+    --green: #000;
+    --pencil: #000;
+    --pencil-dark: #000;
+    --error-fill: #fff;
+    --paper: #fff;
+    --paper-pure: #fff;
+    --paper-2: #fff;
+    --shadow-button: none;
+    --shadow-card: none;
+    --shadow-dialog: none;
+    --desk: #fff;
+    --sheet-fill: #fff;
+    --shadow-sheet: none;
+    /* The type and corners of paper from before ticket 55: the screen's larger headings and rounder boxes stay on screen. */
+    --text-body: 1.125rem;
+    --line-body: 1.6;
+    --text-h1: 1.75rem;
+    --text-h2: 1.25rem;
+    --text-h3: 1.17em;
+    --radius: 0.375rem;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: normal;
+  }
+  h1 {
+    line-height: 1.25;
+  }
+  h2 {
+    line-height: 1.3;
+  }
+  h3 {
+    line-height: inherit;
+  }
+
+  :root,
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  body {
+    font-size: 12pt;
+    font-variant-ligatures: none;
+    font-feature-settings:
+      'liga' 0,
+      'clig' 0;
+  }
+
+  body * {
+    font-variant-ligatures: none;
+    font-feature-settings:
+      'liga' 0,
+      'clig' 0;
+  }
+
+  /* R3: everything that is not the sheet. Important so module rules imported after this file cannot put a hidden control back on paper. */
+  .screen-only {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+    margin: 0 0 12pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+}

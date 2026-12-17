@@ -4,9 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vite-plus/test'
 import { findBans, importSpecifiers, NAVIGATOR_FILES, PRIVATE_SAVE_FILE, testFileProblems } from './source-bans.ts'
 
-const UI = 'src/ui/screens/x/x.tsx'
-const CSS = 'src/ui/styles/x.css'
-const SHELL = 'src/ui/shell/x.ts'
+const UI = 'src/features/cover/x.tsx'
+const CSS = 'src/design/styles/x.css'
+const SHELL = 'src/app/x.ts'
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -91,14 +91,14 @@ describe('B34 to B37 the address and history in the shell', () => {
     expect(ids(UI, 'history.back()')).toContain('B34')
     const clean = [
       'const s = history.state',
-      '// src/ui/shell/history.ts',
+      '// src/app/history.ts',
       "import { pushEntry } from './history.ts'",
       "import './history.test.ts'",
     ].join('\n')
     expect(ids(SHELL, clean)).toEqual([])
   })
   test('B34 a path that is not the shell leaves the import of the shell file alone', () => {
-    expect(ids(UI, "import { pushEntry } from '../shell/history.ts'")).toEqual([])
+    expect(ids(UI, "import { pushEntry } from '../../app/history.ts'")).toEqual([])
   })
   test('B36', () => {
     const planted =
@@ -117,14 +117,14 @@ describe('B34 to B37 the address and history in the shell', () => {
 
 describe('B38 to B40 outside links and exemptions', () => {
   test('B38', () => {
-    expect(count('src/ui/parts/x.tsx', "const a = 'https://a.invalid/'", 'B38')).toBe(1)
-    expect(count('src/ui/parts/x.tsx', "const a = '//a.invalid/x'", 'B38')).toBe(1)
-    expect(ids('src/packages/content/x.ts', "const a = 'https://a.invalid/'")).toEqual([])
+    expect(count('src/design/primitives/x.tsx', "const a = 'https://a.invalid/'", 'B38')).toBe(1)
+    expect(count('src/design/primitives/x.tsx', "const a = '//a.invalid/x'", 'B38')).toBe(1)
+    expect(ids('src/content/x.ts', "const a = 'https://a.invalid/'")).toEqual([])
   })
   test('B39', () => {
     expect(count(UI, '<a href={x}>x</a>', 'B39')).toBe(1)
     expect(count(UI, '<span target="_blank">x</span>', 'B39')).toBe(1)
-    expect(ids('src/ui/parts/external-link.tsx', '<a href={x} target="_blank">x</a>')).toEqual([])
+    expect(ids('src/design/primitives/external-link.tsx', '<a href={x} target="_blank">x</a>')).toEqual([])
     expect(ids(UI, "if (event.target === el) {}\ntarget = 'start'")).toEqual([])
   })
   test('B40', () => {
@@ -135,27 +135,27 @@ describe('B38 to B40 outside links and exemptions', () => {
 describe('I1 to I5 import boundaries', () => {
   test('I1', () => {
     for (const text of ["import 'react'", "import '../content/x'", "import 'node:fs'"]) {
-      expect(caught('src/packages/domain/x.ts', text, 'I1')).toBe(true)
+      expect(caught('src/domain/x.ts', text, 'I1')).toBe(true)
     }
-    expect(ids('src/packages/domain/x.ts', "import './y'")).toEqual([])
-    expect(ids('src/packages/domain/a/x.ts', "import '../y'")).toEqual([])
-    expect(ids('src/packages/domain/x.test.ts', "import { test } from 'vite-plus/test'")).toEqual([])
+    expect(ids('src/domain/x.ts', "import './y'")).toEqual([])
+    expect(ids('src/domain/a/x.ts', "import '../y'")).toEqual([])
+    expect(ids('src/domain/x.test.ts', "import { test } from 'vite-plus/test'")).toEqual([])
   })
   test('I2', () => {
-    const path = 'src/packages/content/x.ts'
+    const path = 'src/content/x.ts'
     expect(caught(path, "import { apply } from '../domain'", 'I2')).toBe(true)
     expect(caught(path, "import type { Session } from '../domain'", 'I2')).toBe(true)
     expect(caught(path, "import 'react'", 'I2')).toBe(true)
     expect(ids(path, "import type { LocalDate } from '../domain'")).toEqual([])
-    expect(ids(path, "import { name } from '../../../app.config'")).toEqual([])
+    expect(ids(path, "import { name } from '../../app.config'")).toEqual([])
   })
   test('I3', () => {
-    const path = 'src/packages/sheets/x.ts'
+    const path = 'src/sheets/x.ts'
     expect(caught(path, "import 'react'", 'I3')).toBe(true)
     expect(caught(path, "import '../../ui/parts/x'", 'I3')).toBe(true)
   })
   test('I4', () => {
-    const path = 'src/ui/screens/x.ts'
+    const path = 'src/features/cover/x.ts'
     expect(caught(path, "import 'lodash'", 'I4')).toBe(true)
     expect(caught(path, "import '../../../scripts/policy'", 'I4')).toBe(true)
     expect(ids(path, "import { useState } from 'react'")).toEqual([])
@@ -174,9 +174,9 @@ describe('I1 to I5 import boundaries', () => {
 describe('M1 the subject changes only through navigate', () => {
   test('M1 useMergeSubject outside shell.tsx and memory.tsx is a hit', () => {
     expect(caught(UI, "import { useMergeSubject } from '../../shell/memory'", 'M1')).toBe(true)
-    expect(caught('src/ui/shell/app-chrome.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(true)
-    expect(caught('src/ui/shell/shell.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(false)
-    expect(caught('src/ui/shell/memory.tsx', 'export function useMergeSubject() {}', 'M1')).toBe(false)
+    expect(caught('src/app/app-chrome.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(true)
+    expect(caught('src/app/shell.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(false)
+    expect(caught('src/app/memory.tsx', 'export function useMergeSubject() {}', 'M1')).toBe(false)
   })
 })
 
@@ -222,16 +222,16 @@ describe('T1 to T3 rules for the test files', () => {
 describe('review fixes: file types, aliases and indirection', () => {
   test('X1 any file under src that is not ts, tsx, css or d.ts is a hit', () => {
     for (const path of [
-      'src/ui/screens/leak.mts',
-      'src/ui/screens/leak.js',
+      'src/features/cover/leak.mts',
+      'src/features/cover/leak.js',
       'src/ui/x.jsx',
       'src/ui/x.html',
-      'src/packages/domain/leak.cts',
+      'src/domain/leak.cts',
     ]) {
       expect(ids(path, "localStorage.setItem('k', typed)")).toContain('B41')
     }
     expect(ids('src/env.d.ts', '/// <reference types="vite/client" />')).toEqual([])
-    expect(ids('src/ui/styles/x.css', 'a { color: red }')).toEqual([])
+    expect(ids('src/design/styles/x.css', 'a { color: red }')).toEqual([])
   })
   test('holders and tokens cannot be aliased', () => {
     const forms = [
@@ -259,8 +259,8 @@ describe('review fixes: file types, aliases and indirection', () => {
     for (const text of ['const h = history', 'const l = location', 'const n = navigation']) {
       expect(caught(UI, text, 'B34')).toBe(true)
     }
-    expect(ids(UI, "import { pushEntry } from '../shell/history'")).toEqual([])
-    expect(ids(UI, "import { pushEntry } from '../shell/history.ts'")).toEqual([])
+    expect(ids(UI, "import { pushEntry } from '../../app/history'")).toEqual([])
+    expect(ids(UI, "import { pushEntry } from '../../app/history.ts'")).toEqual([])
   })
   test('shell aliases are hits', () => {
     expect(ids(SHELL, 'const l = location\nl.href = typed')).toContain('B37')
@@ -280,7 +280,7 @@ describe('review fixes: file types, aliases and indirection', () => {
     expect(caught(UI, 'Reflect.apply(f, w, [])', 'B42')).toBe(true)
   })
   test('I5 import.meta.glob and import.meta.url', () => {
-    expect(caught('src/packages/domain/x.ts', "const m = import.meta.glob('../../../scripts/*.ts')", 'I5')).toBe(true)
+    expect(caught('src/domain/x.ts', "const m = import.meta.glob('../../../scripts/*.ts')", 'I5')).toBe(true)
     expect(caught('src/ui/x.ts', "new URL('../x', import.meta.url)", 'I5')).toBe(true)
   })
   test('T4 a spec cannot run the app outside the guard', () => {
@@ -312,8 +312,8 @@ describe('review fixes: file types, aliases and indirection', () => {
 })
 
 describe('final pass: code forms only, print allowed, extra bans', () => {
-  const CONTENT = 'src/packages/content/x.ts'
-  const SHEETS = 'src/packages/sheets/x.ts'
+  const CONTENT = 'src/content/x.ts'
+  const SHEETS = 'src/sheets/x.ts'
   test('E authored text and ordinary names give no hit', () => {
     const clean = [
       "const a = 'Reviewed application navigation'",
@@ -415,17 +415,17 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
 describe('guide-art.tsx narrow media lift (ADR 0005)', () => {
   test('an image or a film anywhere outside audited files fails B31', () => {
     for (const path of [
-      'src/ui/screens/start/start.tsx',
-      'src/ui/shell/app-chrome.tsx',
-      'src/ui/parts/sheet-view.tsx',
+      'src/features/cover/start.tsx',
+      'src/app/app-chrome.tsx',
+      'src/features/sheets-print/sheet-view.tsx',
     ]) {
       expect(count(path, '<img src="/guide/pocket.webp" alt="" />', 'B31'), path).toBe(1)
       expect(count(path, '<video src="/a.mp4" muted />', 'B31'), path).toBe(1)
     }
-    expect(count('src/ui/screens/about/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
+    expect(count('src/features/utility/about.tsx', '<img src="/a.png" alt="" />', 'B31')).toBe(1)
   })
   test('guide-art.tsx may render <img> strictly from GUIDE_FILES and FontFace is banned everywhere', () => {
-    const ART = 'src/ui/guide/guide-art.tsx'
+    const ART = 'src/design/layout/guide-art.tsx'
     expect(ids(ART, '<img src={GUIDE_FILES.pocket} alt="" />')).toEqual([])
     expect(ids(ART, '<img src={GUIDE_FILES[name]} alt="" />')).toEqual([])
     expect(count(ART, '<img src="/guide/pocket.webp" alt="" />', 'B31')).toBe(1)
@@ -437,29 +437,29 @@ describe('guide-art.tsx narrow media lift (ADR 0005)', () => {
 })
 
 describe('RM10 the five narrow exceptions of the square and the camera (ticket 60, stage D, tier 3)', () => {
-  const CAMERA = 'src/ui/screens/continue/camera.ts'
-  const PANEL = 'src/ui/screens/continue/scan-panel.tsx'
-  const SQUARE = 'src/ui/parts/qr-square.tsx'
-  const SQUARE_TEST = 'src/ui/parts/qr-square.test.ts'
+  const CAMERA = 'src/features/resume/camera.ts'
+  const PANEL = 'src/features/resume/scan-panel.tsx'
+  const SQUARE = 'src/design/primitives/qr-square.tsx'
+  const SQUARE_TEST = 'src/design/primitives/qr-square.test.ts'
   // Every other place a person could plant the same text: a sibling of each named file, a file with a similar name, a test file
   // beside it, the screen that mounts it, and a few far away.
   const ELSEWHERE = [
-    'src/ui/screens/continue/continue.tsx',
-    'src/ui/screens/continue/code-panel.tsx',
-    'src/ui/screens/continue/camera.tsx',
-    'src/ui/screens/continue/camera.test.ts',
-    'src/ui/screens/continue/camera-extra.ts',
-    'src/ui/screens/continue/cameras.ts',
-    'src/ui/screens/continue/scan-panel.test.tsx',
-    'src/ui/screens/continue/scan-panel-two.tsx',
-    'src/ui/screens/money/code-card.tsx',
-    'src/ui/parts/qr-square.test.tsx',
-    'src/ui/parts/qr-square-two.tsx',
-    'src/ui/parts/sheet-view.tsx',
-    'src/ui/shell/shell.tsx',
-    'src/ui/landing/landing.tsx',
-    'src/packages/domain/x.ts',
-    'src/packages/sheets/x.ts',
+    'src/features/resume/continue.tsx',
+    'src/features/resume/code-panel.tsx',
+    'src/features/resume/camera.tsx',
+    'src/features/resume/camera.test.ts',
+    'src/features/resume/camera-extra.ts',
+    'src/features/resume/cameras.ts',
+    'src/features/resume/scan-panel.test.tsx',
+    'src/features/resume/scan-panel-two.tsx',
+    'src/features/cover/money/code-card.tsx',
+    'src/design/primitives/qr-square.test.tsx',
+    'src/design/primitives/qr-square-two.tsx',
+    'src/features/sheets-print/sheet-view.tsx',
+    'src/app/shell.tsx',
+    'src/features/cover/landing.tsx',
+    'src/domain/x.ts',
+    'src/sheets/x.ts',
     'src/main.tsx',
   ]
 
@@ -528,7 +528,8 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
         // The square test may import the package, as the next test says, but it may not import it lazily.
         if (path === SQUARE_TEST) continue
         expect(caught(path, LAZY, 'I5'), path).toBe(true)
-        if (path.startsWith('src/ui/')) expect(caught(path, LAZY, 'I4'), path).toBe(true)
+        if (path.startsWith('src/app/') || path.startsWith('src/design/') || path.startsWith('src/features/'))
+          expect(caught(path, LAZY, 'I4'), path).toBe(true)
       }
     })
     test('any other import() in camera.ts fails B27', () => {
@@ -565,7 +566,8 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       // camera.ts may name the package, but only in import(): a static import there fails B27 instead.
       expect(ids(CAMERA, JSQR)).toEqual(['B27'])
       for (const path of [PANEL, SQUARE, ...ELSEWHERE.filter((p) => p !== SQUARE_TEST)]) {
-        if (path.startsWith('src/packages/')) continue
+        if (path.startsWith('src/domain/') || path.startsWith('src/content/') || path.startsWith('src/sheets/'))
+          continue
         expect(caught(path, JSQR, 'I5'), path).toBe(true)
         expect(caught(path, JSQR, 'I4'), path).toBe(true)
       }
@@ -577,7 +579,8 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
     })
     test('qrcode fails I4 and I5 in every other file, camera.ts and the sheet view included', () => {
       for (const path of [CAMERA, PANEL, UI, ...ELSEWHERE.filter((p) => p !== SQUARE_TEST)]) {
-        if (path.startsWith('src/packages/')) continue
+        if (path.startsWith('src/domain/') || path.startsWith('src/content/') || path.startsWith('src/sheets/'))
+          continue
         expect(caught(path, QRCODE, 'I4'), path).toBe(true)
         expect(caught(path, QRCODE, 'I5'), path).toBe(true)
       }
@@ -621,8 +624,8 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       expect(ids(PANEL, '<video\n  ref={videoRef}\n  muted\n/>')).toEqual([])
     })
     test('the same video fails B31 in every other file', () => {
-      for (const path of [UI, CAMERA, SQUARE, ...ELSEWHERE.filter((p) => !p.startsWith('src/ui/landing/'))]) {
-        if (path.startsWith('src/packages/')) {
+      for (const path of [UI, CAMERA, SQUARE, ...ELSEWHERE.filter((p) => !p.startsWith('src/features/cover/'))]) {
+        if (path.startsWith('src/domain/') || path.startsWith('src/content/') || path.startsWith('src/sheets/')) {
           expect(caught(path, VIDEO, 'B31'), path).toBe(true)
           continue
         }
@@ -630,7 +633,7 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
       }
     })
     test('a media tag whose name ends its line, as the formatter lays out a tag with several props, fails B31 in every other file', () => {
-      for (const path of [UI, CAMERA, SQUARE, ...ELSEWHERE.filter((p) => !p.startsWith('src/ui/landing/'))]) {
+      for (const path of [UI, CAMERA, SQUARE, ...ELSEWHERE.filter((p) => !p.startsWith('src/features/cover/'))]) {
         expect(caught(path, '(\n  <video\n    muted\n    ref={r}\n  />\n)', 'B31'), path).toBe(true)
         expect(caught(path, '(\n  <img\n    alt=""\n  />\n)', 'B31'), path).toBe(true)
         for (const tag of [
@@ -709,24 +712,24 @@ describe('RM10 the five narrow exceptions of the square and the camera (ticket 6
 })
 
 describe('MX4 and MX5 navigator in two files, each limited to its own properties (ticket 62, stage 2, tier 3)', () => {
-  const SIGNALS = 'src/ui/motion/device-signals.ts'
-  const CAMERA = 'src/ui/screens/continue/camera.ts'
+  const SIGNALS = 'src/design/primitives/motion/device-signals.ts'
+  const CAMERA = 'src/features/resume/camera.ts'
   // A third file: a sibling of each named file, a file with a similar name, a test beside it, the provider that calls the signals,
   // and a few far away. None of them may name navigator at all.
   const THIRD = [
-    'src/ui/motion/motion-provider.tsx',
-    'src/ui/motion/frame-probe.ts',
-    'src/ui/motion/device-signals.test.ts',
-    'src/ui/motion/device-signals.tsx',
-    'src/ui/motion/device-signals-extra.ts',
-    'src/ui/motion/device-signal.ts',
-    'src/ui/motion/zz-planted.ts',
-    'src/ui/screens/continue/camera.test.ts',
-    'src/ui/screens/continue/zz-planted.ts',
-    'src/ui/shell/shell.tsx',
-    'src/ui/landing/landing.tsx',
-    'src/ui/parts/sheet-view.tsx',
-    'src/packages/domain/x.ts',
+    'src/design/primitives/motion/motion-provider.tsx',
+    'src/design/primitives/motion/frame-probe.ts',
+    'src/design/primitives/motion/device-signals.test.ts',
+    'src/design/primitives/motion/device-signals.tsx',
+    'src/design/primitives/motion/device-signals-extra.ts',
+    'src/design/primitives/motion/device-signal.ts',
+    'src/design/primitives/motion/zz-planted.ts',
+    'src/features/resume/camera.test.ts',
+    'src/features/resume/zz-planted.ts',
+    'src/app/shell.tsx',
+    'src/features/cover/landing.tsx',
+    'src/features/sheets-print/sheet-view.tsx',
+    'src/domain/x.ts',
     'src/main.tsx',
   ]
   const OWN = [
@@ -976,9 +979,9 @@ describe('B44: a holder of the globals behind a type assertion (the coordinator,
   const PATHS = [
     UI,
     SHELL,
-    'src/ui/motion/device-signals.ts',
-    'src/ui/screens/continue/camera.ts',
-    'src/packages/domain/x.ts',
+    'src/design/primitives/motion/device-signals.ts',
+    'src/features/resume/camera.ts',
+    'src/domain/x.ts',
     'src/main.tsx',
   ]
   const FORMS = [
@@ -1008,8 +1011,8 @@ describe('B44: a holder of the globals behind a type assertion (the coordinator,
 })
 
 describe('The tier 3 review of ticket 62 stage 2: a window value or a navigator read through another holder (the coordinator)', () => {
-  const OTHERS = [UI, SHELL, 'src/packages/domain/x.ts', 'src/main.tsx', 'src/ui/motion/motion-provider.tsx']
-  const TABLE = ['src/ui/motion/device-signals.ts', 'src/ui/screens/continue/camera.ts']
+  const OTHERS = [UI, SHELL, 'src/domain/x.ts', 'src/main.tsx', 'src/design/primitives/motion/motion-provider.tsx']
+  const TABLE = ['src/design/primitives/motion/device-signals.ts', 'src/features/resume/camera.ts']
   test('F1: navigator read as a property of any other value is a hit in every file outside the table', () => {
     for (const path of OTHERS) {
       for (const text of [
@@ -1025,7 +1028,7 @@ describe('The tier 3 review of ticket 62 stage 2: a window value or a navigator 
   })
   test('F2: a window, self or globalThis value handed on, or anything cast to Window, is a hit in every file, the table files included', () => {
     // Outside src/ui/ lint bans every holder as a global (no-restricted-globals in vite.config.ts), so the scan reads these under src/ui/.
-    for (const path of [UI, SHELL, 'src/ui/motion/motion-provider.tsx', ...TABLE]) {
+    for (const path of [UI, SHELL, 'src/design/primitives/motion/motion-provider.tsx', ...TABLE]) {
       for (const text of [
         "const getW = () => window\nexport const ua = getW()[['navi', 'gator'].join('')]",
         'function w() {\n  return self\n}',
@@ -1053,18 +1056,15 @@ describe('The tier 3 review of ticket 62 stage 2: a window value or a navigator 
       'export const input = {\n  window: 14,\n  start: 1,\n}',
       'return {\n  window: run.window,\n}',
     ]) {
-      expect(ids('src/packages/domain/x.ts', text), text).toEqual([])
+      expect(ids('src/domain/x.ts', text), text).toEqual([])
     }
   })
   test('F2: a cast to Window is a hit outside src/ui/ too, and a local named window in the domain is not', () => {
-    for (const path of ['src/packages/domain/x.ts', 'src/main.tsx']) {
+    for (const path of ['src/domain/x.ts', 'src/main.tsx']) {
       expect(caught(path, 'export const w = thing as Window', 'B44'), path).toBe(true)
     }
     expect(
-      ids(
-        'src/packages/domain/x.ts',
-        'const { window, days } = result\nexport const r = walk({\n  window,\n  days,\n})',
-      ),
+      ids('src/domain/x.ts', 'const { window, days } = result\nexport const r = walk({\n  window,\n  days,\n})'),
     ).toEqual([])
   })
   test('F4: building code from text is a hit in every file', () => {
@@ -1091,47 +1091,47 @@ describe('PS-05 audit bypass probes, app.config.ts and SiteFileLink', () => {
       },
       {
         id: 'shell-top-alias-computed',
-        path: 'src/ui/shell/example.ts',
+        path: 'src/app/example.ts',
         code: 'const w = top as unknown as Record<string, Function>; w["fe" + "tch"]("/leak");',
       },
       {
         id: 'shell-frames-and-top-computed',
-        path: 'src/ui/shell/example.ts',
+        path: 'src/app/example.ts',
         code: 'const k = "fe" + "tch"; (frames as unknown as Record<string, Function>)[k]("/leak"); (top as unknown as Record<string, { log: Function }>)["con" + "sole"].log("x");',
       },
       {
         id: 'ui-logical-and-window',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'const w = (true && window) as unknown as Record<string, Function>; w["fe" + "tch"]("/leak");',
       },
       {
         id: 'ui-unicode-escape-window',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'const w = \\u0077indow as unknown as Record<string, Function>; w["fe" + "tch"]("/leak");',
       },
       {
         id: 'ui-multiline-window-name',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'window\n.name = "leaked";',
       },
       {
         id: 'shell-unicode-history-location',
-        path: 'src/ui/shell/example.ts',
+        path: 'src/app/example.ts',
         code: '\\u0068istory.\\u0070ushState({}, "", "/?q=1"); \\u006cocation.href = "/x";',
       },
       {
         id: 'doc-unicode-defaultView-cookie',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'const v = document.\\u0064efaultView; document.\\u0063ookie = "a=1";',
       },
       {
         id: 'doc-cast-and-multiline-bracket',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'const d = document as unknown as Record<string, unknown>; d["default" + "View"]; document\n["coo" + "kie"];',
       },
       {
         id: 'csp-allowed-same-origin-sinks',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: [
           'void new FontFace("f", "url(/leak)").load();',
           'void new Audio("/leak");',
@@ -1140,22 +1140,22 @@ describe('PS-05 audit bypass probes, app.config.ts and SiteFileLink', () => {
       },
       {
         id: 'jsx-input-image-and-svg-image',
-        path: 'src/ui/example.tsx',
+        path: 'src/features/cover/example.tsx',
         code: 'export const X = () => <><input type="image" src="/leak" /><svg><image href="/leak" /></svg></>;',
       },
       {
         id: 'unbanned-bare-globals',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'open("/x"); postMessage("x", "*"); const mc = new MessageChannel(); name = "leak";',
       },
       {
         id: 'createElement-case-multiline-ns',
-        path: 'src/ui/example.ts',
+        path: 'src/features/cover/example.ts',
         code: 'const ns = ["ht", "tp://www.w3.org/1999/xhtml"].join(""); document.createElement("IMG"); document.createElement(\n"img"\n); document.createElementNS(ns, "img");',
       },
       {
         id: 'multiline-anchor-and-dynamic-import',
-        path: 'src/ui/example.tsx',
+        path: 'src/features/cover/example.tsx',
         code: 'const mod = "./x"; void import\n(mod); export const A = () => <a\n href="/leak">x</a>;',
       },
     ]
@@ -1265,12 +1265,12 @@ describe('private-save narrow B1 and T5 bounds (PRIVATE-SAVE.md)', () => {
     expect(caught(ADAPTER, 'sessionStorage.getItem(PRIVATE_PLAN_KEY)', 'B2')).toBe(true)
   })
 
-  test('B1 stays active in every other file including sibling files in src/ui/private-save/', () => {
+  test('B1 stays active in every other file including sibling files in src/app/private-save/', () => {
     for (const path of [
-      'src/ui/private-save/private-save-context.tsx',
-      'src/ui/private-save/second-adapter.ts',
-      'src/ui/guide/save-options-dialog.tsx',
-      'src/ui/shell/shell.tsx',
+      'src/app/private-save/private-save-context.tsx',
+      'src/app/private-save/second-adapter.ts',
+      'src/features/resume/save-options-dialog.tsx',
+      'src/app/shell.tsx',
     ]) {
       expect(caught(path, 'localStorage.getItem(PRIVATE_PLAN_KEY)', 'B1'), path).toBe(true)
       expect(caught(path, 'localStorage.setItem(PRIVATE_PLAN_KEY, raw)', 'B1'), path).toBe(true)
@@ -1282,7 +1282,7 @@ describe('private-save narrow B1 and T5 bounds (PRIVATE-SAVE.md)', () => {
     expect(findBans(ADAPTER, source)).toEqual([])
     expect(source).toContain("export const PRIVATE_PLAN_KEY = 'plan_vault_v1'")
     expect(source).toContain('export const PBKDF2_ITERATIONS = 600_000')
-    expect(importSpecifiers(source)).toEqual(['../../packages/domain/dates', '../../packages/domain/types'])
+    expect(importSpecifiers(source)).toEqual(['../../domain/dates', '../../domain/types'])
     const lines = source.split('\n')
     for (const line of lines) {
       if (/\blocalStorage\b/.test(line)) {
@@ -1297,5 +1297,23 @@ describe('private-save narrow B1 and T5 bounds (PRIVATE-SAVE.md)', () => {
     expect(testFileProblems('e2e/encrypted-save.spec.ts', code)).toEqual([])
     expect(testFileProblems('e2e/privacy-guard.spec.ts', code)).toEqual([])
     expect(testFileProblems('e2e/start.spec.ts', code)).toEqual(['T5 e2e/start.spec.ts: allowEncryptedSave'])
+  })
+})
+
+describe('I6 feature isolation boundary (ADR 0005)', () => {
+  test('blocks cross-feature imports between src/features/<A>/ and src/features/<B>/', () => {
+    expect(caught('src/features/cover/start.tsx', "import { Money } from '../spending-plan/money'", 'I6')).toBe(true)
+    expect(caught('src/features/card-bill/card-bill.tsx', "import { Enter } from '../spending-plan/enter'", 'I6')).toBe(
+      true,
+    )
+    expect(caught('src/features/utility/about.tsx', "import { Wren } from '../wren/wren'", 'I6')).toBe(true)
+  })
+  test('allows intra-feature imports and imports from domain, content, sheets, design, and app', () => {
+    expect(ids('src/features/spending-plan/money.tsx', "import { MoneyHero } from './money-hero'")).toEqual([])
+    expect(ids('src/features/spending-plan/money.tsx', "import { formatMoney } from '../../domain'")).toEqual([])
+    expect(
+      ids('src/features/spending-plan/money.tsx', "import { GuideIcon } from '../../design/layout/guide-icons'"),
+    ).toEqual([])
+    expect(ids('src/features/spending-plan/money.tsx', "import { useNavigate } from '../../app/shell'")).toEqual([])
   })
 })
