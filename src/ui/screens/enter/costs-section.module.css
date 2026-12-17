@@ -87,7 +87,7 @@
   margin: 0 0 var(--space-2);
   padding: 0 var(--space-3) var(--space-3);
   border-radius: var(--radius);
-  background: var(--row-fill);
+  background: var(--paper-2);
   box-shadow: inset 0 0 0 var(--edge-field) var(--ink);
 }
 
@@ -99,7 +99,7 @@
   padding: var(--space-4);
   border: var(--edge-card) dashed var(--ink);
   border-radius: 0.75rem;
-  background: var(--add-fill);
+  background: var(--paper);
 }
 
 .ruled .openRow .editBox {
@@ -147,7 +147,7 @@
   padding: var(--space-1) var(--space-3);
   border: var(--edge-card) solid var(--ink);
   border-radius: 999px;
-  background: var(--field);
+  background: var(--white);
   color: var(--ink);
   font-size: var(--text-label);
   font-weight: 600;

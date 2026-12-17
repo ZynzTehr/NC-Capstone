@@ -217,6 +217,8 @@ const LABELS = [
   'Day 1',
 ]
 const ELSEWHERE: Record<string, string[]> = {
+  W03: ['Food'],
+  W05: ['My week sheet'],
   W13: ['Change my money and costs'],
   W45: ['Continue my work'],
   W47: ['Continue my work', 'Scan a code'],

@@ -1349,7 +1349,7 @@ test.describe('every screen and the targets', () => {
   test('TG2 TG4 on Start every target is on the page once, with a size', async ({ page, a11y }) => {
     a11y.notApplicable('TG2 reads marks; the sweeps check the screen')
     await openStart(page)
-    for (const id of where('start').filter((held) => held !== 'tab-food' && held !== 'tab-week-sheet')) {
+    for (const id of where('start')) {
       await expect(target(page, id), id).toHaveCount(1)
       await expect(target(page, id), id).toBeVisible()
     }
@@ -1372,7 +1372,7 @@ test.describe('every screen and the targets', () => {
     // Submitting with two empty costs opens both with their errors.
     await press(page, 'See my spending plan')
     await expect(page.locator('legend', { hasText: 'Can be paid by' })).toHaveCount(2)
-    for (const id of where('enter').filter((held) => held !== 'tab-food' && held !== 'tab-week-sheet')) {
+    for (const id of where('enter')) {
       await expect(target(page, id), id).toHaveCount(1)
       await expect(target(page, id), id).toBeVisible()
     }

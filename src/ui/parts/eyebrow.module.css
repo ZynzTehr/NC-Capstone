@@ -17,7 +17,7 @@
   padding: 0.125rem 0.625rem;
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-small);
-  background: var(--card);
+  background: var(--paper-pure);
   color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 700;

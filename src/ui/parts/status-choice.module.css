@@ -23,7 +23,7 @@
   padding: var(--space-2) var(--space-3);
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--white);
   color: var(--ink);
   font: inherit;
 }
@@ -146,7 +146,7 @@
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
-  background: var(--field);
+  background: var(--white);
 }
 
 /* The segments are one row of words that never go under a radio: the radio is not seen there. */
@@ -178,7 +178,7 @@
 
 .segments .optionRow:has(input:checked) {
   background: var(--ink);
-  color: var(--card);
+  color: var(--paper-pure);
 }
 
 /* The ring of base.css, drawn inside the segment: the focus line outside and a Field line within it. The chosen segment is Ink,
@@ -186,7 +186,7 @@
 .segments .optionRow:has(input:focus-visible) {
   outline: var(--focus-outer) solid var(--focus);
   outline-offset: calc(-1 * var(--focus-outer));
-  box-shadow: inset 0 0 0 calc(var(--focus-outer) + var(--focus-inner)) var(--field);
+  box-shadow: inset 0 0 0 calc(var(--focus-outer) + var(--focus-inner)) var(--white);
 }
 
 .segments .optionRow:has(input:disabled) {

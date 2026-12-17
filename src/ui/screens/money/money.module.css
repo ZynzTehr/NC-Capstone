@@ -5,9 +5,9 @@
   margin: 1.5rem auto 0;
   padding: clamp(1.125rem, 2.5vw, 1.5rem);
   border-radius: 0.25rem;
-  border-left: 6px solid var(--g-gold-edge);
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  border-left: 6px solid var(--gold-edge);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
 }
 
@@ -22,8 +22,8 @@
   overflow-x: clip;
   isolation: isolate;
   background: var(--g-dark-stage);
-  color: var(--g-paper);
-  font-family: var(--font-body);
+  color: var(--paper);
+  font-family: var(--font);
 }
 
 .backPlate {
@@ -74,7 +74,7 @@
   padding: 0.25rem 0.25rem 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-paper);
+  color: var(--paper);
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -92,14 +92,14 @@
   padding: 0.5rem 0.9375rem;
   border: 0;
   border-radius: 0.375rem;
-  background: var(--g-gold-pill);
-  color: var(--g-navy);
+  background: var(--gold-soft);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 700;
 }
 
 .sampleStart:hover {
-  background: var(--g-gold-soft);
+  background: var(--gold-soft);
 }
 
 .kickerRow {
@@ -119,7 +119,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--g-gold-bright);
+  color: var(--gold-soft);
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.2;
@@ -148,7 +148,7 @@
   display: flex;
   align-items: center;
   gap: 0.5625rem;
-  color: var(--g-gold-bright);
+  color: var(--gold-soft);
   font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.11em;
@@ -165,13 +165,13 @@
 .heroFigure {
   margin: 0.875rem 0 0.1875rem;
   max-width: none;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(4.5rem, 8vw, 8.25rem);
   font-weight: 500;
   line-height: 0.96;
   letter-spacing: -0.06em;
   font-variant-numeric: lining-nums;
-  color: var(--g-paper);
+  color: var(--paper);
 }
 
 .heroLong {
@@ -184,17 +184,17 @@
   font-size: clamp(1.0625rem, 1.6vw, 1.4375rem);
   line-height: 1.38;
   letter-spacing: -0.025em;
-  color: var(--g-paper);
+  color: var(--paper);
 }
 
 .ledeStrong {
-  color: var(--g-gold-kicker);
+  color: var(--gold-soft);
   font-weight: 700;
 }
 
 .ledeNote {
   margin: 0.375rem 0 0;
-  color: var(--g-paper);
+  color: var(--paper);
   font-size: 0.9375rem;
   line-height: 1.45;
 }
@@ -209,13 +209,13 @@
   margin: 0 0 0.375rem;
   font-size: 0.9375rem;
   font-weight: 700;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .noteList {
   margin: 0;
   padding-left: 1.125rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
   font-size: 0.9375rem;
   line-height: 1.45;
 }
@@ -231,7 +231,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--g-paper);
+  color: var(--paper);
 }
 
 .infoBtn:hover {
@@ -255,15 +255,15 @@
   padding: 0.75rem 1.375rem;
   border: 0;
   border-radius: 0.4375rem;
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
   font-size: 1.0625rem;
   font-weight: 700;
   box-shadow: 0 2px 0 var(--g-navy-shadow);
 }
 
 .primaryLight:hover {
-  background: var(--g-indigo);
+  background: var(--primary);
 }
 
 .primaryLight:active {
@@ -279,7 +279,7 @@
   padding: 0.5rem 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--g-paper);
+  color: var(--paper);
   font-size: 1rem;
   font-weight: 650;
 }
@@ -295,9 +295,9 @@
   min-width: 0;
   margin: 0.875rem 0.4375rem 0.625rem;
   border-radius: 0.25rem;
-  border-left: 6px solid var(--g-gold-edge);
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  border-left: 6px solid var(--gold-edge);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(1deg);
   isolation: isolate;
@@ -334,7 +334,7 @@
 
 .ticketKicker {
   padding-right: 1.875rem;
-  color: var(--g-ochre);
+  color: var(--ochre);
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.065em;
@@ -343,12 +343,12 @@
 
 .ticketHeading {
   margin: 0.75rem 0 0.375rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(2rem, 3.1vw, 3.1875rem);
   font-weight: 550;
   line-height: 1.06;
   letter-spacing: -0.04em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .ticketCopy {
@@ -361,7 +361,7 @@
 .gapContrast {
   margin: 0.5625rem 0 0.1875rem;
   max-width: none;
-  color: var(--g-forest);
+  color: var(--green);
   font-size: 1rem;
   font-weight: 650;
 }
@@ -412,9 +412,9 @@
 }
 
 .gapResult {
-  border-top: 1px solid var(--g-navy);
+  border-top: 1px solid var(--ink);
   border-bottom: 0;
-  color: var(--g-red-dark);
+  color: var(--pencil-dark);
   font-weight: 700;
 }
 
@@ -426,7 +426,7 @@
   min-height: var(--control);
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -441,7 +441,7 @@
 }
 
 .ticketLink:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 /* Brass-spiral Coming up pad */
@@ -454,10 +454,10 @@
   max-width: 71.875rem;
   margin: 0 auto 1rem;
   padding: 0.625rem 1rem;
-  border-left: 4px solid var(--g-gold-bright);
+  border-left: 4px solid var(--gold-soft);
   border-radius: 0.375rem;
-  background: var(--g-paper);
-  color: var(--g-navy);
+  background: var(--paper);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 600;
   box-shadow: var(--g-shadow-paper);
@@ -466,15 +466,15 @@
 .undoBtn {
   min-height: var(--control);
   padding: 0.25rem 0.875rem;
-  border: 1px solid var(--g-navy);
+  border: 1px solid var(--ink);
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-weight: 700;
 }
 
 .undoBtn:hover {
-  background: var(--g-gold-selected);
+  background: var(--gold-note);
 }
 
 .futurePage {
@@ -482,8 +482,8 @@
   max-width: 71.875rem;
   margin: 0.875rem auto 0;
   border-radius: 0.3125rem;
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow: var(--g-shadow-pad);
   isolation: isolate;
 }
@@ -524,11 +524,11 @@
 
 .futureTitle {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.75rem, 2.5vw, 2.0625rem);
   font-weight: 550;
   letter-spacing: -0.04em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .savePrintBtn {
@@ -552,7 +552,7 @@
   padding: 0.5rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   text-align: left;
 }
 
@@ -562,7 +562,7 @@
 }
 
 .rowIcon {
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .aheadLabel strong {
@@ -577,11 +577,11 @@
   margin-top: 0.15rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .aheadAmount {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.4375rem, 2.2vw, 1.6875rem);
   font-weight: 550;
   font-variant-numeric: lining-nums;
@@ -593,7 +593,7 @@
   max-width: none;
   font-size: 0.9375rem;
   line-height: 1.37;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .aheadActions {
@@ -609,14 +609,14 @@
   padding: 0.375rem 0.9375rem;
   border: 0;
   border-radius: 0.375rem;
-  background: var(--g-forest);
-  color: var(--g-white);
+  background: var(--green);
+  color: var(--white);
   font-size: 0.9375rem;
   font-weight: 650;
 }
 
 .paidLink:hover {
-  background: var(--g-forest-dark);
+  background: var(--green);
 }
 
 .lateLink {
@@ -637,17 +637,17 @@
   gap: 0.75rem;
   min-height: 3.375rem;
   padding: 0.75rem 1.375rem;
-  border: 1px solid var(--g-paper);
+  border: 1px solid var(--paper);
   border-radius: 0.4375rem;
-  background: var(--g-paper);
-  color: var(--g-navy);
+  background: var(--paper);
+  color: var(--ink);
   font-size: 1.0625rem;
   font-weight: 700;
   box-shadow: var(--g-shadow-paper);
 }
 
 .togglePlanBtn:hover {
-  background: var(--g-gold-selected);
+  background: var(--gold-note);
 }
 
 .caretFlipped {
@@ -694,7 +694,7 @@
   padding: 0;
   border: 0;
   border-radius: 0.6875rem;
-  background: var(--g-paper);
+  background: var(--paper);
   box-shadow: var(--g-shadow-paper);
 }
 
@@ -720,14 +720,14 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: 0.6875rem 0 0 0.6875rem;
-  background-color: var(--g-forest);
-  color: var(--g-white);
+  background-color: var(--green);
+  color: var(--white);
 }
 
 .viewTile {
   border-radius: 0 0.6875rem 0.6875rem 0;
-  background: var(--g-paper);
-  color: var(--g-navy);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .nowLabel {
@@ -745,7 +745,7 @@
   z-index: 1;
   grid-column: 2;
   grid-row: 1 / 3;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 2.4vw, 2.5rem);
   font-weight: 600;
   line-height: 1;
@@ -766,16 +766,16 @@
 }
 
 .watchNow .ribbonSub {
-  color: var(--g-gold-bright);
+  color: var(--gold-soft);
   font-weight: 700;
 }
 
 .viewTile .ribbonSub {
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .needsMoney .ribbonFigure {
-  color: var(--g-red);
+  color: var(--pencil);
 }
 
 .nowTile:hover .nowLabel,
@@ -794,8 +794,8 @@
 .bound {
   position: relative;
   border-radius: 0.25rem;
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow: var(--g-shadow-pad);
   isolation: isolate;
 }
@@ -817,12 +817,12 @@
 
 .boundTitle {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 2.4vw, 2.125rem);
   font-weight: 550;
   line-height: 1.1;
   letter-spacing: -0.04em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .balanceTag {
@@ -830,7 +830,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--g-navy);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -854,7 +854,7 @@
   padding: 0.25rem;
   border: 0;
   border-radius: 0.375rem;
-  background: var(--g-day-bg);
+  background: var(--paper-2);
 }
 
 .projBtn {
@@ -868,13 +868,13 @@
   border: 0;
   border-radius: 0.25rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   text-align: left;
   font-size: 0.9375rem;
 }
 
 .projBtn:hover:not(:disabled):not(.projActive) {
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
 }
 
 .projBtn:disabled {
@@ -898,12 +898,12 @@
 }
 
 .projActive {
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .projActive .projTitle {
-  color: var(--g-gold-kicker);
+  color: var(--gold-soft);
 }
 
 .rangeLine {
@@ -911,7 +911,7 @@
   max-width: none;
   font-size: 0.875rem;
   line-height: 1.4;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .rangeLink {
@@ -923,7 +923,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: inherit;
   font-weight: 700;
   text-decoration: underline;
@@ -931,7 +931,7 @@
 }
 
 .rangeLink:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .payCountNotice {
@@ -939,7 +939,7 @@
   max-width: none;
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: var(--g-forest);
+  color: var(--green);
 }
 
 .inlineLink {
@@ -951,7 +951,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--g-indigo);
+  color: var(--primary);
   font-size: inherit;
   font-weight: 700;
   text-decoration: underline;
@@ -965,7 +965,7 @@
   padding: 0.25rem;
   border: 0;
   border-radius: 0.5rem;
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .viewBtn {
@@ -975,18 +975,18 @@
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 650;
 }
 
 .viewBtn:hover:not(.viewActive) {
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
 }
 
 .viewActive {
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .calTop {
@@ -999,11 +999,11 @@
 
 .calMonthTitle {
   margin: 0;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 1.125rem;
   font-weight: 650;
   letter-spacing: -0.025em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .monthBtn {
@@ -1016,7 +1016,7 @@
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .monthBtn:disabled {
@@ -1026,7 +1026,7 @@
 }
 
 .monthBtn:not(:disabled):hover {
-  background: var(--g-gold-selected);
+  background: var(--gold-note);
 }
 
 .calendarGrid {
@@ -1041,7 +1041,7 @@
   text-align: center;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .calPad {
@@ -1060,8 +1060,8 @@
   padding: 0.375rem 0.125rem 0.5rem;
   border: 1px solid var(--g-cell-border);
   border-radius: 0.1875rem;
-  background: var(--g-cell-green);
-  color: var(--g-navy);
+  background: var(--green-bg);
+  color: var(--ink);
   line-height: 1.1;
 }
 
@@ -1081,12 +1081,12 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--g-gold-edge);
+  background: var(--gold-edge);
   pointer-events: none;
 }
 
 .calDeficit {
-  color: var(--g-red-dark);
+  color: var(--pencil-dark);
   background: var(--g-deficit-hatch);
 }
 
@@ -1094,16 +1094,16 @@
   content: '';
   position: absolute;
   inset: 2px -2px;
-  border: 2px solid var(--g-red-ink);
+  border: 2px solid var(--pencil);
   border-radius: 49% 44% 53% 49%;
   transform: rotate(-8deg);
   pointer-events: none;
 }
 
 .calSelected {
-  background: var(--g-navy);
-  color: var(--g-white);
-  border-color: var(--g-navy);
+  background: var(--ink);
+  color: var(--white);
+  border-color: var(--ink);
 }
 
 .calSelected::before {
@@ -1118,9 +1118,9 @@
 }
 
 .calDeficit.calSelected {
-  background: var(--g-red-selected);
-  color: var(--g-white);
-  border-color: var(--g-red-selected);
+  background: var(--pencil);
+  color: var(--white);
+  border-color: var(--pencil);
 }
 
 .calDeficit.calSelected::before {
@@ -1130,7 +1130,7 @@
 }
 
 .calNum {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.3125rem;
   font-weight: 500;
   line-height: 1;
@@ -1171,14 +1171,14 @@
 }
 
 .tagUsable {
-  background: var(--g-forest-badge);
-  color: var(--g-white);
+  background: var(--green);
+  color: var(--white);
 }
 
 .tagExpected,
 .tagBill {
-  background: var(--g-gold-soft);
-  color: var(--g-navy);
+  background: var(--gold-soft);
+  color: var(--ink);
 }
 
 .miniMarks,
@@ -1194,14 +1194,14 @@
   height: 9px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 1px solid var(--g-ochre-dark);
-  background: var(--g-gold-soft);
-  box-shadow: 0 0 0 1px var(--g-paper);
+  border: 1px solid var(--ochre);
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1px var(--paper);
 }
 
 .calMarkUsable {
-  background: var(--g-forest-badge);
-  border-color: var(--g-forest-badge);
+  background: var(--green);
+  border-color: var(--green);
   border-radius: 1px;
 }
 
@@ -1210,17 +1210,17 @@
   height: 4px;
   border: 0;
   border-radius: 3px;
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .calMarkPaper {
-  background: var(--g-paper);
-  border: 2px solid var(--g-ochre);
+  background: var(--paper);
+  border: 2px solid var(--ochre);
 }
 
 .calMarkCheck {
-  background: var(--g-paper);
-  border: 2px solid var(--g-forest-badge);
+  background: var(--paper);
+  border: 2px solid var(--green);
   border-radius: 1px;
 }
 
@@ -1229,12 +1229,12 @@
   max-width: none;
   font-size: 0.875rem;
   line-height: 1.45;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .gapKey {
   padding: 0.0625rem 0.25rem;
-  color: var(--g-red-dark);
+  color: var(--pencil-dark);
   background: var(--g-deficit-hatch);
 }
 
@@ -1250,7 +1250,7 @@
 .listRangeTitle {
   font-size: 1rem;
   font-weight: 700;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .dayRows {
@@ -1268,7 +1268,7 @@
   border: 0;
   border-top: 1px solid var(--g-line-soft);
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.2;
@@ -1287,7 +1287,7 @@
   font-size: 0.9375rem;
   font-weight: 450;
   line-height: 1.35;
-  color: var(--g-muted);
+  color: var(--muted-ink);
   overflow-wrap: anywhere;
 }
 
@@ -1297,26 +1297,26 @@
   text-align: right;
   font-size: 1.0625rem;
   font-variant-numeric: tabular-nums;
-  color: var(--g-forest);
+  color: var(--green);
 }
 
 .dayRowRisk .dayRowBal {
-  color: var(--g-red-dark);
+  color: var(--pencil-dark);
 }
 
 .dayRowActive {
   border-top-color: transparent;
   border-radius: 0.375rem;
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .dayRowActive .dayRowLabel small {
-  color: var(--g-paper);
+  color: var(--paper);
 }
 
 .dayRowActive .dayRowBal {
-  color: var(--g-gold-kicker);
+  color: var(--gold-soft);
 }
 
 .inlineDay {
@@ -1324,7 +1324,7 @@
   margin-bottom: 0.3125rem;
   background: var(--g-row-hover);
   border-bottom: 1px dashed var(--g-seam);
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 /* Serrated day detail & plan summary receipt */
@@ -1332,8 +1332,8 @@
   position: relative;
   overflow: visible;
   margin-top: 0.5rem;
-  background-color: var(--g-paper-pure);
-  color: var(--g-navy);
+  background-color: var(--paper-pure);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(1deg);
   isolation: isolate;
@@ -1346,7 +1346,7 @@
   left: 0;
   right: 0;
   height: 8px;
-  background: linear-gradient(135deg, transparent 6px, var(--g-paper-pure) 6.2px) 0 0 / 11px 10px;
+  background: linear-gradient(135deg, transparent 6px, var(--paper-pure) 6.2px) 0 0 / 11px 10px;
   pointer-events: none;
 }
 
@@ -1386,11 +1386,11 @@
 
 .stripTitle {
   margin: 0;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .stripDayTag {
@@ -1399,7 +1399,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .stripRows {
@@ -1449,7 +1449,7 @@
 }
 
 .payLineExcluded .payLinePair {
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .payLineExcluded .payLinePair strong {
@@ -1457,7 +1457,7 @@
 }
 
 .payLineCredited .payLinePair {
-  color: var(--g-forest-dark);
+  color: var(--green);
 }
 
 .payLineCredited .payLinePair strong {
@@ -1469,11 +1469,11 @@
   padding: 0.1875rem 0 0.5rem;
   font-size: 0.8125rem;
   line-height: 1.38;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .payLineMeta strong {
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .stripActions {
@@ -1491,7 +1491,7 @@
   padding: 0.125rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 650;
 }
@@ -1502,7 +1502,7 @@
 }
 
 .stripLink:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .pocketFold {
@@ -1519,7 +1519,7 @@
   padding: 0.375rem 0;
   font-size: 0.9375rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
   list-style: none;
   cursor: pointer;
 }
@@ -1540,7 +1540,7 @@
   margin: 0.5rem 0 0;
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .weekly {
@@ -1583,7 +1583,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 650;
 }
@@ -1607,7 +1607,7 @@
   max-width: 54ch;
   font-size: 0.875rem;
   line-height: 1.45;
-  color: var(--g-paper);
+  color: var(--paper);
 }
 
 .toSummary {
@@ -1620,7 +1620,7 @@
   padding: 0.375rem 0.75rem;
   border: 0;
   background: transparent;
-  color: var(--g-paper);
+  color: var(--paper);
   font-size: 0.9375rem;
   font-weight: 650;
 }
@@ -1649,7 +1649,7 @@
   min-height: var(--control);
   border: 0;
   background: transparent;
-  color: var(--g-paper);
+  color: var(--paper);
   font-size: 0.96875rem;
   font-weight: 600;
 }
@@ -1670,7 +1670,7 @@
   padding: 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--g-gold-bright);
+  color: var(--gold-soft);
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: underline;
@@ -1841,8 +1841,8 @@
     margin: 0.6875rem 0 0.5625rem;
     padding: 0.5rem 0.75rem;
     border-radius: 0.25rem;
-    background: var(--g-navy);
-    color: var(--g-paper);
+    background: var(--ink);
+    color: var(--paper);
     font-size: 0.9375rem;
     font-weight: 650;
   }
@@ -1909,7 +1909,7 @@
     padding: 0.75rem 0.1875rem 0.1875rem;
     font-size: 0.875rem;
     font-weight: 620;
-    color: var(--g-navy);
+    color: var(--ink);
   }
 
   .calendarKey > span {

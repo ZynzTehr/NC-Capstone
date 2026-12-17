@@ -74,25 +74,23 @@ test('FR2 a one-column non-spread screen keeps its boxes at 36rem, left aligned 
   expect(saved.x).toBeCloseTo(main.x, 0)
 })
 
-test('FR3 the non-spread top bar keeps its lockup, tabs and Ask Wren button clean on desktop and phone', async ({
+test('FR3 the PaperPage top bar keeps GuideHeader lockup, tools, and Ask Wren clean on desktop and phone', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('FR3 measures the bar; the tabs are checked by their own suite')
+  a11y.notApplicable('FR3 measures the unified GuideHeader bar')
   await page.setViewportSize(DESKTOP)
   await openStart(page)
   await press(page, 'Try an example')
   await expect(heading(page, 'Try a fictional example')).toBeFocused()
-  const tabs = await boxOf(page.getByRole('navigation', { name: 'Screens' }))
+  const header = await boxOf(page.locator('[data-guide-header] header'))
   const ask = await boxOf(page.locator('[data-wren="bar"]'))
-  expect(ask.x).toBeGreaterThanOrEqual(tabs.x + tabs.width - 1)
+  expect(ask.x).toBeGreaterThanOrEqual(header.x + header.width - 1)
   expect(ask.height).toBeGreaterThanOrEqual(44)
   await page.setViewportSize(PHONE)
-  const name = await boxOf(page.locator('header'))
-  const phoneTabs = await boxOf(page.getByRole('navigation', { name: 'Screens' }))
-  expect(phoneTabs.y).toBeGreaterThanOrEqual(name.y + name.height - 2)
   const phoneAsk = await boxOf(page.locator('[data-wren="bar"]'))
   expect(phoneAsk.height).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
 })
 
 test('FR4 the foot shows the Private Save status line, links in order, and demonstration notice', async ({

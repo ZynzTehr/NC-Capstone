@@ -8,7 +8,7 @@
   padding: 0;
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-dialog);
-  background: var(--card);
+  background: var(--paper-pure);
   color: var(--ink);
   box-shadow: var(--shadow-dialog);
   overflow: hidden;
@@ -30,7 +30,7 @@
   padding: var(--space-4) var(--space-5);
   border-bottom: var(--edge-field) solid var(--ink);
   border-radius: calc(var(--radius-dialog) - var(--edge-field)) calc(var(--radius-dialog) - var(--edge-field)) 0 0;
-  background: var(--card);
+  background: var(--paper-pure);
 }
 
 .head h2 {

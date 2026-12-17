@@ -17,7 +17,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.84375rem;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -25,17 +25,17 @@
 }
 
 .tabBtn:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .tabBtnActive {
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
   font-weight: 700;
 }
 
 .tabBtnActive:hover {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .reportCard {
@@ -43,12 +43,12 @@
   margin: 0.625rem 0 1.375rem;
   border: 1px solid var(--g-line);
   border-radius: 3px;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
   box-shadow:
-    0 2px var(--g-day-bg),
+    0 2px var(--paper-2),
     0 3px var(--g-line),
-    0 6px var(--g-paper),
-    0 7px var(--g-day-bg),
+    0 6px var(--paper),
+    0 7px var(--paper-2),
     var(--g-shadow-paper);
   overflow: hidden;
 }
@@ -61,28 +61,28 @@
   gap: 0.25rem 0.5rem;
   margin: 0 1.25rem;
   padding: 0.875rem 0 0.5rem;
-  border-bottom: 2px solid var(--g-navy);
+  border-bottom: 2px solid var(--ink);
 }
 
 .reportTitle {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.4375rem;
   font-weight: 560;
   line-height: 1.1;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .exampleStamp,
 .sceneLabel {
   margin: 0;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--g-red-ink);
+  color: var(--pencil);
 }
 
 .sceneLabel {
@@ -93,7 +93,7 @@
   margin: 0 1.25rem;
   padding: 0.5rem 0 0.4375rem;
   font-size: 0.9375rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
   border-bottom: 1px solid var(--g-line-soft);
 }
 
@@ -121,22 +121,22 @@
   padding: 0.4375rem 0.375rem;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   text-align: left;
   line-height: 1.25;
 }
 
 .rowBtn:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .rowBtnActive {
-  background: var(--g-gold-note);
-  box-shadow: inset 3px 0 0 var(--g-gold-edge);
+  background: var(--gold-note);
+  box-shadow: inset 3px 0 0 var(--gold-edge);
 }
 
 .rowBtnActive:hover {
-  background: var(--g-gold-note);
+  background: var(--gold-note);
 }
 
 .rowArrow {
@@ -154,13 +154,13 @@
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .rowNumActive {
-  border-color: var(--g-navy);
-  background: var(--g-navy);
-  color: var(--g-paper);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .rowBody {
@@ -173,7 +173,7 @@
 .rowLabel {
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .rowMono {
@@ -181,13 +181,13 @@
   font-size: 0.96875rem;
   font-weight: 700;
   line-height: 1.28;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .rowSub {
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .months {
@@ -210,7 +210,7 @@
 .monthName {
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .badgeOk,
@@ -225,8 +225,8 @@
 }
 
 .badgeOk {
-  background: var(--g-ok-bg);
-  color: var(--g-ok-ink);
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .badgeLate {
@@ -239,7 +239,7 @@
 .wrenTray {
   padding: 0.625rem 1.25rem 0.75rem;
   border-top: 1.5px dashed var(--g-line);
-  background: var(--g-paper);
+  background: var(--paper);
 }
 
 .wrenTop {
@@ -260,16 +260,16 @@
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.015em;
-  color: var(--g-ochre);
+  color: var(--ochre);
 }
 
 .wrenHead {
   margin: 0.0625rem 0 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.4375rem;
   font-weight: 560;
   line-height: 1.06;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .wrenCopy {
@@ -277,7 +277,7 @@
   max-width: none;
   font-size: 0.96875rem;
   line-height: 1.38;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .wrenFoot {
@@ -296,14 +296,14 @@
   padding: 0 0.9375rem;
   border: 0;
   border-radius: 0.4375rem;
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
   font-size: 0.9375rem;
   font-weight: 700;
 }
 
 .nextLineBtn:hover {
-  background: var(--g-indigo);
+  background: var(--primary);
 }
 
 .chatCard {
@@ -312,12 +312,12 @@
   margin: 0.5rem 0 1.375rem;
   border: 1px solid var(--g-line);
   border-radius: 3px;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
   box-shadow:
-    0 2px var(--g-day-bg),
+    0 2px var(--paper-2),
     0 3px var(--g-line),
-    0 6px var(--g-paper),
-    0 7px var(--g-day-bg),
+    0 6px var(--paper),
+    0 7px var(--paper-2),
     var(--g-shadow-paper);
 }
 
@@ -325,7 +325,7 @@
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .chatBubble {
@@ -341,12 +341,12 @@
 
 .sceneHead {
   margin: 0 0 0.375rem;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.015em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .sceneBody {
@@ -354,7 +354,7 @@
   max-width: none;
   font-size: 1.03125rem;
   line-height: 1.44;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .ctaWrap {
@@ -370,7 +370,7 @@
   max-width: none;
   font-size: 0.9375rem;
   line-height: 1.48;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .disputeWrap {
@@ -384,8 +384,8 @@
   padding: 1.75rem clamp(1.25rem, 4vw, 2rem) 1.375rem;
   border: 1px solid var(--g-line);
   border-radius: 0.1875rem;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   box-shadow:
     -8px 12px 0 var(--g-folder-tan),
     -9px 13px 1px var(--g-folder-edge),
@@ -430,7 +430,7 @@
 
 .folderCheckDetail {
   font-size: 0.90625rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .checkDone {
@@ -457,13 +457,13 @@
 }
 
 .slipLeft {
-  background: var(--g-paper);
-  border-top: 3px solid var(--g-navy);
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
 }
 
 .slipRight {
-  background: var(--g-paper-pure);
-  border-top: 3px solid var(--g-gold-border);
+  background: var(--paper-pure);
+  border-top: 3px solid var(--gold-border);
   transform: rotate(2deg);
 }
 
@@ -471,24 +471,24 @@
   content: '';
   position: absolute;
   inset: 99% 0 -9px;
-  background: linear-gradient(-45deg, transparent 50%, var(--g-paper-pure) 50%) 0 0 / 9px 9px repeat-x;
+  background: linear-gradient(-45deg, transparent 50%, var(--paper-pure) 50%) 0 0 / 9px 9px repeat-x;
   pointer-events: none;
 }
 
 .slipTitle {
   margin: 0 0 0.5rem;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .slipDate {
   margin: 0 0 0.125rem;
   font-size: 1.0625rem;
   font-weight: 700;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .slipLine {
@@ -498,17 +498,17 @@
 .slipAmt {
   display: inline-block;
   padding: 0.0625rem 0.25rem;
-  background: var(--g-gold-pill);
+  background: var(--gold-soft);
   font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-weight: 700;
-  color: var(--g-ochre);
+  color: var(--ochre);
 }
 
 .phoneLine {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--g-navy);
+  color: var(--ink);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -529,7 +529,7 @@
   margin: 0 0 0.875rem;
   font-size: 1.0625rem;
   line-height: 1.44;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .muted,
@@ -540,7 +540,7 @@
 .markNote,
 .fictionalLine,
 .partNote {
-  color: var(--g-muted);
+  color: var(--muted-ink);
   font-size: 0.9375rem;
 }
 
@@ -548,8 +548,8 @@
 .caution {
   margin: 0.75rem 0;
   padding: 0.75rem 1rem;
-  border-left: 3px solid var(--g-red-ink);
-  background: var(--g-gold-note);
+  border-left: 3px solid var(--pencil);
+  background: var(--gold-note);
   font-weight: 600;
 }
 
@@ -558,7 +558,7 @@
   padding: 1.25rem;
   border: 1px solid var(--g-line);
   border-radius: 0.375rem;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
   box-shadow: var(--g-shadow-paper);
   margin-bottom: 1.25rem;
 }
@@ -569,7 +569,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--g-ochre);
+  color: var(--ochre);
 }
 
 .routeTitle,
@@ -578,8 +578,8 @@
 .asideHeading,
 .sampleHeading {
   margin: 0 0 0.5rem;
-  font-family: var(--font-serif);
-  color: var(--g-navy);
+  font-family: var(--serif);
+  color: var(--ink);
 }
 
 .bar {
@@ -600,15 +600,15 @@
 }
 
 .segmentOn {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .box {
   margin: 1rem 0;
   padding: 1rem 1.125rem;
   border: 1px solid var(--g-line);
-  border-left: 4px solid var(--g-gold);
-  background: var(--g-paper);
+  border-left: 4px solid var(--gold);
+  background: var(--paper);
 }
 
 .boxLabel {
@@ -617,7 +617,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--g-ochre);
+  color: var(--ochre);
 }
 
 .agency {
@@ -660,7 +660,7 @@
   padding: 0.375rem 0.5rem;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-weight: 650;
 }
 
@@ -682,15 +682,15 @@
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--g-line-soft);
   border-radius: 0.375rem;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   text-align: left;
   font-weight: 600;
 }
 
 .stop[aria-current='step'] {
-  border-color: var(--g-navy);
-  background: var(--g-gold-selected);
+  border-color: var(--ink);
+  background: var(--gold-note);
 }
 
 .stopNumber {
@@ -699,8 +699,8 @@
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 50%;
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
   font-size: 0.8125rem;
   font-weight: 700;
   flex: none;
@@ -717,7 +717,7 @@
   padding: 0.625rem 0.75rem 0.625rem 1.5rem;
   border: 1px solid var(--g-line-soft);
   border-radius: 0.25rem;
-  background: var(--g-paper);
+  background: var(--paper);
 }
 
 .letterhead {
@@ -741,7 +741,7 @@
 
 .partHeading {
   margin: 0 0 0.5rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.1875rem;
 }
 
@@ -759,7 +759,7 @@
   margin-left: 0.35rem;
   padding: 0.05rem 0.35rem;
   border-radius: 0.2rem;
-  background: var(--g-gold-pill);
+  background: var(--gold-soft);
 }
 
 .words {
@@ -775,7 +775,7 @@
 }
 
 .word dt {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.125rem;
   font-weight: 600;
 }
@@ -846,7 +846,7 @@
   }
 
   .tabBtnActive {
-    border-color: var(--g-navy);
+    border-color: var(--ink);
   }
 }
 

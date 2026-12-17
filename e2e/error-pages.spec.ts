@@ -30,10 +30,10 @@ const SIZES = [
   { width: 1280, height: 900 },
 ] as const
 
-const CARD = 'rgb(255, 253, 247)'
-const PRIMARY = 'rgb(36, 59, 107)'
+const CARD = 'rgb(255, 254, 249)'
+const PRIMARY = 'rgb(21, 68, 148)'
 const WHITE = 'rgb(255, 255, 255)'
-const INK = 'rgb(27, 36, 51)'
+const INK = 'rgb(16, 42, 69)'
 
 for (const size of SIZES) {
   test.describe(`at ${size.width} wide`, () => {

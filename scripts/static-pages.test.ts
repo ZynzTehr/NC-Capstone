@@ -135,12 +135,12 @@ describe('the not-found page (404.html)', () => {
 
   test('SP6 contrast: text is 4.5 to 1 on its ground, the button edge and the focus ring are 3 to 1 on the page', () => {
     const c = colourOf(notFoundCss)
-    for (const ground of ['--paper', '--card']) {
+    for (const ground of ['--paper', '--paper-pure']) {
       expect(contrast(c('--ink'), c(ground)), `ink on ${ground}`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(c('--muted-ink'), c(ground)), `muted ink on ${ground}`).toBeGreaterThanOrEqual(4.5)
     }
-    expect(contrast(c('--on-action'), c('--primary'))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(c('--on-action'), c('--primary-hover'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--white'), c('--primary'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--white'), c('--primary-hover'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(c('--primary'), c('--paper'))).toBeGreaterThanOrEqual(3)
     expect(contrast(c('--focus'), c('--paper'))).toBeGreaterThanOrEqual(3)
   })
@@ -239,8 +239,8 @@ describe('the notes in index.html for a page that did not start', () => {
     expect(outside).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/)
     for (const used of bootCss.matchAll(/var\((--[a-z0-9-]+)\)/g)) expect(own.has(used[1] ?? ''), used[1]).toBe(true)
     const c = colourOf(bootCss)
-    expect(contrast(c('--ink'), c('--card'))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(c('--on-action'), c('--primary'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--ink'), c('--paper-pure'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--white'), c('--primary'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(c('--primary'), c('--paper'))).toBeGreaterThanOrEqual(3)
     expect(contrast(c('--focus'), c('--paper'))).toBeGreaterThanOrEqual(3)
   })

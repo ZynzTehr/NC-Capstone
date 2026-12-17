@@ -25,8 +25,8 @@
   grid-template-columns: subgrid;
   grid-template-rows: subgrid;
   min-width: 0;
-  color: var(--g-navy);
-  font-family: var(--font-body);
+  color: var(--ink);
+  font-family: var(--font);
 }
 
 .cardTop {
@@ -100,42 +100,42 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 650;
 }
 
 .stepBtn:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .stepNum {
   font-family: var(--font-head);
   font-size: 0.9375rem;
-  color: var(--g-red-ink);
+  color: var(--pencil);
 }
 
 .stepActive {
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .stepActive:hover {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .stepActive .stepNum {
-  color: var(--g-gold-bright);
+  color: var(--gold-soft);
 }
 
 .subHeading {
   margin: 0 0 0.625rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.5rem, 2.8vw, 2rem);
   font-weight: 560;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .copy {
@@ -154,7 +154,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 700;
   text-decoration: underline;
@@ -162,7 +162,7 @@
 }
 
 .inlineAction:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .fold {
@@ -182,7 +182,7 @@
   list-style: none;
   font-size: 0.96875rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .foldSummary::-webkit-details-marker {
@@ -206,12 +206,12 @@
 .askQuote {
   margin: 0.25rem 0 0;
   padding: 0.25rem 0 0.25rem 1rem;
-  border-left: 3px solid var(--g-gold-border);
-  font-family: var(--font-serif);
+  border-left: 3px solid var(--gold-border);
+  font-family: var(--serif);
   font-size: clamp(1.25rem, 2vw, 1.5rem);
   font-weight: 500;
   line-height: 1.3;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .undoBar {
@@ -222,8 +222,8 @@
   gap: 0.5rem 1rem;
   margin: 0 0 1rem;
   padding: 0.625rem 0.875rem;
-  border-left: 3px solid var(--g-gold-border);
-  background: var(--g-gold-note);
+  border-left: 3px solid var(--gold-border);
+  background: var(--gold-note);
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -231,8 +231,8 @@
 .warning {
   margin: 0.75rem 0;
   padding: 0.75rem 1rem;
-  border-left: 3px solid var(--g-red-ink);
-  background: var(--g-gold-note);
+  border-left: 3px solid var(--pencil);
+  background: var(--gold-note);
   font-size: 0.9375rem;
   line-height: 1.45;
 }
@@ -248,7 +248,7 @@
   padding: 0.875rem 1rem;
   border: 1px solid var(--g-line);
   border-radius: 0.375rem;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
 }
 
 .feeLede {
@@ -266,26 +266,26 @@
   min-width: 3.5rem;
   min-height: 3rem;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--g-navy);
+  border: 1px solid var(--ink);
   border-radius: 0.4375rem;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 700;
 }
 
 .feeChipOn {
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .feeResult {
   display: block;
   margin: 1rem 0 0;
   padding: 0.75rem 0 0.75rem 1rem;
-  border-left: 4px solid var(--g-gold);
+  border-left: 4px solid var(--gold);
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1rem;
   line-height: 1.44;
 }
@@ -301,7 +301,7 @@
 .disclaimer {
   margin: 0.875rem 0 0.25rem;
   font-size: 0.90625rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 /* Right-hand 3D flippable card stage (03-card, 04-card-back) */
@@ -353,7 +353,7 @@
   transform: rotateY(180deg);
   overflow: hidden;
   background: linear-gradient(140deg, var(--g-card-back-1), var(--g-card-back-2));
-  color: var(--g-navy);
+  color: var(--ink);
   container-type: inline-size;
 }
 
@@ -372,7 +372,7 @@
   left: 8%;
   width: 80%;
   height: 13%;
-  background: repeating-linear-gradient(-45deg, var(--g-day-bg) 0 3px, var(--g-paper-pure) 3px 6px);
+  background: repeating-linear-gradient(-45deg, var(--paper-2) 0 3px, var(--paper-pure) 3px 6px);
 }
 
 .helpLine {
@@ -385,7 +385,7 @@
   justify-content: space-between;
   gap: 0.375rem;
   white-space: nowrap;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 4cqw;
   font-weight: 700;
 }
@@ -410,7 +410,7 @@
 
 .ringPath {
   fill: none;
-  stroke: var(--g-red-ink);
+  stroke: var(--pencil);
   stroke-width: 2.3;
   stroke-linecap: round;
 }
@@ -434,15 +434,15 @@
   padding: 0.5rem 1.375rem;
   border: 0;
   border-radius: 999px;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 650;
   box-shadow: var(--g-shadow-paper);
 }
 
 .stagePill:hover {
-  background: var(--g-gold-selected);
+  background: var(--gold-note);
 }
 
 .stageCaption {
@@ -452,7 +452,7 @@
   font-size: 0.9375rem;
   font-weight: 550;
   line-height: 1.38;
-  color: var(--g-paper);
+  color: var(--paper);
   text-shadow: 0 1px 5px var(--g-scrim-photo-1);
 }
 
@@ -460,8 +460,8 @@
 .feeDisclosure {
   width: min(100%, 26rem);
   padding: 1.75rem 1.75rem 1.625rem;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(-3deg);
   text-align: left;
@@ -473,17 +473,17 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .feeTitle {
   margin: 0.375rem 0 0.875rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 2.6vw, 2.125rem);
   font-weight: 560;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .discloseBtn {
@@ -497,14 +497,14 @@
   border: 0;
   border-top: 1px solid var(--g-line);
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1.0625rem;
   font-weight: 550;
   text-align: left;
 }
 
 .discloseBtn:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .discloseBtn strong {
@@ -512,12 +512,12 @@
 }
 
 .discloseBtnOn {
-  background: linear-gradient(178deg, transparent 9%, var(--g-gold-soft) 10% 85%, transparent 86%);
+  background: linear-gradient(178deg, transparent 9%, var(--gold-soft) 10% 85%, transparent 86%);
   font-weight: 700;
 }
 
 .discloseBtnOn:hover {
-  background: linear-gradient(178deg, transparent 9%, var(--g-gold-soft) 10% 85%, transparent 86%);
+  background: linear-gradient(178deg, transparent 9%, var(--gold-soft) 10% 85%, transparent 86%);
 }
 
 .feeNote {
@@ -526,7 +526,7 @@
   border-top: 1px solid var(--g-line-soft);
   font-size: 0.96875rem;
   line-height: 1.45;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .footTools {
@@ -545,8 +545,8 @@
   width: min(96%, 28.125rem);
   margin-block: 0.5rem;
   padding: 2rem 2.25rem 2.125rem;
-  background-color: var(--g-paper-pure);
-  color: var(--g-navy);
+  background-color: var(--paper-pure);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(-3deg);
 }
@@ -563,7 +563,7 @@
   left: 0;
   right: 0;
   height: 8px;
-  background: linear-gradient(135deg, transparent 6px, var(--g-paper-pure) 6.2px) 0 0 / 11px 10px;
+  background: linear-gradient(135deg, transparent 6px, var(--paper-pure) 6.2px) 0 0 / 11px 10px;
   pointer-events: none;
 }
 
@@ -590,7 +590,7 @@
 
 .receiptTitle {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.875rem, 2.65vw, 2.375rem);
   font-weight: 550;
   letter-spacing: -0.04em;
@@ -602,7 +602,7 @@
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.09em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .atmRow {
@@ -632,8 +632,8 @@
   width: min(95%, 29.875rem);
   margin-bottom: 1.125rem;
   padding: 0.4375rem;
-  background: var(--g-paper);
-  color: var(--g-navy);
+  background: var(--paper);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(3deg);
 }
@@ -643,7 +643,7 @@
   isolation: isolate;
   overflow: hidden;
   padding: 1.75rem 1.75rem 1.5rem;
-  border: 2px solid var(--g-navy);
+  border: 2px solid var(--ink);
   background-color: var(--g-report-bg-top);
 }
 
@@ -671,7 +671,7 @@
 
 .mailTitle {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.5rem, 2.2vw, 2rem);
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -682,7 +682,7 @@
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .mailLine {
@@ -690,7 +690,7 @@
   align-items: baseline;
   justify-content: space-between;
   padding-bottom: 0.4375rem;
-  border-bottom: 1px solid var(--g-navy);
+  border-bottom: 1px solid var(--ink);
   font-size: 1.0625rem;
 }
 
@@ -704,8 +704,8 @@
   display: inline-block;
   margin: 1rem 0 0 auto;
   padding: 0.25rem 0.75rem;
-  border: 4px double var(--g-red);
-  color: var(--g-red);
+  border: 4px double var(--pencil);
+  color: var(--pencil);
   font-family: var(--font-head);
   font-size: 1.5625rem;
   line-height: 1.2;
@@ -730,16 +730,16 @@
   padding: 0.5rem 1rem;
   border: 0;
   border-radius: 0.4375rem;
-  background: var(--g-paper);
-  color: var(--g-navy);
+  background: var(--paper);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 650;
   box-shadow: var(--g-shadow-paper);
 }
 
 .mailBtnOn {
-  background: var(--g-gold);
-  color: var(--g-navy);
+  background: var(--gold);
+  color: var(--ink);
 }
 
 /* Bank guide quiz card + sprout + clipped checklist (07-bank) */
@@ -748,7 +748,7 @@
   margin: 1.25rem 0 1.25rem;
   padding: 1.5rem 1.75rem;
   border-radius: 0.25rem;
-  color: var(--g-navy);
+  color: var(--ink);
   box-shadow: var(--g-shadow-paper);
   transform: rotate(-1.4deg);
   isolation: isolate;
@@ -784,17 +784,17 @@
 .quizBtn {
   min-height: var(--control);
   padding: 0.5rem 1rem;
-  border: 1px solid var(--g-navy);
+  border: 1px solid var(--ink);
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 650;
 }
 
 .quizBtnOn {
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .quizFeedback {
@@ -809,13 +809,13 @@
   z-index: 2;
   width: min(100%, 31rem);
   padding: 1.5rem 1.875rem 1.25rem;
-  border-left: 5px solid var(--g-gold-border);
+  border-left: 5px solid var(--gold-border);
   border-radius: 0.1875rem;
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow:
-    0 2px 0 var(--g-day-bg),
-    0 5px 0 var(--g-paper),
+    0 2px 0 var(--paper-2),
+    0 5px 0 var(--paper),
     var(--g-shadow-paper);
   transform: rotate(0.4deg);
   isolation: isolate;
@@ -873,13 +873,13 @@
   margin-top: 0.125rem;
   border: 1.5px solid var(--g-line-field);
   border-radius: 0.25rem;
-  background: var(--g-paper-pure);
-  color: var(--g-white);
+  background: var(--paper-pure);
+  color: var(--white);
 }
 
 .checkBoxOn {
-  border-color: var(--g-indigo);
-  background: var(--g-indigo);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 
 .bankCheckText strong {
@@ -894,7 +894,7 @@
   margin-top: 0.15rem;
   font-size: 0.9rem;
   line-height: 1.38;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .bankCheckDone strong {
@@ -911,13 +911,13 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 700;
 }
 
 .printLink:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 /* Fee modal helpers */
@@ -936,7 +936,7 @@
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--g-line);
   border-radius: 0.375rem;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
 }
 
 .checkInline {
@@ -967,8 +967,8 @@
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--g-line-field);
   border-radius: 0.4375rem;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   font: inherit;
 }
 
@@ -978,7 +978,7 @@
   margin: 0.25rem 0 0;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--g-red-ink);
+  color: var(--pencil);
 }
 
 .error:empty {
@@ -998,24 +998,24 @@
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--g-line);
   border-radius: 0.4375rem;
-  background: var(--g-paper-pure);
-  color: var(--g-navy);
+  background: var(--paper-pure);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 650;
 }
 
 .cardKindTab:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .cardKindTabOn {
-  border-color: var(--g-navy);
-  background: var(--g-navy);
-  color: var(--g-paper);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .cardKindTabOn:hover {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .demoCard {
@@ -1031,7 +1031,7 @@
   border-radius: 0.875rem;
   overflow: hidden;
   transform: rotate(-2deg);
-  color: var(--g-white);
+  color: var(--white);
   box-shadow: var(--g-shadow-paper);
 }
 
@@ -1048,23 +1048,23 @@
 
 .demoCardSun {
   background: linear-gradient(135deg, var(--g-card-grad-1), var(--g-card-grad-3));
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .demoCardJean {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .demoCardGrass {
-  background: var(--g-forest);
+  background: var(--green);
 }
 
 .demoCardCloth {
-  background: var(--g-red);
+  background: var(--pencil);
 }
 
 .demoCardTitle {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.05;
@@ -1093,17 +1093,17 @@
 
 .demoCardLabel {
   margin: 0 0 0.25rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.375rem;
   font-weight: 550;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .feeTicket {
   padding: 0.75rem;
   border: 1px solid var(--g-line);
   border-radius: 0.4375rem;
-  background: var(--g-paper-field);
+  background: var(--paper-field);
 }
 
 @keyframes card-place {

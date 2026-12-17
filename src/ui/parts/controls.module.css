@@ -12,7 +12,7 @@
   border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
   background: var(--primary);
-  color: var(--on-action);
+  color: var(--white);
   box-shadow: var(--shadow-button);
   font-weight: 700;
   text-align: center;
@@ -26,7 +26,7 @@
 }
 .primary:focus-visible {
   box-shadow:
-    0 0 0 var(--focus-inner) var(--field),
+    0 0 0 var(--focus-inner) var(--white),
     var(--shadow-button);
 }
 
@@ -49,7 +49,7 @@
   overflow-wrap: anywhere;
 }
 .choice:hover {
-  background: var(--ghost-hover);
+  background: var(--hover-tint);
 }
 
 /* A text button: a navy underlined link, 44 pixels tall. It keeps a 12 pixel gap above it when something comes before it

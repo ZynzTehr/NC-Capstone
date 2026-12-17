@@ -419,7 +419,7 @@ test.describe('RA5 review-12 F-06, review-24 F7: Wren is never over the control 
 
 test.describe('RA6 review-24 F2: the phone header', () => {
   for (const width of [320, 360, 390, 430]) {
-    test(`RA6a at ${width}: the tabs and Ask Wren are on two rows at most, each 44 by 44 or more, with no sideways scroll`, async ({
+    test(`RA6a at ${width}: GuideHeader controls and Ask Wren stay compact, 44 by 44 or more, with no sideways scroll`, async ({
       page,
       a11y,
     }) => {
@@ -427,7 +427,9 @@ test.describe('RA6 review-24 F2: the phone header', () => {
       await loadDana(page)
       await openWeekSheet(page)
       const read = await page.evaluate(() => {
-        const controls = [...document.querySelectorAll('nav[aria-label="Screens"] button, [data-wren="bar"]')]
+        const controls = [...document.querySelectorAll('[data-guide-header] button, [data-wren="bar"]')].filter(
+          (el) => el.getBoundingClientRect().width > 0,
+        )
         const boxes = controls.map((control) => {
           const rect = control.getBoundingClientRect()
           return {
@@ -437,34 +439,33 @@ test.describe('RA6 review-24 F2: the phone header', () => {
             height: rect.height,
           }
         })
-        const header = document.querySelector('header')?.parentElement?.parentElement
+        const header = document.querySelector('[data-guide-header]')
         return { boxes, headerBottom: header?.getBoundingClientRect().bottom ?? 0 }
       })
-      expect(read.boxes.length).toBeGreaterThanOrEqual(5)
+      expect(read.boxes.length).toBeGreaterThanOrEqual(2)
       const rows = new Set(read.boxes.map((box) => box.top))
       expect(rows.size, `rows of controls: ${JSON.stringify(read.boxes)}`).toBeLessThanOrEqual(2)
       for (const box of read.boxes) {
         expect(box.width, `${box.name} wide`).toBeGreaterThanOrEqual(44)
         expect(box.height, `${box.name} tall`).toBeGreaterThanOrEqual(44)
       }
-      // The logo row and two rows of controls: under 160 pixels, where it was 198.
       expect(read.headerBottom, 'the header').toBeLessThanOrEqual(160)
       expect(await noSideways(page)).toBe(0)
       a11y.notApplicable('RA6a measures boxes')
     })
   }
 
-  test('RA6b the page order is the Tab order: the tabs, then Ask Wren last', async ({ page, a11y }) => {
+  test('RA6b the page order is the Tab order: GuideHeader controls, then Ask Wren last', async ({ page, a11y }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await loadDana(page)
     await openWeekSheet(page)
     const names = await page.evaluate(() =>
-      [...document.querySelectorAll('nav[aria-label="Screens"] button, [data-wren="bar"]')].map(
-        (control) => control.getAttribute('aria-label') ?? (control.textContent ?? '').trim(),
-      ),
+      [...document.querySelectorAll('[data-guide-header] button, [data-wren="bar"]')]
+        .filter((el) => el.getBoundingClientRect().width > 0)
+        .map((control) => control.getAttribute('aria-label') ?? (control.textContent ?? '').trim()),
     )
     expect(names.at(-1)).toBe(DOCK_NAME)
-    expect(names.length).toBeGreaterThanOrEqual(5)
+    expect(names.length).toBeGreaterThanOrEqual(2)
     a11y.notApplicable('RA6b reads the order of the page')
   })
 })

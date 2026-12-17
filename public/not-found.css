@@ -4,24 +4,22 @@
    below are copies of tokens.css, value for value: scripts/static-pages.test.ts holds each to the token of the same name, and holds
    every other colour of this file to a var() of one of them. Nothing here moves. */
 :root {
-  --paper: #f4efe4;
-  --paper-2: #ebe4d2;
-  --card: #fffdf7;
-  --field: #ffffff;
-  --ink: #1b2433;
-  --muted-ink: #485164;
+  --paper: #fffaf0;
+  --paper-2: #ede8dc;
+  --paper-pure: #fffef9;
+  --white: #ffffff;
+  --ink: #102a45;
+  --muted-ink: #415266;
   --rule: #cdc4ae;
-  --primary: #243b6b;
-  --primary-hover: #1b2f58;
-  --on-action: #ffffff;
-  --pencil: #b3361b;
-  --scene-amber: #f2b45a;
+  --primary: #154494;
+  --primary-hover: #204a78;
+  --pencil: #96321c;
+  --gold: #ffb224;
   --focus: #1d4ed8;
   --wren-body: #c98f58;
   --wren-belly: #f3dcb8;
   --wren-wing: #fffdf7;
   --wren-beak: #c79a1b;
-  --g-white: #ffffff;
   --g-wren-outline: #281f26;
   --g-wren-tail-bar: #58302a;
   --g-wren-crown-1: #ffda79;
@@ -40,9 +38,6 @@
   --g-wren-beak-top: #33242a;
   --g-wren-leg: #df7a35;
   --g-wren-feather: #b76532;
-  --texture: radial-gradient(rgb(27 36 51 / 0.045) 1px, transparent 1.2px);
-  --texture-size: 14px 14px;
-  --header-fill: rgb(244 239 228 / 0.92);
   --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -50,8 +45,8 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --serif: 'Newsreader', Georgia, serif;
   --text-body: 1.0625rem;
   --line-body: 1.5;
   --text-label: 1rem;
@@ -82,8 +77,6 @@ html {
 body {
   margin: 0;
   background-color: var(--paper);
-  background-image: var(--texture);
-  background-size: var(--texture-size);
   color: var(--ink);
   font-size: var(--text-body);
   line-height: var(--line-body);
@@ -92,7 +85,7 @@ body {
 /* The top bar: the logo and the name, a rule under them. */
 .top {
   border-bottom: var(--edge) solid var(--rule);
-  background: var(--header-fill);
+  background: var(--paper);
 }
 
 .bar {
@@ -119,12 +112,12 @@ body {
 }
 
 .pocket {
-  fill: var(--card);
+  fill: var(--paper-pure);
   stroke: var(--ink);
 }
 
 .coin {
-  fill: var(--scene-amber);
+  fill: var(--gold);
   stroke: var(--ink);
 }
 
@@ -138,7 +131,7 @@ body {
 }
 
 .lit {
-  fill: var(--scene-amber);
+  fill: var(--gold);
 }
 
 .brand-name {
@@ -225,7 +218,7 @@ main p {
   border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
   background: var(--primary);
-  color: var(--on-action);
+  color: var(--white);
   box-shadow: var(--shadow-button);
   font-weight: 700;
   text-align: center;
@@ -242,12 +235,12 @@ main p {
 :focus-visible {
   outline: var(--focus-outer) solid var(--focus);
   outline-offset: var(--focus-inner);
-  box-shadow: 0 0 0 var(--focus-inner) var(--field);
+  box-shadow: 0 0 0 var(--focus-inner) var(--white);
 }
 
 .primary:focus-visible {
   box-shadow:
-    0 0 0 var(--focus-inner) var(--field),
+    0 0 0 var(--focus-inner) var(--white),
     var(--shadow-button);
 }
 
@@ -329,7 +322,7 @@ main p {
   stroke: var(--g-wren-eye-ring);
 }
 .eyeLight {
-  fill: var(--g-white);
+  fill: var(--white);
   stroke: none;
 }
 .eyeWarm {

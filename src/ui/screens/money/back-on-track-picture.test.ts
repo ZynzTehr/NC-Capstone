@@ -10,7 +10,6 @@ import {
   type Session,
 } from '../../../packages/domain'
 import { findBannedPhrases } from '../../../packages/content/banned-phrases'
-import { keyEntries } from './calendar-key'
 import { moneyPicture, type MoneyPicture } from './money-picture'
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
@@ -41,8 +40,6 @@ const figuresOf = (p: MoneyPicture) => p.calendar?.weeks.flat().map((cell) => ce
 const panelMoney = (p: MoneyPicture) =>
   p.panels.map((panel) => [panel.moneyAvailable, panel.debitsTotal, panel.moneyLeft])
 const BOT = withIncome(prdDanaSession, pay(7000, '2026-12-13'))
-
-const keyWords = (flags: Parameters<typeof keyEntries>[0]) => keyEntries(flags).map((entry) => entry.word)
 
 // Ticket 61, stage 3b (U3 A): the screen's own words; the paper keeps the old sentence.
 const PAY_DID_NOT_COME = 'If it does not come, remove it or change its day.'
@@ -95,57 +92,6 @@ describe('the money picture and the green circle', () => {
     expect(panel.moneyLeft.lines.length).toBeGreaterThan(0)
     expect(picture.legend).toContain(`† ${panel.moneyLeft.lines[0]}`)
     expect(panel.ringNote).not.toBeNull()
-  })
-
-  test('CK7 the key lists only the marks the calendar draws, in the mockup order, with the counted pay and the bar after Pay', () => {
-    const all = {
-      short: true,
-      firstShort: true,
-      pay: true,
-      payCounted: true,
-      includesPay: true,
-      oneOff: true,
-      backOnTrack: true,
-    }
-    expect(keyWords(all)).toEqual([
-      'Short',
-      'First short day',
-      'Pay expected, not counted',
-      'Pay expected, counted',
-      'One-off cost',
-      'Back at $0 or above if the pay I expect comes',
-      'Green bar: figure counts the expected pay',
-    ])
-    expect(keyWords({ ...all, backOnTrack: false })).toEqual([
-      'Short',
-      'First short day',
-      'Pay expected, not counted',
-      'Pay expected, counted',
-      'One-off cost',
-      'Green bar: figure counts the expected pay',
-    ])
-    expect(keyWords({ ...all, payCounted: false, includesPay: false, backOnTrack: false })).toEqual([
-      'Short',
-      'First short day',
-      'Pay expected, not counted',
-      'One-off cost',
-    ])
-    expect(keyWords({ ...all, pay: false, payCounted: false, includesPay: false, backOnTrack: false })).toEqual([
-      'Short',
-      'First short day',
-      'One-off cost',
-    ])
-    expect(
-      keyWords({
-        short: false,
-        firstShort: false,
-        pay: false,
-        payCounted: false,
-        includesPay: false,
-        oneOff: false,
-        backOnTrack: false,
-      }),
-    ).toEqual([])
   })
 
   test('CK8 the pay is in the figures from its day only: the usable total, the tray, the card pocket and the days before it do not move', () => {

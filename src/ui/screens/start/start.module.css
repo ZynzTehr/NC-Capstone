@@ -46,7 +46,7 @@
   padding: 0 0.125rem;
   border: 0;
   background: transparent;
-  color: var(--g-indigo);
+  color: var(--primary);
   font-size: 0.94em;
   font-weight: 650;
   line-height: 1.3;
@@ -55,11 +55,11 @@
 }
 
 .startHelp:hover {
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .topicNav {
-  border-top: 2px solid var(--g-navy);
+  border-top: 2px solid var(--ink);
 }
 
 .topic {
@@ -74,15 +74,15 @@
   border: 0;
   border-bottom: 1px solid var(--g-line);
   background: transparent;
-  color: var(--g-navy);
-  font-family: var(--font-body);
+  color: var(--ink);
+  font-family: var(--font);
   font-size: clamp(1.125rem, 1.55vw, 1.625rem);
   text-align: left;
 }
 
 .topic:hover,
 .topic:focus-visible {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .topicText {
@@ -102,7 +102,7 @@
   font-size: clamp(0.9375rem, 1.12vw, 1.15rem);
   font-weight: 400;
   line-height: 1.38;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .topicArrow {
@@ -123,7 +123,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-forest);
+  color: var(--green);
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -136,7 +136,7 @@
 }
 
 .supportLink:hover .findHelp {
-  background: var(--g-gold-pill);
+  background: var(--gold-soft);
 }
 
 .keepMark {
@@ -147,7 +147,7 @@
   margin-top: 0.25rem;
   font-size: 0.875rem;
   line-height: 1.35;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .saveBadge {
@@ -159,7 +159,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -189,7 +189,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.875rem;
   font-weight: 650;
   text-decoration: underline;
@@ -197,7 +197,7 @@
 }
 
 .resumeLink:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .whereStack {
@@ -219,7 +219,7 @@
 }
 
 .whereSupport {
-  color: var(--g-forest);
+  color: var(--green);
   gap: 0.5625rem;
 }
 
@@ -299,7 +299,7 @@
     border: 0;
     transform: none;
     box-shadow: none;
-    background: var(--g-paper);
+    background: var(--paper);
     clip-path: polygon(
       0 55%,
       13% 38%,

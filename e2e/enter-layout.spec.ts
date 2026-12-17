@@ -299,6 +299,6 @@ test('EL12 Enter marks a field in error with a visible 2px border and error tint
   )
   expect(found.length).toBe(1)
   expect(found[0]?.edges).toEqual(['2px', '2px', '2px', '2px'])
-  expect(found[0]?.barColour).toBe('rgb(179, 54, 27)')
+  expect(found[0]?.barColour).toBe('rgb(150, 50, 28)')
   expect(found[0]?.tint).toBe('rgb(255, 241, 236)')
 })

@@ -17,24 +17,24 @@
   border: 1px solid var(--g-line-field);
   border-radius: 0.4375rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 650;
   text-align: center;
 }
 
 .foodTab:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .foodTabActive {
-  border-color: var(--g-navy);
-  background: var(--g-navy);
-  color: var(--g-paper);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .foodTabActive:hover {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .foodCard {
@@ -42,22 +42,22 @@
   padding: clamp(1.375rem, 2.6vw, 2.25rem);
   border: 0;
   border-radius: 0;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
   box-shadow:
-    inset 4px 0 0 var(--g-gold-border),
-    0 2px var(--g-day-bg),
-    0 5px var(--g-paper),
+    inset 4px 0 0 var(--gold-border),
+    0 2px var(--paper-2),
+    0 5px var(--paper),
     var(--g-shadow-paper);
 }
 
 .cardHead {
   margin: 0 0 0.75rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 2.4vw, 2.125rem);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .cardLede {
@@ -65,7 +65,7 @@
   max-width: 52ch;
   font-size: 1.03125rem;
   line-height: 1.5;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .phoneNum {
@@ -103,7 +103,7 @@
   cursor: pointer;
   font-size: 1rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .cardFold summary::-webkit-details-marker {
@@ -120,18 +120,18 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--g-red-ink);
+  color: var(--pencil);
 }
 
 .callQuote {
   margin: 0 0 0.875rem;
   padding: 0.125rem 0 0.125rem 1rem;
-  border-left: 3px solid var(--g-gold);
-  font-family: var(--font-serif);
+  border-left: 3px solid var(--gold);
+  font-family: var(--serif);
   font-size: clamp(1.1875rem, 1.75vw, 1.4375rem);
   font-weight: 500;
   line-height: 1.3;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .moreLinkWrap {
@@ -147,7 +147,7 @@
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--g-ochre);
+  color: var(--ochre);
 }
 
 .dialogLead {
@@ -155,7 +155,7 @@
   max-width: none;
   font-size: 1rem;
   line-height: 1.44;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .dialogOtherLink {
@@ -171,12 +171,12 @@
   padding: 0.5625rem 0.9375rem;
   border: 1px solid var(--g-line-field);
   border-radius: 0.4375rem;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
 }
 
 .householdSelect button[role='combobox']:hover:not(:disabled) {
-  background: var(--g-paper-pure);
-  border-color: var(--g-navy);
+  background: var(--paper-pure);
+  border-color: var(--ink);
 }
 
 .dialogFold {
@@ -196,7 +196,7 @@
   cursor: pointer;
   font-size: 1rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .dialogFold summary::-webkit-details-marker {
@@ -218,7 +218,7 @@
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.28;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .aidCashIn {
@@ -226,10 +226,10 @@
   align-items: center;
   gap: 0.4375rem;
   padding: 0.125rem 0;
-  border-bottom: 2px solid var(--g-navy);
-  font-family: var(--font-serif);
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--serif);
   font-size: 1.5rem;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .aidCashIn input {
@@ -238,16 +238,16 @@
   min-height: var(--control);
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
 
 .aidCashIn input::placeholder {
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 1rem;
   font-weight: 500;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .aidCashIn input:focus {
@@ -256,7 +256,7 @@
 }
 
 .aidCashIn:focus-within {
-  border-color: var(--g-indigo);
+  border-color: var(--primary);
 }
 
 .aidHint {
@@ -264,7 +264,7 @@
   max-width: none;
   font-size: 0.875rem;
   line-height: 1.38;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 @media screen and (min-width: 56.25em) and (max-height: 49.7em) {

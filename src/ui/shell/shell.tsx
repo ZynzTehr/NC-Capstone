@@ -2,9 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { name } from '../../../app.config'
 import { PrivateSaveProvider } from '../private-save/private-save-context'
+import { AppChrome } from './app-chrome'
 import { ErrorBoundary } from './error-boundary'
 import { ErrorScreen } from './error-screen'
-import { Frame } from './frame'
 import { useLeaveRules } from './leave-rules'
 import { goBack, makeLoadId, onEntry, pushEntry, replaceEntry, replaceWithStart } from './history'
 import { MemoryProvider, useDropCount, useMemory, useMergeSubject, type Subject } from './memory'
@@ -136,10 +136,10 @@ function ShellBody(): ReactElement {
   return (
     <NavigatorContext value={navigator}>
       <ErrorBoundary resetKey={view.serial} Fallback={ErrorScreen}>
-        <Frame>
+        <AppChrome>
           <CurrentScreen serial={view.serial} />
           <ScreenEffects title={title} serial={view.serial} />
-        </Frame>
+        </AppChrome>
       </ErrorBoundary>
     </NavigatorContext>
   )

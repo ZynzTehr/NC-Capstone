@@ -8,11 +8,11 @@
   background:
     radial-gradient(circle at 10% 10%, var(--g-card-sheen), transparent 41%),
     linear-gradient(120deg, var(--g-card-grad-1), var(--g-card-grad-2) 56%, var(--g-card-grad-3));
-  color: var(--g-navy);
+  color: var(--ink);
   box-shadow:
     inset 2px 2px 2px var(--g-white-hover),
     inset -1px -2px 2px var(--g-card-guilloche),
-    0 2px 1px var(--g-ochre);
+    0 2px 1px var(--ochre);
   container-type: inline-size;
   text-align: left;
 }
@@ -35,7 +35,7 @@
   position: absolute;
   top: 10%;
   left: 8%;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 7.6cqw;
   font-weight: 700;
   line-height: 1;
@@ -59,14 +59,14 @@
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.3cqw;
-  text-shadow: 0 1px 0 var(--g-gold-note);
+  text-shadow: 0 1px 0 var(--gold-note);
 }
 
 .note {
   position: absolute;
   bottom: 8%;
   left: 8%;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 3cqw;
   font-weight: 700;
   line-height: 1;

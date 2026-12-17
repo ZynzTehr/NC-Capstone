@@ -10,8 +10,8 @@
   padding: 0;
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-dialog);
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow: var(--shadow-dialog);
   overflow: hidden;
   /* The dialog is the container its head is sized by, so the head answers to the text size (a root font size at 200 percent,
@@ -20,7 +20,7 @@
 }
 
 .dialog::backdrop {
-  background: var(--g-modal-backdrop);
+  background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
 
@@ -44,18 +44,18 @@
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--g-line);
   border-radius: calc(var(--radius-dialog) - 1px) calc(var(--radius-dialog) - 1px) 0 0;
-  background: var(--g-paper);
+  background: var(--paper);
 }
 
 .head h2 {
   min-width: 0;
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.75rem;
   font-weight: 560;
   line-height: 1.15;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .foot {
@@ -67,7 +67,7 @@
   padding: var(--space-2) var(--space-5);
   border-top: 1px solid var(--g-line-soft);
   border-radius: 0 0 calc(var(--radius-dialog) - 2px) calc(var(--radius-dialog) - 2px);
-  background: var(--g-paper);
+  background: var(--paper);
 }
 
 .askSlot {
@@ -93,7 +93,7 @@
   overflow: auto;
   scrollbar-width: none;
   border-radius: 0 0 calc(var(--radius-dialog) - 2px) calc(var(--radius-dialog) - 2px);
-  font-family: var(--font-body);
+  font-family: var(--font);
 }
 
 .body::-webkit-scrollbar {

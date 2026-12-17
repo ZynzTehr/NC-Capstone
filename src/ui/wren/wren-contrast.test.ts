@@ -20,19 +20,19 @@ function contrast(a: string, b: string): number {
 }
 
 describe('Wren contrast', () => {
-  test('AX7 text: ink and muted ink on the card, the field, the head fill and the notice fill; white on the primary fill', () => {
-    for (const ground of ['--card', '--field', '--paper-2', '--row-fill']) {
+  test('AX7 text: ink and muted ink on paper, card, white, and paper-2; white on primary', () => {
+    for (const ground of ['--paper', '--paper-pure', '--white', '--paper-2']) {
       expect(contrast(token('--ink'), token(ground)), `ink on ${ground}`).toBeGreaterThanOrEqual(4.5)
       expect(contrast(token('--muted-ink'), token(ground)), `muted ink on ${ground}`).toBeGreaterThanOrEqual(4.5)
     }
-    expect(contrast(token('--on-action'), token('--primary'))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('--on-action'), token('--primary-hover'))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('--primary'), token('--card'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--white'), token('--primary'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--white'), token('--primary-hover'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('--primary'), token('--paper-pure'))).toBeGreaterThanOrEqual(4.5)
   })
   test('AX7 the ring is pencil red against the card colour it stands on, and the dock and panel edges are ink on the page', () => {
-    expect(contrast(token('--pencil'), token('--card'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--pencil'), token('--paper-pure'))).toBeGreaterThanOrEqual(3)
     expect(contrast(token('--ink'), token('--paper'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(token('--ink'), token('--card'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('--ink'), token('--paper-pure'))).toBeGreaterThanOrEqual(3)
   })
   test('the four tokens of the drawing are colours, and the drawing text-free', () => {
     for (const name of ['--wren-body', '--wren-belly', '--wren-wing', '--wren-beak']) expect(token(name)).toMatch(/^#/)

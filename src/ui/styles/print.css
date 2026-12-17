@@ -15,24 +15,21 @@
      screen's tokens. */
   :root {
     --serif: var(--font);
-    --texture: none;
     --hatch-fill: #fff;
     --hatch: repeating-linear-gradient(135deg, #000 0 1px, #fff 1px 7px);
     --primary: #000;
     --green: #000;
     --pencil: #000;
+    --pencil-dark: #000;
     --error-fill: #fff;
-    --card: #fff;
+    --paper: #fff;
+    --paper-pure: #fff;
     --paper-2: #fff;
     --shadow-button: none;
     --shadow-card: none;
-    --shadow-route: none;
     --shadow-dialog: none;
     --desk: #fff;
     --sheet-fill: #fff;
-    --card-tint: #fff;
-    --row-fill: #fff;
-    --add-fill: #fff;
     --shadow-sheet: none;
     /* The type and corners of paper from before ticket 55: the screen's larger headings and rounder boxes stay on screen. */
     --text-body: 1.125rem;

@@ -5,7 +5,7 @@
   max-width: 52ch;
   font-size: 1.03125rem;
   line-height: 1.46;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .releaseLinkRow {
@@ -29,7 +29,7 @@
   cursor: pointer;
   font-size: 1rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .tightFold summary::-webkit-details-marker {
@@ -51,12 +51,12 @@
 
 .prepHead {
   margin: 0 0 0.625rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 2.5vw, 2rem);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .offerLabel {
@@ -64,7 +64,7 @@
   margin: 0 0 0.125rem;
   font-size: 0.96875rem;
   font-weight: 700;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .moneyRow {
@@ -72,14 +72,14 @@
   align-items: baseline;
   gap: 0.5rem;
   padding-bottom: 0.125rem;
-  border-bottom: 2px solid var(--g-navy);
+  border-bottom: 2px solid var(--ink);
   margin: 0.125rem 0 0.375rem;
 }
 
 .dollar {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.75rem;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .moneyInput {
@@ -87,14 +87,14 @@
   min-height: var(--control);
   border: 0;
   background: transparent;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.375rem;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .moneyInput::placeholder {
-  font-family: var(--font-serif);
-  color: var(--g-muted);
+  font-family: var(--serif);
+  color: var(--muted-ink);
 }
 
 .moneyInput:focus {
@@ -114,7 +114,7 @@
   margin: 0 0 0.25rem;
   max-width: none;
   font-size: 0.9375rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .dueHint {
@@ -122,7 +122,7 @@
   max-width: none;
   font-size: 0.9375rem;
   line-height: 1.42;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .fullBtn {
@@ -135,7 +135,7 @@
 .prepFoot {
   margin: 0.625rem 0 0;
   font-size: 0.90625rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 /* Frame 24-call */
@@ -144,20 +144,20 @@
   max-width: 52ch;
   font-size: 1.03125rem;
   line-height: 1.46;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .scriptQuote {
   margin: 0 0 0.625rem;
   padding: 0.125rem 0 0.125rem 1rem;
-  border-left: 3px solid var(--g-gold);
-  font-family: var(--font-serif);
+  border-left: 3px solid var(--gold);
+  font-family: var(--serif);
   font-size: clamp(1.3125rem, 1.85vw, 1.6875rem);
   font-weight: 500;
   line-height: 1.28;
   letter-spacing: -0.022em;
   max-width: 38ch;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .scriptActions {
@@ -173,11 +173,11 @@
   margin: 0.75rem 0 1.25rem;
   max-width: 52ch;
   padding: 0.6875rem 0 0.6875rem 1rem;
-  border-left: 4px solid var(--g-gold);
+  border-left: 4px solid var(--gold);
   background: transparent;
   font-size: 0.96875rem;
   line-height: 1.45;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .hangupCard {
@@ -186,11 +186,11 @@
   padding: clamp(1.375rem, 2.5vw, 2rem);
   border: 0;
   border-radius: 0;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
   box-shadow:
-    inset 4px 0 0 var(--g-gold-border),
-    0 2px var(--g-day-bg),
-    0 5px var(--g-paper),
+    inset 4px 0 0 var(--gold-border),
+    0 2px var(--paper-2),
+    0 5px var(--paper),
     var(--g-shadow-paper);
 }
 
@@ -202,14 +202,14 @@
   padding: 0.25rem 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 650;
   text-decoration: none;
 }
 
 .minorAction:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -217,12 +217,12 @@
 /* Frame 25-pending */
 .pendingHead {
   margin: 0 0 0.5rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.75rem, 2.5vw, 2.25rem);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .pendingLede {
@@ -230,7 +230,7 @@
   max-width: 52ch;
   font-size: 1.03125rem;
   line-height: 1.46;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .pendingActions {
@@ -247,12 +247,12 @@
 
 .confirmHead {
   margin: 0 0 0.5rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 2.3vw, 2rem);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .linkRow {
@@ -271,7 +271,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-indigo);
+  color: var(--primary);
   font-size: 0.96875rem;
   font-weight: 650;
   text-decoration: underline;
@@ -279,7 +279,7 @@
 }
 
 .inlineAction:hover {
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .compareBlock {
@@ -291,7 +291,7 @@
   width: 100%;
   min-height: var(--control);
   margin: 0;
-  accent-color: var(--g-navy);
+  accent-color: var(--ink);
   cursor: ew-resize;
 }
 
@@ -299,7 +299,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.875rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -319,29 +319,29 @@
 }
 
 .compareCellGold {
-  background: var(--g-gold-note);
+  background: var(--gold-note);
   padding-inline: 0.875rem;
 }
 
 .compareLabel {
   font-size: 0.875rem;
   font-weight: 700;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .compareBig {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.375rem, 2.2vw, 1.875rem);
   font-weight: 550;
   line-height: 1.1;
   letter-spacing: -0.03em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .compareSub,
 .compareEmpty {
   font-size: 0.9375rem;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .tracks {
@@ -353,15 +353,15 @@
 .trackSeg {
   flex: 1;
   height: 9px;
-  background: var(--g-day-bg);
+  background: var(--paper-2);
 }
 
 .trackCovered {
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .trackNew {
-  background: var(--g-gold);
+  background: var(--gold);
 }
 
 .trialNote {
@@ -369,7 +369,7 @@
   min-height: 1.25rem;
   font-size: 0.9375rem;
   font-weight: 550;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .trialNote:empty {
@@ -379,8 +379,8 @@
 
 .summaryTable {
   margin: 0.75rem 0 1.125rem;
-  border-top: 2px solid var(--g-navy);
-  border-bottom: 2px solid var(--g-navy);
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
 }
 
 .summaryRow {
@@ -401,7 +401,7 @@
   font-size: 1.375rem;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: var(--g-navy);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -411,26 +411,26 @@
   gap: 0.5rem;
   font-size: 0.96875rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .dot {
   width: 0.6875rem;
   height: 0.6875rem;
   border-radius: 50%;
-  background: var(--g-gold);
-  border: 1.5px solid var(--g-ochre);
+  background: var(--gold);
+  border: 1.5px solid var(--ochre);
   flex: none;
 }
 
 .dotDone {
-  background: var(--g-forest);
-  border-color: var(--g-forest);
+  background: var(--green);
+  border-color: var(--green);
 }
 
 .dotWarn {
-  background: var(--g-red-ink);
-  border-color: var(--g-red-ink);
+  background: var(--pencil);
+  border-color: var(--pencil);
 }
 
 .section {
@@ -439,9 +439,9 @@
 
 .subHeading {
   margin: 1.25rem 0 0.5rem;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 1.375rem;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .billLines {
@@ -459,8 +459,8 @@
 .branch {
   margin: 0.75rem 0;
   padding: 0.75rem 0.875rem;
-  border-left: 3px solid var(--g-indigo);
-  background: var(--g-paper);
+  border-left: 3px solid var(--primary);
+  background: var(--paper);
 }
 
 .branch p {
@@ -475,11 +475,11 @@
 }
 
 .summary {
-  color: var(--g-red-ink);
+  color: var(--pencil);
 }
 
 .status {
-  color: var(--g-forest);
+  color: var(--green);
 }
 
 .summary:empty,

@@ -80,9 +80,4 @@ describe('MX3 and MP6 imperative motion goes through one file, with no library a
       expect(text, path).not.toMatch(/\.style\b|cssText|setAttribute\(\s*['"]style|createElement\(\s*['"]style/)
     }
   })
-  test('the two growths make their surface with a class and a node of their own, and send it nowhere', () => {
-    const text = readFileSync('src/ui/motion/grow-into.ts', 'utf8')
-    expect(text).toContain("setAttribute('aria-hidden', 'true')")
-    expect(text).not.toMatch(/\b(fetch|localStorage|sessionStorage|indexedDB|history|location|cookie)\b\s*[.([=]/)
-  })
 })

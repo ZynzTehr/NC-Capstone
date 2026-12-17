@@ -1,16 +1,15 @@
 /* The notes in index.html's root for a page that did not start (ticket 61, stage 3e). Tokens copied from tokens.css, kept equal by scripts/static-pages.test.ts. */
 :root {
-  --paper: #f4efe4;
-  --card: #fffdf7;
-  --field: #ffffff;
-  --ink: #1b2433;
-  --primary: #243b6b;
-  --primary-hover: #1b2f58;
-  --on-action: #ffffff;
+  --paper: #fffaf0;
+  --paper-pure: #fffef9;
+  --white: #ffffff;
+  --ink: #102a45;
+  --primary: #154494;
+  --primary-hover: #204a78;
   --focus: #1d4ed8;
   --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
   --shadow-card: 6px 6px 0 var(--ink);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --edge-field: 2px;
   --radius: 0.625rem;
   --radius-card: 1rem;
@@ -22,11 +21,11 @@
   box-sizing: border-box;
   width: calc(100% - 2rem);
   max-width: 34rem;
-  margin: 1.5rem auto 2rem;
-  padding: 1rem 1.25rem;
+  margin: 0.75rem auto 1.5rem;
+  padding: 0.875rem 1.25rem;
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-card);
-  background: var(--card);
+  background: var(--paper-pure);
   box-shadow: var(--shadow-card);
   color: var(--ink);
   font: 1.0625rem/1.5 var(--font);
@@ -50,7 +49,7 @@
   border: var(--edge-field) solid var(--primary);
   border-radius: var(--radius);
   background: var(--primary);
-  color: var(--on-action);
+  color: var(--white);
   box-shadow: var(--shadow-button);
   font-weight: 700;
   text-align: center;
@@ -64,7 +63,7 @@
   outline: var(--focus-outer) solid var(--focus);
   outline-offset: var(--focus-inner);
   box-shadow:
-    0 0 0 var(--focus-inner) var(--field),
+    0 0 0 var(--focus-inner) var(--white),
     var(--shadow-button);
 }
 /* Hidden from the eye and from assistive technology and taking no room, then shown about 8 seconds in. The reveal is gated on the range

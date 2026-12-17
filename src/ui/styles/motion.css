@@ -167,7 +167,7 @@
 
   :root[data-motion='full'] :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
     box-shadow:
-      0 0 0 var(--focus-inner) var(--field),
+      0 0 0 var(--focus-inner) var(--white),
       0 0 0 0.5625rem var(--halo);
   }
 

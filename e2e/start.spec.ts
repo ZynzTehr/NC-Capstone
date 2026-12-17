@@ -30,8 +30,6 @@ const markPage = (page: Page) =>
   })
 const mark = (page: Page) => page.evaluate(() => Reflect.get(window, 'mark') as unknown)
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const tabs = (page: Page) => page.getByRole('navigation', { name: 'Screens' })
-const tab = (page: Page, label: string) => tabs(page).getByRole('button', { name: label, exact: true })
 const box = async (page: Page, selector: string) => {
   const found = await page.locator(selector).first().boundingBox()
   if (found === null) throw new Error(`${selector} has no box`)
@@ -452,41 +450,42 @@ test('a screen change scrolls the window to the top', async ({ page, a11y }) => 
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
 
-test('S19 from a framed screen Enter opens Enter and Food opens routes, each cleanly navigating back', async ({
+test('S19 from a PaperPage screen All topics returns to Start and topic navigation keeps clean history', async ({
   page,
   a11y,
 }) => {
   a11y.notApplicable('S19 repeats Enter and the route chooser, which their suites check')
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await expect(heading(page, START_HEADING)).toBeVisible()
   await page.getByRole('button', { name: 'Try an example', exact: true }).click()
-  await expect(tab(page, 'Calendar')).toHaveCount(0)
-  await expect(tab(page, 'Week sheet')).toHaveCount(0)
-  await tab(page, 'Enter').click()
+  await expect(heading(page, 'Try a fictional example')).toBeFocused()
+  await page.getByRole('button', { name: 'All topics', exact: true }).click()
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(1).click()
   await expect(heading(page, ENTER_HEADING)).toBeFocused()
   expect(await field(page, 'screen')).toBe('enter')
   const before = await entryCount(page)
   await page.goBack()
-  await tab(page, 'Food').click()
+  await expect(heading(page, START_HEADING)).toBeFocused()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(heading(page, 'Help with essentials.')).toBeFocused()
   expect(await entryCount(page)).toBe(before)
   expect(page.url()).toBe(ORIGIN)
 })
 
-test('S20 with a money picture held Start shows See my spending plan and framed screens show every tab', async ({
+test('S20 with a money picture held Start shows See my spending plan and week-sheet uses GuideHeader', async ({
   page,
   a11y,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await expect(heading(page, START_HEADING)).toBeVisible()
   await page.getByRole('button', { name: 'Try an example', exact: true }).click()
   await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
   await expectPicture(page)
   await openWeekSheet(page)
-  await expect(tabs(page).getByRole('button')).toHaveText(['Enter', 'Calendar', 'Week sheet', 'Food', 'Credit and ID'])
-  await expect(tab(page, 'Week sheet')).toHaveAttribute('aria-current', 'page')
-  await tab(page, 'Enter').click()
-  await expect(heading(page, ENTER_HEADING)).toBeFocused()
+  await expect(page.locator('[data-guide-header]')).toBeVisible()
   await page.getByRole('button', { name: 'All topics', exact: true }).click()
   await expect(heading(page, START_HEADING)).toBeFocused()
   await expect(page.locator('main nav[aria-label="Choose a topic"] button strong').nth(1)).toHaveText(
@@ -525,7 +524,7 @@ test('S21 Tab from the top of Start passes Ask Wren, the cover topics, utilities
   expect(stops[13]).toBe('Motion: Still')
 })
 
-test('S22 at 320 wide framed tabs wrap under the name, each 44 high, with no sideways scroll', async ({
+test('S22 at 320 wide PaperPage GuideHeader controls keep 44px touch targets with no sideways scroll', async ({
   page,
   a11y,
 }) => {
@@ -536,12 +535,11 @@ test('S22 at 320 wide framed tabs wrap under the name, each 44 high, with no sid
   await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
   await expectPicture(page)
   await openWeekSheet(page)
-  const brand = await box(page, 'header')
-  for (const label of ['Enter', 'Calendar', 'Week sheet', 'Food']) {
-    const found = await tab(page, label).boundingBox()
-    expect(found?.height, label).toBeGreaterThanOrEqual(44)
-    expect(found?.width, label).toBeGreaterThanOrEqual(44)
-    expect(found?.y ?? 0, `${label} is under the name`).toBeGreaterThanOrEqual(brand.y + brand.height - 1)
+  for (const btn of await page.locator('[data-guide-header] button').all()) {
+    if (!(await btn.isVisible())) continue
+    const found = await btn.boundingBox()
+    expect(found?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(found?.width ?? 0).toBeGreaterThanOrEqual(44)
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
 })

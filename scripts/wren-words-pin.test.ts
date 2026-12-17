@@ -50,9 +50,8 @@ type Row = { id: string; chip: string; answer: string[]; callout: string | null;
 
 // Removed: timing-request entries W43/W44 (2026-12-11) and legacy guided-wizard entries W11/W12/W15 (ADR 0005).
 const REMOVED_IDS = new Set(['W11', 'W12', 'W15', 'W43', 'W44'])
-// Updated on 2026-12-13 per owner decision in docs/third-build/PRIVATE-SAVE.md (line 43):
-// accurate privacy wording for opt-in encrypted personal-device saving.
-const PRIVATE_SAVE_UPDATED_IDS = new Set(['W02', 'W05', 'W47', 'W50', 'W52'])
+// Updated for Private Save wording (2026-12-13) and unified GuideHeader navigation (ADR 0005).
+const PRIVATE_SAVE_UPDATED_IDS = new Set(['W02', 'W03', 'W05', 'W47', 'W50', 'W52'])
 
 function rows(): Row[] {
   return text
@@ -132,8 +131,17 @@ describe('the answers are the ticket tables, word for word', () => {
       const held = target === null ? [] : typeof target === 'string' ? [target] : Object.values(target)
       const named = idsIn(row.target).filter(
         (id) =>
-          !['start', 'guided', 'enter', 'sheet', 'week', 'credit', 'request-print'].includes(id) &&
-          !id.startsWith('guided-'),
+          ![
+            'start',
+            'guided',
+            'enter',
+            'sheet',
+            'week',
+            'credit',
+            'request-print',
+            'tab-food',
+            'tab-week-sheet',
+          ].includes(id) && !id.startsWith('guided-'),
       )
       expect(held.toSorted(), row.id).toEqual(named.toSorted())
     }

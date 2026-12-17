@@ -68,7 +68,7 @@
   box-shadow:
     inset 1px 1px 1px var(--g-white-hover),
     inset -1px -1px 1px var(--g-card-guilloche),
-    0 1px 0 var(--g-ochre);
+    0 1px 0 var(--ochre);
 }
 
 .miniCardArc {
@@ -96,7 +96,7 @@
   right: 16%;
   bottom: 18%;
   height: 9%;
-  background: repeating-linear-gradient(90deg, var(--g-navy) 0 18%, transparent 18% 27%);
+  background: repeating-linear-gradient(90deg, var(--ink) 0 18%, transparent 18% 27%);
   opacity: 0.42;
 }
 
@@ -109,9 +109,9 @@
   height: 84%;
   padding: 15% 14% 12%;
   border: 1px solid var(--g-line);
-  border-top: 3px solid var(--g-forest);
+  border-top: 3px solid var(--green);
   border-radius: 0.125rem;
-  background: var(--g-paper-pure);
+  background: var(--paper-pure);
   box-shadow: 0 1px 0 var(--g-line-soft);
 }
 
@@ -120,7 +120,7 @@
   width: 66%;
   height: 11%;
   border-radius: 1px;
-  background: var(--g-navy);
+  background: var(--ink);
 }
 
 .miniSlipRule {

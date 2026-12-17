@@ -1,0 +1,54 @@
+/* src/ui/guide/paper-page.module.css */
+/* Unified tactile paper-surface shell for utility, sheet, return, update, record, and error pages. */
+.page {
+  min-height: 100svh;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+.headerWrap {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0.625rem var(--space-4) 0;
+}
+
+.column {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 2.125rem var(--space-4) 3.5rem;
+  text-align: left;
+}
+
+.measure {
+  max-width: var(--measure);
+}
+
+@media screen and (min-width: 64em) {
+  .headerWrap,
+  .column {
+    max-width: var(--wrap);
+    padding-right: var(--space-6);
+    padding-left: var(--space-6);
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .column {
+    padding-top: 1.125rem;
+    padding-bottom: 2.5rem;
+  }
+}
+
+@media print {
+  .page {
+    min-height: 0;
+    background-color: transparent;
+  }
+
+  .column,
+  .measure {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}

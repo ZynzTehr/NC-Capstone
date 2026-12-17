@@ -8,7 +8,7 @@
   padding: var(--space-4);
   border: var(--edge-card) dashed var(--ink);
   border-radius: 0.75rem;
-  background: var(--add-fill);
+  background: var(--paper);
 }
 
 .legend {

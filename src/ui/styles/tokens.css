@@ -1,126 +1,56 @@
 /* src/ui/styles/tokens.css */
-/* The look of the redesign mockup of 2026-12-02 (ticket 55). Every raw colour of the app is written here and nowhere else. */
+/* Unified Build-3 tactile palette, typography, spacing, shadows, and motion tokens.
+   Every raw colour of the app lives here and nowhere else (enforced by scripts/colour-use.test.ts). */
 :root {
-  /* The page, its hover and pressed fill, cards and panels, and the white of a field. */
-  --paper: #f4efe4;
-  --paper-2: #ebe4d2;
-  --card: #fffdf7;
-  --field: #ffffff;
-  /* The fill of a small day cell drawn on a card, as in the picture on Start's money door. A shade lighter than the page. */
-  --cell-fill: #f7f2e6;
-  /* The warm fill of a cost row that is open, and of the dashed box that holds a cost's fields, as Enter draws them. */
-  --row-fill: #fbf6e6;
-  --add-fill: #fffaf0;
-  /* The tinted head and foot of a route card, as the mockup draws them. */
-  --card-tint: #f9f3e3;
-  /* The sheet preview: a white paper on a darker desk, on screen only. The desk holds no text. */
+  /* Core surfaces & neutrals */
+  --paper: #fffaf0;
+  --paper-pure: #fffef9;
+  --paper-field: #fffdf5;
+  --paper-2: #ede8dc;
+  --white: #ffffff;
   --desk: #d9d3c2;
   --sheet-fill: #ffffff;
 
-  /* Text: Ink, the soft muted ink, and the faint ink of a day outside the plan. The mockup's faint (#8b8470) is 3.2 to 1 on
-     the page, so it is darkened here until it is 4.5 to 1 on the page and on a card. */
-  --ink: #1b2433;
-  --muted-ink: #485164;
-  --faint: #6f6957;
-
-  /* A card edge or a rule: decoration only, never the edge of a control. */
+  /* Inks & borders */
+  --ink: #102a45;
+  --muted-ink: #415266;
   --rule: #cdc4ae;
-  /* The edge of a control at rest that is not a field (an option, Back, a month button, a calendar day): 3 to 1 or more
-     against the page, a card and the hover fill. A field's edge is Ink. */
   --control-edge: #807966;
 
-  /* The primary button and links; its hover; the text on a filled button or option. */
-  --primary: #243b6b;
-  --primary-hover: #1b2f58;
-  --on-action: #ffffff;
-  /* An option that holds answers, the progress bar and the back-on-track ring. */
-  --green: #1f6b4a;
-  /* The pencil ring round the first short day, and the edge of a field in error and of the error summary. */
-  --pencil: #b3361b;
-  /* The warm tint behind a field in error and the error summary. */
+  /* Actions, feedback & accents */
+  --primary: #154494;
+  --primary-hover: #204a78;
+  --green: #104c41;
+  --green-bg: #e5f1df;
+  --pencil: #96321c;
+  --pencil-dark: #822b18;
   --error-fill: #fff1ec;
-  /* The focus ring. */
   --focus: #1d4ed8;
-  /* Wren, the helper in the corner (ticket 58): the tawny body, the cream belly, the wing that is a folded sheet, and the
-     beak. The ink, the pencil red and the card colour of the page draw the rest. */
-  --wren-body: #c98f58;
-  --wren-belly: #f3dcb8;
-  --wren-wing: #fffdf7;
-  --wren-beak: #c79a1b;
+  --halo: color-mix(in srgb, var(--focus) 13%, transparent);
+  --gold: #ffb224;
+  --gold-soft: #ffdd97;
+  --gold-note: #ffefc6;
+  --gold-border: #d8a441;
+  --gold-edge: #cc6a2c;
+  --ochre: #874019;
 
-  /* The page's faint dotted texture, the hatch of a short day, and the shadows. CSS gradients only, no image file. */
-  --texture: radial-gradient(rgb(27 36 51 / 0.045) 1px, transparent 1.2px);
-  --texture-size: 14px 14px;
+  /* Shared lines, hatches, shadows & overlays */
   --hatch-fill: #fbf3ec;
   --hatch: repeating-linear-gradient(135deg, rgb(120 50 30 / 0.17) 0 2px, transparent 2px 8px);
   --shadow-button: 0 2px 0 rgb(27 36 51 / 0.25);
   --shadow-card: 6px 6px 0 var(--ink);
-  /* The route card is a little larger than the other cards, as the mockup draws it. */
-  --shadow-route: 7px 7px 0 var(--ink);
   --shadow-dialog: 10px 10px 0 rgb(27 36 51 / 0.35);
   --shadow-sheet: 0 1px 0 #b9b19a, 0 10px 24px rgb(40 30 10 / 0.22);
-  --backdrop: rgb(27 36 51 / 0.5);
-  --ghost-hover: rgb(36 59 107 / 0.08);
-  --header-fill: rgb(244 239 228 / 0.92);
+  --backdrop: rgb(4 20 41 / 0.66);
+  --hover-tint: rgb(24 54 94 / 0.06);
 
-  /* The opening page (ticket 59): its dark scenes, drawn in CSS. Pale text on a scene is --paper; row LC1 to LC4 of
-     src/ui/landing/landing-contrast.test.ts proves it against the lightest thing behind it. */
-  --scene-night: #0f1522;
-  --scene-wall: #1f2e44;
-  --scene-wall-top: #172235;
-  --scene-steel: #3b4e6a;
-  --scene-steel-dark: #2a3a53;
-  --scene-cold: #cfe6ff;
-  --scene-pavement: #0b1220;
-  --scene-warm-wall: #2d1f13;
-  --scene-warm-dark: #1c130b;
-  --scene-oak: #7c5126;
-  --scene-oak-dark: #52341a;
-  --scene-amber: #f2b45a;
-  --scene-amber-deep: #c9822b;
-  --scene-room: #e2b66c;
-  --scene-shelf: #5c3b1d;
-  --scene-screen: #bcd6f2;
-  --scene-lamp: #1f8a4f;
-  --scene-plaster: #d8cfbb;
-  --scene-plaster-dark: #6d6252;
-  /* The dark layer behind a line of text on a scene, so the line keeps its contrast over the lightest thing in the plate. */
-  --scene-scrim: rgb(10 14 24 / 0.86);
-  --scene-scrim-warm: rgb(20 12 6 / 0.86);
-  /* The scrim of a line of words over one of the owner's pictures (ticket 59, stage C): dark enough that pale text keeps 4.5 to 1
-     over the lightest pixel a picture can put behind it (row LC8). The tint is the dusk laid over a whole picture. */
-  --scene-scrim-photo: rgb(10 14 24 / 0.78);
-  --scene-tint: rgb(10 14 24 / 0.3);
-  --scene-glow: rgb(207 230 255 / 0.35);
-  --scene-glow-warm: rgb(242 180 90 / 0.4);
-  /* The slow rays of the film's light (ticket 59, stage B): a warm white at low strength, drawn over the plates. */
-  --scene-ray: rgb(255 244 214 / 0.14);
-  --scene-shadow: rgb(0 0 0 / 0.5);
-
+  /* Spacing & layout */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --space-7: 3rem;
-  /* The fields of the guided start (ticket 61, stage 3d): one box width for a money, date or day box, a wider one for a name,
-     the gap under a field, and the gap between a label and its box. */
-  --field-w: 14rem;
-  --field-w-wide: 20rem;
-  --form-gap: 1rem;
-  --label-gap: 0.25rem;
-
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --text-body: 1.0625rem;
-  --line-body: 1.5;
-  --text-figure: 1.5rem;
-  --text-label: 1rem;
-  --text-h1: clamp(2.125rem, 5vw, 3.25rem);
-  --text-h2: clamp(1.375rem, 1.1rem + 1.2vw, 1.625rem);
-  --text-h3: 1.25rem;
-
   --measure: 36rem;
   --wrap: 75rem;
   --control: 2.75rem;
@@ -130,107 +60,59 @@
   --radius: 0.625rem;
   --radius-small: 0.25rem;
   --radius-card: 1rem;
-  --radius-large: 1.125rem;
-  --radius-route: 1.25rem;
-  --radius-dialog: var(--radius-large);
+  --radius-dialog: 1.125rem;
   --focus-inner: 0.125rem;
   --focus-outer: 0.1875rem;
 
-  /* How long motion takes (ticket 62). Light keeps to the fast one: a short fade, never travel. */
+  /* Typography */
+  --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --serif: 'Newsreader', Georgia, serif;
+  --font-head: 'Anton', Impact, sans-serif;
+  --font-hand: 'Hand', Georgia, serif;
+  --text-body: 1.0625rem;
+  --line-body: 1.5;
+  --text-figure: 1.5rem;
+  --text-label: 1rem;
+  --text-h1: clamp(2.125rem, 5vw, 3.25rem);
+  --text-h2: clamp(1.375rem, 1.1rem + 1.2vw, 1.625rem);
+  --text-h3: 1.25rem;
+
+  /* Motion */
   --motion-fast: 120ms;
-  --motion-base: 180ms;
   --motion-slow: 400ms;
-  /* The one drawn moment, the pencil ring of the first short day: it starts when its day has faded in, so it is short enough to end
-     within 900 ms of the screen showing even for a first short day on the 31st (570 + 330). */
-  --motion-signature: 330ms;
-  /* The shared language of the Polished direction (ticket 62, stage 3; the owner's pick of 2026-12-08). One strong ease-out for a
-     thing that arrives and a plainer one for a state that changes; the times of a screen, a step, a panel, a control, a press and a
-     dialog; and the travel: a small rise, the side step of a guided step and the rise of a dialog. Light uses --motion-fast alone. */
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-ease-state: ease-out;
   --motion-screen: 220ms;
   --motion-lead: 280ms;
-  --motion-step: 240ms;
-  --motion-grow: 220ms;
   --motion-control: 160ms;
   --motion-halo: 200ms;
   --motion-press: 90ms;
   --motion-dialog: 200ms;
-  --motion-frame: 260ms;
-  --motion-foot: 320ms;
   --motion-gap: 60ms;
   --motion-into: 340ms;
   --motion-rise: 8px;
-  --motion-travel: 16px;
   --motion-dialog-rise: 6px;
-  /* The soft halo that eases in round a field that has focus. It is the focus colour at 13 percent: decoration beside the
-     focus ring, which stays as it was and is never delayed. */
-  --halo: color-mix(in srgb, var(--focus) 13%, transparent);
 
-  /* Third-build guide visual system (docs/third-build/VISUAL.md). Raw colours live only in tokens.css. */
-  --font-head: 'Anton', Impact, sans-serif;
-  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
-  --font-serif: 'Newsreader', Georgia, serif;
-  --font-hand: 'Hand', Georgia, serif;
-
-  --g-navy: #102a45;
-  --g-navy-hover: #204a78;
+  /* Guide lines, seams, dark stage & translucent tints */
   --g-navy-shadow: #061a2c;
-  --g-paper: #fffaf0;
-  --g-paper-pure: #fffef9;
-  --g-paper-field: #fffdf5;
-  --g-paper-tint: rgb(255 251 241 / 0.85);
-  --g-paper-sheet-top: rgb(255 252 244 / 0.86);
-  --g-paper-sheet-bot: rgb(255 251 239 / 0.81);
-  --g-paper-receipt: rgb(255 254 244 / 0.93);
-  --g-paper-bound: rgb(255 253 246 / 0.91);
-  --g-indigo: #154494;
-  --g-indigo-hover: #094f94;
-  --g-focus-blue: #1161b2;
-  --g-focus-cream: #fff8e7;
-  --g-muted: #415266;
-  --g-red: #ae351e;
-  --g-red-ink: #96321c;
-  --g-red-dark: #822b18;
-  --g-red-selected: #923922;
-  --g-gold: #ffb224;
-  --g-gold-soft: #ffcf64;
-  --g-gold-bright: #ffdd97;
-  --g-gold-kicker: #ffe3a4;
-  --g-gold-pill: #fae19f;
-  --g-gold-wash: #ffe3a1;
-  --g-gold-selected: #ffedbe;
-  --g-gold-consent: #ffecc2;
-  --g-gold-note: #ffefc6;
-  --g-gold-border: #d8a441;
-  --g-gold-edge: #cc6a2c;
-  --g-ochre: #874019;
-  --g-ochre-dark: #795122;
-  --g-forest: #104c41;
-  --g-forest-deep: #165447;
-  --g-forest-dark: #075646;
-  --g-forest-badge: #12584c;
-  --g-forest-bg: #e5f1df;
-  --g-forest-wash: rgb(24 73 54 / 0.06);
-  --g-cell-green: #e8eed9;
-  --g-cell-border: rgb(22 55 33 / 0.19);
-  --g-day-bg: #ede8dc;
+  --g-dark-stage: #101d2b;
   --g-line: rgb(21 39 55 / 0.29);
   --g-line-soft: rgb(16 42 69 / 0.18);
   --g-line-field: #566777;
   --g-seam: rgb(181 142 92 / 0.56);
   --g-seam-shade: rgb(98 66 33 / 0.07);
-  --g-white: #ffffff;
+  --g-cell-border: rgb(22 55 33 / 0.19);
   --g-white-faint: rgb(255 255 255 / 0.12);
   --g-white-hover: rgb(255 255 255 / 0.2);
   --g-white-rule: rgb(255 255 255 / 0.4);
-  --g-dark-stage: #101d2b;
-  --g-dark-card: #0d1c2c;
-  --g-dark-btn-disabled: #44566a;
+  --g-row-hover: rgb(255 223 136 / 0.18);
 
-  /* Material and photographic lighting overlays */
-  --g-jean-top: rgb(0 27 67 / 0.66);
-  --g-jean-bot: rgb(0 26 65 / 0.66);
+  /* Tactile material veils & photographic scrims */
+  --g-paper-sheet-top: rgb(255 252 244 / 0.86);
+  --g-paper-sheet-bot: rgb(255 251 239 / 0.81);
+  --g-paper-receipt: rgb(255 254 244 / 0.93);
+  --g-paper-bound: rgb(255 253 246 / 0.91);
+  --g-jean: rgb(0 27 67 / 0.66);
   --g-grass-top: rgb(4 62 50 / 0.79);
   --g-grass-bot: rgb(3 43 37 / 0.8);
   --g-sun-top: rgb(255 190 48 / 0.47);
@@ -241,19 +123,6 @@
   --g-cloth-spine-2: #ebdda9;
   --g-cloth-spine-3: #972810;
   --g-cloth-ink: #fff6db;
-  --g-card-grad-1: #ffbd26;
-  --g-card-grad-2: #ffae24;
-  --g-card-grad-3: #ec730e;
-  --g-card-sheen: #fff3a1;
-  --g-card-back-1: #ffb630;
-  --g-card-back-2: #f7d272;
-  --g-card-stripe: #151c24;
-  --g-card-guilloche: rgb(135 66 9 / 0.47);
-  --g-report-blue: #bfdbf5;
-  --g-report-bg-top: rgb(227 237 243 / 0.89);
-  --g-report-bg-bot: rgb(223 235 239 / 0.9);
-  --g-folder-tan: #d5ab72;
-  --g-folder-edge: #be8249;
   --g-scrim-cover-top: rgb(3 14 30 / 0.79);
   --g-scrim-photo-1: rgb(4 17 29 / 0.98);
   --g-scrim-photo-2: rgb(12 26 42 / 0.71);
@@ -262,11 +131,26 @@
   --g-scrim-portrait-1: rgb(4 12 22 / 0.95);
   --g-scrim-portrait-2: rgb(6 13 21 / 0.62);
   --g-scrim-header: rgb(4 12 25 / 0.85);
-  --g-modal-backdrop: rgb(4 20 41 / 0.66);
   --g-shadow-paper: 0 2px 3px rgb(26 23 13 / 0.21), 0 9px 25px rgb(14 19 13 / 0.19), 0 16px 44px rgb(8 17 32 / 0.13);
   --g-shadow-modal: 0 22px 64px rgb(0 0 0 / 0.27), 0 2px 4px rgb(0 0 0 / 0.13);
   --g-shadow-pad:
     0 3px 0 #b7aa8c, 0 6px 0 #fff6da, 0 10px 0 #215446, 0 2px 3px rgb(26 23 13 / 0.21), 0 9px 25px rgb(14 19 13 / 0.19);
+
+  /* Props, card art, notebooks, rings & status pills */
+  --g-card-grad-1: #ffbd26;
+  --g-card-grad-2: #ffae24;
+  --g-card-grad-3: #ec730e;
+  --g-card-sheen: #fff3a1;
+  --g-card-back-1: #ffb630;
+  --g-card-back-2: #f7d272;
+  --g-card-stripe: #151c24;
+  --g-card-guilloche: rgb(135 66 9 / 0.47);
+  --g-card-glint: rgb(255 253 213 / 0.47);
+  --g-report-blue: #bfdbf5;
+  --g-report-bg-top: rgb(227 237 243 / 0.89);
+  --g-report-bg-bot: rgb(223 235 239 / 0.9);
+  --g-folder-tan: #d5ab72;
+  --g-folder-edge: #be8249;
   --g-ring-dark: #725433;
   --g-ring-light: #ffecb9;
   --g-ring-mid: #b88649;
@@ -275,33 +159,35 @@
   --g-clip-bar: rgb(56 25 11 / 0.5);
   --g-deficit-hatch: repeating-linear-gradient(130deg, rgb(255 201 151 / 0.35) 0 3px, rgb(254 240 219 / 0.25) 3px 7px);
   --g-mark-bg: #152e4a;
-  --g-mark-coin: #ffb31b;
   --g-mark-stitch: #fff7e1;
   --g-mark-spark: #d24320;
+  --g-late-bg: #ffd79c;
+  --g-late-ink: #82280d;
+  --g-late-edge: #b46023;
+  --g-chat-bg: #e1e8ed;
+  --g-chat-ink: #172837;
+
+  /* Wren illustration palette (shared with 404.html / public/not-found.css) */
+  --wren-body: #c98f58;
+  --wren-belly: #f3dcb8;
+  --wren-wing: #fffdf7;
+  --wren-beak: #c79a1b;
   --g-wren-outline: #281f26;
   --g-wren-tail-bar: #58302a;
   --g-wren-crown-1: #ffda79;
   --g-wren-crown-2: #ed8a30;
-  --g-wren-crown-3: #aa4821;
   --g-wren-back-1: #ffcf67;
   --g-wren-back-2: #d46a22;
-  --g-wren-back-3: #693126;
   --g-wren-chest-1: #fffcdf;
   --g-wren-chest-2: #ffe1a2;
-  --g-wren-chest-3: #df843c;
-  --g-wren-leaf-1: #fffef4;
-  --g-wren-leaf-2: #fff6dd;
-  --g-wren-leaf-3: #dca468;
   --g-wren-eye-ring: #ffcc7c;
   --g-wren-eye-dark: #151721;
   --g-wren-wing-dark: #893e26;
   --g-wren-wing-fold: #e9c594;
-  --g-wren-wing-red: #bf4027;
   --g-wren-wing-line: #906b4b;
   --g-wren-cheek: #743522;
   --g-wren-brow: #fff2c3;
   --g-wren-beak-top: #33242a;
-  --g-wren-beak-bot: #ffb538;
   --g-wren-leg: #df7a35;
   --g-wren-feather: #b76532;
   --g-wren-head-1: rgb(22 67 79 / 0.53);
@@ -309,17 +195,4 @@
   --g-wren-glow: rgb(252 167 85 / 0.67);
   --g-wren-star: #fff8cd;
   --g-wren-search: rgb(234 220 187 / 0.29);
-  --g-wren-spot-gold: #eda10f;
-  --g-wren-spot-veil: rgb(7 22 47 / 0.28);
-  --g-hover-tint: rgb(24 54 94 / 0.06);
-  --g-row-hover: rgb(255 223 136 / 0.18);
-  --g-late-bg: #ffd79c;
-  --g-late-ink: #82280d;
-  --g-late-edge: #b46023;
-  --g-ok-bg: #e1efea;
-  --g-ok-ink: #174d42;
-  --g-chat-bg: #e1e8ed;
-  --g-chat-ink: #172837;
-  --g-pay-shift: #c88122;
-  --g-card-glint: rgb(255 253 213 / 0.47);
 }

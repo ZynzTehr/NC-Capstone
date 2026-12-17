@@ -174,7 +174,7 @@ describe('I1 to I5 import boundaries', () => {
 describe('M1 the subject changes only through navigate', () => {
   test('M1 useMergeSubject outside shell.tsx and memory.tsx is a hit', () => {
     expect(caught(UI, "import { useMergeSubject } from '../../shell/memory'", 'M1')).toBe(true)
-    expect(caught('src/ui/shell/frame.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(true)
+    expect(caught('src/ui/shell/app-chrome.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(true)
     expect(caught('src/ui/shell/shell.tsx', 'const merge = useMergeSubject()', 'M1')).toBe(false)
     expect(caught('src/ui/shell/memory.tsx', 'export function useMergeSubject() {}', 'M1')).toBe(false)
   })
@@ -414,7 +414,11 @@ describe('final pass: code forms only, print allowed, extra bans', () => {
 
 describe('guide-art.tsx narrow media lift (ADR 0005)', () => {
   test('an image or a film anywhere outside audited files fails B31', () => {
-    for (const path of ['src/ui/screens/start/start.tsx', 'src/ui/shell/frame.tsx', 'src/ui/parts/sheet-view.tsx']) {
+    for (const path of [
+      'src/ui/screens/start/start.tsx',
+      'src/ui/shell/app-chrome.tsx',
+      'src/ui/parts/sheet-view.tsx',
+    ]) {
       expect(count(path, '<img src="/guide/pocket.webp" alt="" />', 'B31'), path).toBe(1)
       expect(count(path, '<video src="/a.mp4" muted />', 'B31'), path).toBe(1)
     }
@@ -1210,11 +1214,6 @@ describe('pen-test B47 and T2 allowlist (ticket 37, rows S3, S4 and S6)', () => 
     ]) {
       expect(caught(UI, code, 'B47'), code).toBe(true)
     }
-    // Even inside the audited files, non-audited tags or attributes still trip B47.
-    expect(caught('src/ui/motion/grow-into.ts', "document.createElement('video')", 'B47')).toBe(true)
-    expect(caught('src/ui/motion/grow-into.ts', "document.createElement('canvas')", 'B47')).toBe(false)
-    expect(caught('src/ui/motion/grow-into.ts', 'document.body.append(surface)', 'B47')).toBe(false)
-    expect(caught('src/ui/motion/grow-into.ts', "el.setAttribute('class', x)", 'B47')).toBe(false)
     expect(caught(UI, "el.setAttribute('data-seen', '')", 'B47')).toBe(false)
     expect(caught(UI, "el.setAttribute('aria-label', name)", 'B47')).toBe(false)
   })

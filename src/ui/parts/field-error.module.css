@@ -27,7 +27,7 @@ div.invalid textarea {
 
 div.invalid input[type='radio']:not(:focus-visible),
 div.invalid input[type='checkbox']:not(:focus-visible) {
-  outline: var(--focus-inner) solid var(--field);
+  outline: var(--focus-inner) solid var(--white);
 }
 
 /* The error summary ("2 things to fix. Nothing was saved yet."), in the same look. An empty summary draws nothing. */

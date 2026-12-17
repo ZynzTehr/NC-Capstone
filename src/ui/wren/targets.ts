@@ -20,8 +20,6 @@ const ALWAYS = 'always'
 export const TARGET_LIST = [
   { id: 'screen-heading', screens: 'every', when: ALWAYS },
   { id: 'foot-saved', screens: 'every', when: ALWAYS },
-  { id: 'tab-food', screens: 'every', when: ALWAYS },
-  { id: 'tab-week-sheet', screens: 'every', when: 'the sheet tab is shown' },
 
   { id: 'start-money', screens: ['start'], when: ALWAYS },
   { id: 'start-food', screens: ['start'], when: ALWAYS },

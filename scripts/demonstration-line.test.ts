@@ -13,7 +13,7 @@ describe('the demonstration line', () => {
     expect(readFileSync('index.html', 'utf8')).toContain(`<p>${DEMONSTRATION_LINE}</p>`)
   })
   test('LS3b the foot reads the shared module and keeps no copy of the words', () => {
-    for (const path of ['src/ui/shell/frame.tsx']) {
+    for (const path of ['src/ui/shell/app-chrome.tsx']) {
       const text = readFileSync(path, 'utf8')
       expect(text, path).toContain('demonstration-line')
       expect(text, path).not.toContain('Demonstration build')

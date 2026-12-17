@@ -141,19 +141,19 @@ test.describe('D3 Ask Wren in the top bar on a phone and desktop', () => {
     const h1 = (await page.locator('h1').first().boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
     expect(at.y + at.height, 'in the top bar, above the screen').toBeLessThanOrEqual(h1.y + 4)
     await a11y.check('start/wren-dock')
-    // On a non-spread screen with top tabs, Ask Wren follows the tabs and precedes main.
+    // On a PaperPage screen with GuideHeader, Ask Wren follows the header brand and precedes main.
     await press(page, 'Try an example')
     const order = await page.evaluate(() => {
-      const nav = document.querySelector('nav[aria-label="Screens"]')
+      const header = document.querySelector('[data-guide-header] header')
       const button = document.querySelector('[data-wren="bar"]')
       const main = document.querySelector('main')
-      if (nav === null || button === null || main === null) return null
+      if (header === null || button === null || main === null) return null
       return {
-        afterTabs: Boolean(nav.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
+        afterHeader: Boolean(header.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
         beforeMain: Boolean(button.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING),
       }
     })
-    expect(order).toEqual({ afterTabs: true, beforeMain: true })
+    expect(order).toEqual({ afterHeader: true, beforeMain: true })
   })
 
   test('BD3-D3b it opens the panel with focus on its heading, and Escape puts focus back on it', async ({

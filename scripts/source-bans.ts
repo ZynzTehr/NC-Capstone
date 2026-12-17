@@ -328,9 +328,7 @@ const RULES: Rule[] = [
   },
   { id: 'B40', patterns: [/\b(oxlint|eslint)-disable/], kinds: BOTH },
   // Ticket 37 (row S3): ban hand-built markup, DOM parsing, risky attribute writes and cross-window messages.
-  // Narrowed strictly per-file around the audited inert uses already in src/ (canvas in grow-into/camera, div
-  // feature-check in landing-gate, surface append + class/width/height in grow-into, QUIET_ATTRIBUTE in
-  // handoff-focus, and literal data-*/aria-* setAttribute calls).
+  // Narrowed strictly per-file around the audited inert uses already in src/ (canvas in camera.ts, literal data-*/aria-* setAttribute).
   {
     id: 'B47',
     patterns: [
@@ -347,34 +345,25 @@ const RULES: Rule[] = [
     patterns: [],
     across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-))/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/motion/grow-into.ts',
-  },
-  {
-    id: 'B47',
-    patterns: [],
-    across: [/\.setAttribute\s*\(\s*(?!["'](?:data-|aria-|class["']|width["']|height["']))/],
-    kinds: CODE,
-    only: (path) => path === 'src/ui/motion/grow-into.ts',
   },
   {
     id: 'B47',
     patterns: [/\bcreateElement\b/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/motion/grow-into.ts' || path === 'src/ui/screens/continue/camera.ts',
+    skip: (path) => path === 'src/ui/screens/continue/camera.ts',
   },
   {
     id: 'B47',
     patterns: [],
     across: [/\bcreateElement\s*\(\s*(?!["']canvas["']\s*\))/],
     kinds: CODE,
-    only: (path) => path === 'src/ui/motion/grow-into.ts' || path === 'src/ui/screens/continue/camera.ts',
+    only: (path) => path === 'src/ui/screens/continue/camera.ts',
   },
   {
     id: 'B47',
     patterns: [],
     across: [/\.append\s*\(/],
     kinds: CODE,
-    skip: (path) => path === 'src/ui/motion/grow-into.ts',
   },
 ]
 

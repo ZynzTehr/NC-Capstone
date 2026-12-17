@@ -98,7 +98,7 @@
   padding: var(--space-2) var(--space-2);
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--white);
   color: var(--ink);
   font-family: var(--serif);
   font-size: 1.0625rem;
@@ -172,7 +172,7 @@
   padding: var(--space-2) var(--space-3);
   border: var(--edge-field) solid var(--rule);
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--paper-pure);
   overflow-wrap: anywhere;
 }
 
@@ -268,7 +268,7 @@
 }
 
 .suggestion:hover {
-  background: var(--ghost-hover);
+  background: var(--hover-tint);
 }
 
 .message {
@@ -302,12 +302,12 @@
 
 @keyframes chip-fill {
   from {
-    background: var(--cell-fill);
+    background: var(--paper-2);
     transform: scale(0.97);
   }
 
   to {
-    background: var(--card);
+    background: var(--paper-pure);
     transform: none;
   }
 }

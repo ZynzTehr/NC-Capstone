@@ -7,7 +7,7 @@
 
 .sectionHeading {
   margin-top: 0;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .summary {
@@ -20,8 +20,8 @@
 .answer {
   margin: 0 0 var(--space-4);
   padding: 0.75rem 1rem;
-  border-left: 3px solid var(--g-gold-border);
-  background: var(--g-paper-pure);
+  border-left: 3px solid var(--gold-border);
+  background: var(--paper-pure);
 }
 
 /* A text button on its own line, as on the other screens' closing buttons (ticket 55, stage E). */

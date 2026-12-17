@@ -13,7 +13,7 @@ import { E1, openContinue, typeReturn } from './support/typed-continue.ts'
 import { press } from './support/typed-dana.ts'
 
 const heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
-const PENCIL_EDGE = '2px rgb(179, 54, 27)'
+const PENCIL_EDGE = '2px rgb(150, 50, 28)'
 const ERROR_FILL = 'rgb(255, 241, 236)'
 const WIDTHS = [320, 768, 1280, 1440]
 
@@ -80,7 +80,7 @@ test('SC1 My week sheet: the ticks ruled in a column beside the paper, the lead 
   expect(rules.length).toBeGreaterThan(3)
   expect(rules.every((rule) => rule === 'solid')).toBe(true)
   const legend = await group.locator('legend').evaluate((element) => getComputedStyle(element).fontFamily)
-  expect(legend).toContain('Iowan Old Style')
+  expect(legend).toContain('Newsreader')
   await expectPass(page, 'week-sheet', false)
   await a11y.check('week-sheet/fictional')
 })
@@ -123,7 +123,7 @@ test('SC2 About and limits: a dialog of radius 18 with a sticky head, a body tha
     expect(look.radius, `${width}`).toBe('18px')
     expect(look.shadow, `${width}`).toContain('10px 10px')
     expect(look.width, `${width}`).toBeLessThanOrEqual(640.5)
-    expect(look.edge, `${width}`).toBe('2px rgb(27, 36, 51)')
+    expect(look.edge, `${width}`).toBe('2px rgb(16, 42, 69)')
     expect(look.headFlex, `${width}: the head is a box above the scrolling body`).toBe('none')
     expect(look.bodyHeight, `${width}: the body is at most 70 percent of the window`).toBeLessThanOrEqual(
       height * 0.7 + 1,
@@ -198,7 +198,8 @@ test('SC4 the pass over the sheet screens and the food pages at 320, 768, 1280 a
   await expect(heading(page, 'Clear my work')).toBeFocused()
   await expectPass(page, 'clear', true)
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Food', exact: true }).click()
+  await page.getByRole('button', { name: 'All topics', exact: true }).click()
+  await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(heading(page, 'Help with essentials.')).toBeFocused()
   await expectPass(page, 'routes', false)
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -238,32 +239,24 @@ test('SC5 the pass over the less-used screens at 320, 768, 1280 and 1440, each i
   await expectPass(page, 'examples', true)
 })
 
-test('SC6 below 64em the current tab is a pill with side room, and at 320 the first four tabs share one row and the fifth wraps', async ({
+test('SC6 on narrow screens PaperPage GuideHeader keeps 44px controls with no sideways scroll', async ({
   page,
   a11y,
 }) => {
-  a11y.notApplicable('SC6 measures the tabs; S22 and the start suite check the bar')
+  a11y.notApplicable('SC6 measures the unified header on narrow screens')
   await loadDana(page)
   await openWeekSheet(page)
-  const nav = page.getByRole('navigation', { name: 'Screens' })
-  const current = nav.locator('button[aria-current="page"]')
-  await expect(current).toHaveText('Week sheet')
-  for (const width of [390, 768]) {
+  for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 800 })
-    const pill = await current.boundingBox()
-    expect(pill?.height ?? 0, `${width}`).toBeGreaterThanOrEqual(44)
+    for (const btn of await page.locator('[data-guide-header] button').all()) {
+      if (!(await btn.isVisible())) continue
+      const box = await btn.boundingBox()
+      expect(box?.height ?? 0, `${width}`).toBeGreaterThanOrEqual(44)
+      expect(box?.width ?? 0, `${width}`).toBeGreaterThanOrEqual(44)
+    }
     expect(
-      (pill?.width ?? 0) - (pill?.height ?? 0),
-      `${width}: the pill is wider than it is tall`,
-    ).toBeGreaterThanOrEqual(12)
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `${width}`,
+    ).toBe(0)
   }
-  await page.setViewportSize({ width: 320, height: 800 })
-  const tops = await nav
-    .getByRole('button')
-    .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)))
-  // "Credit and ID" is too wide to share the row at 320: the first four tabs stay on one row and the fifth wraps below them.
-  expect(tops).toHaveLength(5)
-  expect(new Set(tops.slice(0, 4)).size, 'one row at 320').toBe(1)
-  expect(tops[4] ?? 0).toBeGreaterThan(tops[0] ?? 0)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
 })

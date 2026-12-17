@@ -54,8 +54,8 @@ type Stage = {
   tab: boolean
 }
 
-/** The ids every screen with top Tabs has, and the ones full-bleed spreads have. */
-const EVERY = ['screen-heading', 'foot-saved', 'tab-food']
+/** The ids every screen has. */
+const EVERY = ['screen-heading', 'foot-saved']
 const SPREAD_EVERY = ['screen-heading', 'foot-saved']
 const ROUTES_HEADING = 'Help with essentials.'
 const FOOD_HEADING = 'Start food assistance.'
@@ -87,14 +87,14 @@ const STAGES: Stage[] = [
       await expect(heading(page, 'Update from today')).toBeFocused()
     },
     chip: 'W40',
-    targets: [...EVERY, 'tab-week-sheet', 'update-extend'],
+    targets: [...EVERY, 'update-extend'],
     tab: true,
   },
   {
     screen: 'record',
     reach: danaRecord,
     chip: 'W42',
-    targets: [...EVERY, 'tab-week-sheet', 'record-choose'],
+    targets: [...EVERY, 'record-choose'],
     tab: true,
   },
   {
@@ -104,7 +104,7 @@ const STAGES: Stage[] = [
       await openWeekSheet(page)
     },
     chip: 'W45',
-    targets: [...EVERY, 'tab-week-sheet', 'sheet-sections', 'sheet-print'],
+    targets: [...EVERY, 'sheet-sections', 'sheet-print'],
     tab: true,
   },
   {
@@ -125,7 +125,7 @@ const STAGES: Stage[] = [
       await press(page, 'Copy by hand instead')
     },
     chip: 'W02',
-    targets: [...EVERY, 'tab-week-sheet'],
+    targets: [...EVERY],
     tab: true,
   },
   {
@@ -147,7 +147,7 @@ const STAGES: Stage[] = [
       await expect(heading(page, 'Clear my work')).toBeFocused()
     },
     chip: 'W52',
-    targets: [...EVERY, 'tab-week-sheet', 'clear-button'],
+    targets: [...EVERY, 'clear-button'],
     tab: true,
   },
   {
@@ -249,10 +249,7 @@ test.describe('the labels the answers name, on the rest of the screens', () => {
         if (!here) continue
         if (isSpread && entry.id === 'W03') continue
         if (stage.screen === 'credit' && entry.id === 'W67') continue
-        // W05 names "My week sheet", the paper, and "Week sheet", the tab. Only the tab is a label on every screen that has the
-        // tab; the paper's name is a label of the screens that print it, which the picture's own row reads.
-        const names = entry.id === 'W05' ? (stage.tab ? ['Week sheet'] : []) : entry.names
-        for (const label of names) if (!text.includes(label)) missing.push(`${entry.id}: ${label}`)
+        for (const label of entry.names) if (!text.includes(label)) missing.push(`${entry.id}: ${label}`)
       }
       expect(missing).toEqual([])
     })
@@ -267,14 +264,7 @@ test.describe('every target of the rest of the screens is on the page once, with
       // Every id of this screen that the state does not show is one the state is not meant to show, and each is named here.
       const owed = listed(stage.screen).filter((id) => !stage.targets.includes(id))
       const absent: Record<string, string[]> = {
-        sheet: ['tab-week-sheet'],
-        continue: ['tab-week-sheet'],
-        examples: ['tab-week-sheet'],
-        routes: ['tab-food', 'tab-week-sheet'],
-        food: ['tab-food', 'tab-week-sheet'],
-        about: [...EVERY, 'tab-week-sheet'],
-        credit: ['tab-food', 'tab-week-sheet'],
-        'credit-route': ['tab-food', 'tab-week-sheet'],
+        about: [...EVERY],
       }
       expect(owed.toSorted(), stage.screen).toEqual((absent[stage.screen] ?? []).toSorted())
       for (const id of stage.targets) {

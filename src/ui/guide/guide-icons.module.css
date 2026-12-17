@@ -5,25 +5,25 @@
 }
 
 .goldFill {
-  fill: var(--g-gold);
+  fill: var(--gold);
 }
 
 .forestStroke {
-  stroke: var(--g-forest-deep);
+  stroke: var(--green);
 }
 
 .redStroke {
-  stroke: var(--g-red);
+  stroke: var(--pencil);
 }
 
 .heartFill {
-  fill: var(--g-gold);
-  stroke: var(--g-forest);
+  fill: var(--gold);
+  stroke: var(--green);
 }
 
 /* PocketMark stitched pocket emblem */
 .markCoin {
-  fill: var(--g-mark-coin);
+  fill: var(--gold);
   stroke: var(--g-mark-bg);
 }
 

@@ -7,10 +7,10 @@
 .label {
   display: block;
   margin-bottom: 0.375rem;
-  font-family: var(--font-body);
+  font-family: var(--font);
   font-size: 1rem;
   font-weight: 650;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .box {
@@ -24,9 +24,9 @@
   padding: 0.75rem 1.125rem 0.75rem 0.9375rem;
   border: 1px solid var(--g-line-field);
   border-radius: 0.4375rem;
-  background: var(--g-paper-field);
-  color: var(--g-navy);
-  font-family: var(--font-body);
+  background: var(--paper-field);
+  color: var(--ink);
+  font-family: var(--font);
   font-size: 1.0625rem;
   font-weight: 500;
   line-height: 1.25;
@@ -34,7 +34,7 @@
 }
 
 .box:hover:not(:disabled) {
-  background: var(--g-gold-wash);
+  background: var(--gold-soft);
 }
 
 .box:disabled {
@@ -50,7 +50,7 @@
 
 .caret {
   flex: none;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .caretOpen {
@@ -66,9 +66,9 @@
   padding: 0.3125rem;
   max-height: min(18.125rem, 46dvh);
   overflow: auto;
-  border: 1px solid var(--g-navy);
+  border: 1px solid var(--ink);
   border-radius: 0.5rem;
-  background: var(--g-paper);
+  background: var(--paper);
   box-shadow: var(--g-shadow-paper);
 }
 
@@ -88,20 +88,20 @@
   border: 0;
   border-radius: 0.4375rem;
   background: transparent;
-  color: var(--g-navy);
-  font-family: var(--font-body);
+  color: var(--ink);
+  font-family: var(--font);
   font-size: 1rem;
   font-weight: 600;
   text-align: left;
 }
 
 .optionActive {
-  background: var(--g-gold-wash);
+  background: var(--gold-soft);
 }
 
 .check {
   flex: none;
-  color: var(--g-forest);
+  color: var(--green);
 }
 
 @media screen and (max-width: 45rem) {

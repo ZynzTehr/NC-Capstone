@@ -10,10 +10,10 @@
   border-radius: 0.5625rem;
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: var(--g-paper);
-  color: var(--g-navy);
+  background-color: var(--paper);
+  color: var(--ink);
   box-shadow: var(--g-shadow-modal);
-  font-family: var(--font-body);
+  font-family: var(--font);
 }
 
 .dialog[open] {
@@ -31,7 +31,7 @@
 }
 
 .dialog::backdrop {
-  background: var(--g-modal-backdrop);
+  background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
 
@@ -75,12 +75,12 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: clamp(1.625rem, 5vw, 2.25rem);
   font-weight: 560;
   line-height: 1.08;
   letter-spacing: -0.04em;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .closeBtn {
@@ -91,11 +91,11 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .closeBtn:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .wrenInline {
@@ -107,7 +107,7 @@
   padding: 0.125rem 0.25rem 0.125rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 700;
   text-decoration: underline;
@@ -115,7 +115,7 @@
 }
 
 .wrenInline:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .supportBtn {
@@ -126,13 +126,13 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 0.96875rem;
   font-weight: 600;
 }
 
 .findHelp {
-  color: var(--g-forest);
+  color: var(--green);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -162,7 +162,7 @@
   max-width: none;
   font-size: 0.875rem;
   line-height: 1.4;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .rows {
@@ -180,13 +180,13 @@
   border: 0;
   border-bottom: 1px solid var(--g-line);
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   text-align: left;
 }
 
 .row:hover,
 .row:focus-visible {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .row strong {
@@ -202,7 +202,7 @@
   font-size: 0.9375rem;
   font-weight: 400;
   line-height: 1.35;
-  color: var(--g-muted);
+  color: var(--muted-ink);
 }
 
 .actions {
@@ -221,29 +221,29 @@
   padding: 0.625rem 1.25rem;
   border: 0;
   border-radius: 0.4375rem;
-  background: var(--g-navy);
-  color: var(--g-paper);
+  background: var(--ink);
+  color: var(--paper);
   font-size: 1rem;
   font-weight: 700;
 }
 
 .primary:hover {
-  background: var(--g-indigo);
+  background: var(--primary);
 }
 
 .outline {
   min-height: 3.25rem;
   padding: 0.625rem 1.125rem;
-  border: 1px solid var(--g-navy);
+  border: 1px solid var(--ink);
   border-radius: 0.4375rem;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 650;
 }
 
 .outline:hover {
-  background: var(--g-hover-tint);
+  background: var(--hover-tint);
 }
 
 .linkBtn {
@@ -251,7 +251,7 @@
   padding: 0.25rem 0.5rem;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 650;
   text-decoration: underline;
@@ -259,7 +259,7 @@
 }
 
 .linkBtn:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .choiceStack {
@@ -291,7 +291,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 650;
 }
@@ -302,18 +302,18 @@
 }
 
 .linkRow:hover {
-  color: var(--g-indigo);
+  color: var(--primary);
 }
 
 .cashIn {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border-bottom: 2px solid var(--g-navy);
+  border-bottom: 2px solid var(--ink);
   padding: 0.25rem 0;
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-size: 2rem;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .cashIn input {
@@ -322,7 +322,7 @@
   min-height: var(--control);
   border: 0;
   background: transparent;
-  color: var(--g-navy);
+  color: var(--ink);
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
@@ -333,7 +333,7 @@
 }
 
 .cashIn:focus-within {
-  border-color: var(--g-indigo);
+  border-color: var(--primary);
 }
 
 .note {
@@ -341,11 +341,11 @@
   margin: 0;
   max-width: none;
   padding: 0.75rem 0.9375rem;
-  border-left: 3px solid var(--g-gold-border);
-  background: var(--g-gold-note);
+  border-left: 3px solid var(--gold-border);
+  background: var(--gold-note);
   font-size: 0.9375rem;
   line-height: 1.42;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .primary:disabled {
@@ -359,8 +359,8 @@
   max-width: none;
   padding: 0.75rem 0.9375rem;
   border-radius: 0.4375rem;
-  background: var(--g-ok-bg);
-  color: var(--g-ok-ink);
+  background: var(--green-bg);
+  color: var(--green);
   font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.4;
@@ -388,7 +388,7 @@
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.38;
-  color: var(--g-navy);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -397,7 +397,7 @@
   width: 1.25rem;
   height: 1.25rem;
   margin: 0.125rem 0 0;
-  accent-color: var(--g-navy);
+  accent-color: var(--ink);
 }
 
 .field {
@@ -409,22 +409,22 @@
 .fieldLabel {
   font-size: 0.9375rem;
   font-weight: 700;
-  color: var(--g-navy);
+  color: var(--ink);
 }
 
 .textInput {
   min-height: var(--control);
   padding: 0.5rem 0.75rem;
-  border: 1.5px solid var(--g-navy);
+  border: 1.5px solid var(--ink);
   border-radius: 0.4375rem;
-  background: var(--g-paper);
-  color: var(--g-navy);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
   font-size: 1rem;
 }
 
 .textInput:focus-visible {
-  border-color: var(--g-indigo);
+  border-color: var(--primary);
 }
 
 .previewBox {

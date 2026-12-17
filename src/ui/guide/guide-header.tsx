@@ -35,18 +35,19 @@ const NOOP_SUBSCRIBE = (): (() => void) => () => undefined
 
 export function GuideHeader(props: {
   variant: MastVariant
+  staticBrand?: boolean
   askSlotRef?: (node: HTMLElement | null) => void
   showWrenSlot?: boolean
   showAllTopics?: boolean
   showClear?: boolean
 }): ReactElement {
-  const { variant, askSlotRef, showWrenSlot = false, showAllTopics, showClear } = props
+  const { variant, staticBrand = false, askSlotRef, showWrenSlot = false, showAllTopics, showClear } = props
   const navigate = useNavigate()
   const screen = useScreen()
   const memory = useMemory()
   const draftHeld = useDraftHeld()
   const hasWork = !isEmptySession(memory.session) || draftHeld
-  const isCover = screen === 'start'
+  const isCover = screen === 'start' || staticBrand
   const observeSubView = showAllTopics === undefined && !isCover && variant === 'paper'
   const autoAllTopics = useSyncExternalStore(
     observeSubView ? subscribeMainBack : NOOP_SUBSCRIBE,

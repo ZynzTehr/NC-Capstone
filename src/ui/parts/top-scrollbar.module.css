@@ -14,7 +14,7 @@
   display: none;
   padding: 1px 3px;
   border-bottom: 1px solid var(--g-line-soft);
-  background: var(--g-paper-field);
+  background: var(--paper-field);
   cursor: pointer;
   touch-action: none;
   -webkit-user-select: none;
@@ -60,25 +60,25 @@
 }
 
 .groove {
-  fill: var(--g-forest-bg);
+  fill: var(--green-bg);
 }
 
 .fill {
-  fill: var(--g-forest);
+  fill: var(--green);
 }
 
 .bar:hover .fill {
-  fill: var(--g-forest-deep);
+  fill: var(--green);
 }
 
 .thumb {
-  fill: var(--g-gold-edge);
-  stroke: var(--g-paper-pure);
+  fill: var(--gold-edge);
+  stroke: var(--paper-pure);
   stroke-width: 1;
 }
 
 .bar:hover .thumb {
-  fill: var(--g-red-selected);
+  fill: var(--pencil);
 }
 
 .bar[data-dragging],
@@ -87,7 +87,7 @@
 }
 
 .bar[data-dragging] .thumb {
-  fill: var(--g-navy);
+  fill: var(--ink);
 }
 
 @media (forced-colors: active) {

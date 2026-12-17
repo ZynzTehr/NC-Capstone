@@ -808,7 +808,7 @@ test.describe('the square', () => {
     })
     expect(printed.widthMm).toBeGreaterThanOrEqual(40)
     expect(printed.heightMm).toBeGreaterThanOrEqual(40)
-    expect(printed.modules).toBe('rgb(27, 36, 51)')
+    expect(printed.modules).toBe('rgb(16, 42, 69)')
     expect(printed.paper).toBe('rgb(255, 255, 255)')
     await page.emulateMedia({ media: 'screen' })
     await a11y.check('week-sheet/fictional')

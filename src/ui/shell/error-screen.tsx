@@ -8,7 +8,7 @@ import { RELOAD_WARNING } from '../parts/reload-warning'
 import { WrenAvatar } from '../wren/wren-avatar'
 import styles from './error-screen.module.css'
 import { ERROR_HEADING, errorTitle } from './error-screen-words'
-import { Frame } from './frame'
+import { AppChrome } from './app-chrome'
 import { reloadPage } from './history'
 import { ScreenHeading } from './screen-heading'
 import { useSession } from './session-store'
@@ -52,7 +52,7 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
   }, [])
 
   return (
-    <Frame error>
+    <AppChrome error>
       <div className={styles.title}>
         <WrenAvatar pose="unsure" className={`${styles.wren} screen-only`} />
         <ScreenHeading>{ERROR_HEADING}</ScreenHeading>
@@ -98,6 +98,6 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
           </button>
         </div>
       </dialog>
-    </Frame>
+    </AppChrome>
   )
 }

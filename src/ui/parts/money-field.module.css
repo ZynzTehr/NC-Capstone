@@ -24,7 +24,7 @@
   padding: var(--space-2) var(--space-3);
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius);
-  background: var(--field);
+  background: var(--white);
   color: var(--ink);
   font: inherit;
 }
@@ -171,20 +171,20 @@ label.pill {
   /* Half the control's height: a round end on one line, and a rounded box and not an oval when the words wrap to more lines (320 wide
      with large text). */
   border-radius: calc(var(--control) / 2);
-  background: var(--card);
+  background: var(--paper-pure);
   font-size: var(--text-label);
   font-weight: 600;
   cursor: pointer;
 }
 
 label.pill input {
-  accent-color: var(--card);
+  accent-color: var(--paper-pure);
 }
 
 label.pill:has(input:checked) {
   border-color: var(--ink);
   background: var(--ink);
-  color: var(--card);
+  color: var(--paper-pure);
 }
 
 label.pill:hover:not(:has(input:checked)) {

@@ -14,7 +14,6 @@
   --space-4: min(1rem, 5vw);
   --space-5: min(1.5rem, 7.5vw);
   --space-6: min(2rem, 10vw);
-  --space-7: min(3rem, 15vw);
   /* A heading's share of the window may cap its size so a long word fits, but never below these floors: the floors are in rem, so
      a heading still grows with the person's text size and is never smaller than the text under it. On paper there is no floor. */
   --floor-h1: 0px;
@@ -32,12 +31,10 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-/* The cream page with a faint dotted texture, drawn by a gradient. */
+/* Tactile cream paper ground; individual surfaces apply surface-* background textures. */
 body {
   margin: 0;
   background-color: var(--paper);
-  background-image: var(--texture);
-  background-size: var(--texture-size);
   color: var(--ink);
   font-size: var(--text-body);
   line-height: var(--line-body);
@@ -104,14 +101,14 @@ textarea {
 :focus-visible {
   outline: var(--focus-outer) solid var(--focus);
   outline-offset: var(--focus-inner);
-  box-shadow: 0 0 0 var(--focus-inner) var(--field);
+  box-shadow: 0 0 0 var(--focus-inner) var(--white);
 }
 dialog {
   max-width: min(40rem, calc(100vw - 2rem));
   padding: var(--space-5);
   border: var(--edge-field) solid var(--ink);
   border-radius: var(--radius-dialog);
-  background: var(--card);
+  background: var(--paper-pure);
   color: var(--ink);
   box-shadow: var(--shadow-dialog);
 }
