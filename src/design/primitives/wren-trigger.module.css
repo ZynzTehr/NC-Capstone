@@ -1,112 +1,5 @@
 /* src/design/primitives/wren-trigger.module.css */
-.bird {
-  overflow: visible;
-  flex-shrink: 0;
-}
-.outline {
-  stroke: var(--g-wren-outline);
-}
-.inkFill {
-  fill: var(--ink);
-}
-.legGroup {
-  fill: none;
-}
-.legTint {
-  stroke: var(--g-wren-leg);
-}
-.tail {
-  fill: var(--g-wren-back-2);
-}
-.tailBar {
-  fill: var(--g-wren-tail-bar);
-  stroke: none;
-}
-.tailHighlight {
-  fill: none;
-  stroke: var(--g-wren-back-1);
-}
-.body {
-  fill: var(--wren-body);
-}
-.belly {
-  fill: var(--wren-belly);
-  stroke: none;
-}
-.bellySoft {
-  fill: var(--g-wren-chest-1);
-  stroke: none;
-}
-.feather {
-  fill: none;
-  stroke: var(--g-wren-feather);
-}
-.crown {
-  fill: var(--g-wren-crown-2);
-}
-.cheek {
-  fill: var(--g-wren-cheek);
-  stroke: none;
-}
-.brow {
-  fill: var(--g-wren-brow);
-  stroke: none;
-}
-.crownHighlight {
-  fill: none;
-  stroke: var(--g-wren-crown-1);
-}
-.beakTop {
-  fill: var(--g-wren-beak-top);
-}
-.beak {
-  fill: var(--wren-beak);
-}
-.eyeDark {
-  fill: var(--g-wren-eye-dark);
-  stroke: var(--g-wren-eye-ring);
-}
-.eyeLight {
-  fill: var(--white);
-  stroke: none;
-}
-.eyeWarm {
-  fill: var(--g-wren-chest-2);
-  stroke: none;
-}
-.wingDark {
-  fill: var(--g-wren-wing-dark);
-}
-.paper {
-  fill: var(--wren-wing);
-}
-.fold {
-  fill: var(--g-wren-wing-fold);
-}
-.pencilLine {
-  fill: none;
-  stroke: var(--pencil);
-}
-.wingRule {
-  fill: none;
-  stroke: var(--g-wren-wing-line);
-}
-.wrEye {
-  transform-origin: 46px 42px;
-}
-.wrTail {
-  transform-origin: 96px 74px;
-}
-.wrWing {
-  transform-origin: 60px 70px;
-}
-.wrHead {
-  transform-origin: 52px 55px;
-}
-.wrBody {
-  transform-origin: 65px 80px;
-}
-
+/* Eager styles for the Ask Wren mast/dock trigger and inline "?" HelpMarks. */
 .dock {
   position: fixed;
   right: max(var(--space-4), env(safe-area-inset-right));
@@ -330,7 +223,7 @@
 
 @media screen and (prefers-reduced-motion: no-preference) {
   :root[data-motion='full'] .askBarBird {
-    transition: transform 220ms ease-out;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
     transform-origin: 50% 90%;
   }
   :root[data-motion='full'] .askBar:hover .askBarBird,
@@ -339,61 +232,5 @@
   }
   :root[data-motion='light'] .askBar {
     transition: background-color var(--motion-fast) var(--motion-ease-state);
-  }
-  :root[data-motion='full']
-    :is([data-wren-head], button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])
-    .wrEye {
-    animation: wrBlink 2.7s ease-out 200ms;
-  }
-  :root[data-motion='full'] :is([data-wren-head], button:is(:hover, :focus-visible) .bird) .wrHead {
-    animation: wrLook 1.8s ease-in-out 240ms;
-  }
-  :root[data-motion='full']
-    :is([data-wren-head], button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])
-    .wrTail {
-    animation: wrFlick 700ms ease-out 250ms;
-  }
-  :root[data-motion='full'] .bird:is([data-pose='pointing'], [data-pose='glad']) .wrWing {
-    animation: wrWave 820ms ease-out 180ms;
-  }
-}
-
-@keyframes wrLook {
-  26%,
-  58% {
-    transform: rotate(8deg) translateY(-2px);
-  }
-}
-@keyframes wrBlink {
-  0%,
-  10%,
-  16%,
-  86%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  13%,
-  89% {
-    transform: scaleY(0.07);
-  }
-}
-@keyframes wrFlick {
-  30% {
-    transform: rotate(-14deg);
-  }
-  65% {
-    transform: rotate(5deg);
-  }
-}
-@keyframes wrWave {
-  30% {
-    transform: rotate(-24deg);
-  }
-  60% {
-    transform: rotate(4deg);
-  }
-  80% {
-    transform: rotate(-5deg);
   }
 }

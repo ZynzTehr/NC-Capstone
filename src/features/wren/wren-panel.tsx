@@ -147,7 +147,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
             <div className={styles.headMoon} />
           </div>
           <div className={styles.headBird}>
-            <WrenAvatar key={latestTurn?.key ?? 0} pose={pose} header className={styles.headAvatar} />
+            <WrenAvatar pose={pose} header className={styles.headAvatar} />
           </div>
           <div className={styles.title}>
             <h2 id={PANEL_HEADING_ID} ref={headingRef} tabIndex={-1} className={styles.headTitle}>

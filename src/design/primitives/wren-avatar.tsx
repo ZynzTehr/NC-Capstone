@@ -2,14 +2,13 @@
 // Illustrated Wren: barred tail, warm crown and chest, bright eye, and folded-notebook wing with a pencil-red fold line.
 // Original SVG in this file, six poses from one function, no image file, no inline colours or attributes.
 import type { ReactElement } from 'react'
-import styles from './wren-trigger.module.css'
+import styles from './wren-avatar.module.css'
 
 export const POSES = ['rest', 'listening', 'thinking', 'pointing', 'glad', 'unsure'] as const
 export type Pose = (typeof POSES)[number]
 
 type Look = {
   tilt: number
-  wingShift?: 'think'
   dots?: true
   spark?: true
 }
@@ -17,20 +16,15 @@ type Look = {
 const LOOKS: Record<Pose, Look> = {
   rest: { tilt: 0 },
   listening: { tilt: -9 },
-  thinking: { tilt: 9, wingShift: 'think', dots: true },
+  thinking: { tilt: 9, dots: true },
   pointing: { tilt: -15 },
   glad: { tilt: 6, spark: true },
   unsure: { tilt: 9 },
 }
 
-const WING_TRANSFORM: Record<NonNullable<Look['wingShift']>, string> = {
-  think: 'rotate(8 60 70)',
-}
-
 /** Wren in one pose. `className` sizes it; `header` marks the panel header bird for arrival/blink/look/flick motion. */
 export function WrenAvatar(props: { pose: Pose; className?: string; header?: true }): ReactElement {
   const look = LOOKS[props.pose]
-  const wingTransform = look.wingShift === undefined ? undefined : WING_TRANSFORM[look.wingShift]
   return (
     <svg
       className={props.className === undefined ? styles.bird : `${styles.bird} ${props.className}`}
@@ -62,7 +56,7 @@ export function WrenAvatar(props: { pose: Pose; className?: string; header?: tru
           <g className={styles.feather} strokeWidth="2">
             <path d="m39 78 3 2 2-2m4 7 3 2 2-2m-16 4 3 2 2-2m14 6 3 2 2-2m6 3 3 2 2-2" />
           </g>
-          <g transform={`rotate(${look.tilt} 53 56)`}>
+          <g className={styles.wrTilt} transform={`rotate(${look.tilt} 53 56)`}>
             <g className={styles.wrHead}>
               <path
                 className={styles.crown}
@@ -85,7 +79,7 @@ export function WrenAvatar(props: { pose: Pose; className?: string; header?: tru
               </g>
             </g>
           </g>
-          <g className={styles.wrWing} transform={wingTransform}>
+          <g className={styles.wrWing}>
             <path className={styles.wingDark} d="M56 71Q61 52 92 64L119 83Q90 104 64 91Q52 85 56 71Z" />
             <path className={styles.paper} strokeWidth="2.1" d="M56 67Q70 53 86 61L119 81 76 89Q54 89 56 67Z" />
             <path className={styles.fold} strokeWidth="1.4" d="m119 81-37-8-13 14 15-4Z" />
@@ -95,7 +89,7 @@ export function WrenAvatar(props: { pose: Pose; className?: string; header?: tru
         </g>
       </g>
       {look.dots === true ? (
-        <g className={styles.inkFill}>
+        <g className={`${styles.inkFill} ${styles.wrCue}`}>
           <circle cx="14" cy="24" r="2.6" />
           <circle cx="24" cy="16" r="3.1" />
           <circle cx="36" cy="11" r="3.5" />
@@ -103,7 +97,7 @@ export function WrenAvatar(props: { pose: Pose; className?: string; header?: tru
       ) : null}
       {look.spark === true ? (
         <path
-          className={`${styles.beak} ${styles.outline}`}
+          className={`${styles.beak} ${styles.outline} ${styles.wrCue}`}
           strokeWidth="1.6"
           d="M16 14 l2.4 6.2 6.2 2.4 -6.2 2.4 -2.4 6.2 -2.4 -6.2 -6.2 -2.4 6.2 -2.4z"
         />

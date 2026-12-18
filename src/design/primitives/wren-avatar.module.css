@@ -1,0 +1,224 @@
+/* src/design/primitives/wren-avatar.module.css */
+/* Illustrated Wren SVG fills, pose transforms, and smooth keyframe animations (W01-W12, W18). */
+.bird {
+  overflow: visible;
+  flex-shrink: 0;
+}
+.outline {
+  stroke: var(--g-wren-outline);
+}
+.inkFill {
+  fill: var(--ink);
+}
+.legGroup {
+  fill: none;
+}
+.legTint {
+  stroke: var(--g-wren-leg);
+}
+.tail {
+  fill: var(--g-wren-back-2);
+}
+.tailBar {
+  fill: var(--g-wren-tail-bar);
+  stroke: none;
+}
+.tailHighlight {
+  fill: none;
+  stroke: var(--g-wren-back-1);
+}
+.body {
+  fill: var(--wren-body);
+}
+.belly {
+  fill: var(--wren-belly);
+  stroke: none;
+}
+.bellySoft {
+  fill: var(--g-wren-chest-1);
+  stroke: none;
+}
+.feather {
+  fill: none;
+  stroke: var(--g-wren-feather);
+}
+.crown {
+  fill: var(--g-wren-crown-2);
+}
+.cheek {
+  fill: var(--g-wren-cheek);
+  stroke: none;
+}
+.brow {
+  fill: var(--g-wren-brow);
+  stroke: none;
+}
+.crownHighlight {
+  fill: none;
+  stroke: var(--g-wren-crown-1);
+}
+.beakTop {
+  fill: var(--g-wren-beak-top);
+}
+.beak {
+  fill: var(--wren-beak);
+}
+.eyeDark {
+  fill: var(--g-wren-eye-dark);
+  stroke: var(--g-wren-eye-ring);
+}
+.eyeLight {
+  fill: var(--white);
+  stroke: none;
+}
+.eyeWarm {
+  fill: var(--g-wren-chest-2);
+  stroke: none;
+}
+.wingDark {
+  fill: var(--g-wren-wing-dark);
+}
+.paper {
+  fill: var(--wren-wing);
+}
+.fold {
+  fill: var(--g-wren-wing-fold);
+}
+.pencilLine {
+  fill: none;
+  stroke: var(--pencil);
+}
+.wingRule {
+  fill: none;
+  stroke: var(--g-wren-wing-line);
+}
+
+.wrEye {
+  transform-origin: 46px 42px;
+}
+.wrTail {
+  transform-origin: 96px 74px;
+}
+.wrWing {
+  transform-origin: 60px 70px;
+  rotate: 0deg;
+}
+.wrTilt {
+  transform-origin: 53px 56px;
+  transform: rotate(0deg);
+}
+.wrHead {
+  transform-origin: 52px 55px;
+}
+.wrBody {
+  transform-origin: 65px 80px;
+}
+
+.bird[data-pose='listening'] .wrTilt {
+  transform: rotate(-9deg);
+}
+.bird[data-pose='thinking'] .wrTilt,
+.bird[data-pose='unsure'] .wrTilt {
+  transform: rotate(9deg);
+}
+.bird[data-pose='pointing'] .wrTilt {
+  transform: rotate(-15deg);
+}
+.bird[data-pose='glad'] .wrTilt {
+  transform: rotate(6deg);
+}
+.bird[data-pose='thinking'] .wrWing {
+  rotate: 8deg;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion='full'] .wrTilt {
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :root[data-motion='full'] .wrWing {
+    transition: rotate 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :root[data-motion='full'] .wrCue {
+    animation: wrFadeIn 180ms ease-out both;
+  }
+  :root[data-motion='full']
+    :is([data-wren-head], button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])
+    .wrEye {
+    animation: wrBlink 2.7s ease-in-out 200ms;
+  }
+  :root[data-motion='full'] :is([data-wren-head], button:is(:hover, :focus-visible) .bird) .wrHead {
+    animation: wrLook 1.8s cubic-bezier(0.45, 0, 0.55, 1) 240ms;
+  }
+  :root[data-motion='full']
+    :is([data-wren-head], button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])
+    .wrTail {
+    animation: wrFlick 700ms cubic-bezier(0.45, 0, 0.55, 1) 250ms;
+  }
+  :root[data-motion='full'] .bird:is([data-pose='pointing'], [data-pose='glad']) .wrWing {
+    animation: wrWave 820ms cubic-bezier(0.45, 0, 0.55, 1) 180ms;
+  }
+}
+
+@keyframes wrFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wrLook {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  26%,
+  58% {
+    transform: rotate(8deg) translateY(-2px);
+  }
+}
+
+@keyframes wrBlink {
+  0%,
+  10%,
+  16%,
+  86%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  13%,
+  89% {
+    transform: scaleY(0.07);
+  }
+}
+
+@keyframes wrFlick {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-14deg);
+  }
+  65% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes wrWave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-24deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+  80% {
+    transform: rotate(-5deg);
+  }
+}
