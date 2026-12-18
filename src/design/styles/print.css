@@ -15,6 +15,7 @@
      screen's tokens. */
   :root {
     --serif: var(--font);
+    --font-accent: var(--font);
     --hatch-fill: #fff;
     --hatch: repeating-linear-gradient(135deg, #000 0 1px, #fff 1px 7px);
     --primary: #000;

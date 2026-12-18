@@ -67,7 +67,8 @@
   /* Typography */
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --serif: 'Newsreader', Georgia, serif;
-  --font-head: 'Anton', Impact, sans-serif;
+  --font-accent: 'Newsreader', 'Newsreader Fallback', Georgia, serif;
+  --font-head: 'Anton', 'Anton Fallback', Impact, sans-serif;
   --font-hand: 'Hand', Georgia, serif;
   --text-body: 1.0625rem;
   --line-body: 1.5;

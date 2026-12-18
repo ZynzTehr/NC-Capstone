@@ -10,6 +10,17 @@
 }
 
 @font-face {
+  font-family: 'Anton Fallback';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Arial'), local('Liberation Sans'), local('DejaVu Sans'), local('Roboto');
+  size-adjust: 69.5%;
+  ascent-override: 169%;
+  descent-override: 46.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
   font-family: 'Newsreader';
   font-style: normal;
   font-weight: 400 600;
@@ -23,6 +34,19 @@
   font-weight: 400 600;
   font-display: fallback;
   src: url('/guide/newsreader-italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Newsreader Fallback';
+  font-style: italic;
+  font-weight: 400 600;
+  src:
+    local('Times New Roman Italic'), local('Liberation Serif Italic'), local('Georgia Italic'),
+    local('DejaVu Serif Italic');
+  size-adjust: 94%;
+  ascent-override: 78.2%;
+  descent-override: 28.2%;
+  line-gap-override: 0%;
 }
 
 @font-face {
