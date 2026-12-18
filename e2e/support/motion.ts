@@ -85,16 +85,32 @@ export async function stubDevice(page: Page, device: Device): Promise<void> {
       Object.defineProperty(navigator, name, { get: () => value, configurable: true })
     }
     const real = window.requestAnimationFrame.bind(window)
-    let seen = -1
+    const realCancel = window.cancelAnimationFrame.bind(window)
     let fake = 0
-    window.requestAnimationFrame = (callback) =>
-      real((time) => {
-        if (time !== seen) {
-          seen = time
-          fake += stub.frameGapMs
-        }
-        callback(fake)
-      })
+    let nextId = 1
+    let scheduled = 0
+    const pending = new Map<number, FrameRequestCallback>()
+    const flush = (): void => {
+      scheduled = 0
+      fake += stub.frameGapMs
+      const batch = [...pending.values()]
+      pending.clear()
+      for (const callback of batch) callback(fake)
+    }
+    window.requestAnimationFrame = (callback) => {
+      const id = nextId
+      nextId += 1
+      pending.set(id, callback)
+      if (scheduled === 0) scheduled = real(flush)
+      return id
+    }
+    window.cancelAnimationFrame = (id) => {
+      pending.delete(id)
+      if (pending.size === 0 && scheduled !== 0) {
+        realCancel(scheduled)
+        scheduled = 0
+      }
+    }
   }, device)
 }
 

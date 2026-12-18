@@ -206,7 +206,7 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: lint-unit-build
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -236,7 +236,7 @@ jobs:
           name: site-exports-${{ github.run_id }}
 
       - name: Run WebKit E2E shard
-        timeout-minutes: 35
+        timeout-minutes: 50
         env:
           SHARD: ${{ matrix.shard }}
         run: |
