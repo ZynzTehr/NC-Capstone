@@ -10,7 +10,7 @@ Starting an example never replaces real work silently. Label examples throughout
 
 ## Coverage of the existing shell
 
-Keep the closed [screen list](../../src/ui/shell/screen-ids.ts), navigation contracts, About, external-link confirmation, example badge, source dates, accessibility and failure states. Grouping several views into a composition must preserve their entry points, return paths and audit coverage.
+Keep the closed [screen list](../../src/app/screens.ts), navigation contracts, About, external-link confirmation, example badge, source dates, accessibility and failure states. Grouping several views into a composition must preserve their entry points, return paths and audit coverage.
 
 | Existing IDs | Visible task and exit |
 | --- | --- |
@@ -39,7 +39,7 @@ Also test the error screen, empty session, About, stale and withdrawn informatio
 
 ### One set of money rules
 
-Use [domain](../../src/packages/domain) and its existing commands as the sole authority. Extend typed commands and pure projections with tests first. No second ledger in components, animation, Wren, screen copy, return or print. Compare both forecasts from one immutable snapshot. Preserve the Dana and Renee cases in the [PRD](../product/PRD.md), including Dana’s $7 day 11 gap and Renee’s $10 day 12 gap, then $5 day 14 after a confirmed $15 change. Inspect the PRD before editing code. Escalate actual conflicts with those oracles instead of rewriting expectations.
+Use [domain](../../src/domain) and its existing commands as the sole authority. Extend typed commands and pure projections with tests first. No second ledger in components, animation, Wren, screen copy, return or print. Compare both forecasts from one immutable snapshot. Preserve the Dana and Renee cases in the [PRD](../product/PRD.md), including Dana’s $7 day 11 gap and Renee’s $10 day 12 gap, then $5 day 14 after a confirmed $15 change. Inspect the PRD before editing code. Escalate actual conflicts with those oracles instead of rewriting expectations.
 
 | Feature | Behavior to prove |
 | --- | --- |

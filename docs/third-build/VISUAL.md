@@ -30,7 +30,7 @@ Use [book.css](reference/source/book.css.txt) for measured composition, [book.js
 
 ## Motion has a job
 
-Use [the existing motion levels](../../src/ui/motion/motion-level.ts). The archived timings are references. All transitions are interruptible. A rapid Back, confirmation, resize, losing focus or changing motion level must leave the correct final screen with no duplicate focusable tree.
+Use [the existing motion levels](../../src/design/primitives/motion/motion-level.ts). The archived timings are references. All transitions are interruptible. A rapid Back, confirmation, resize, losing focus or changing motion level must leave the correct final screen with no duplicate focusable tree.
 
 | Moment | Full | Light or Still |
 | --- | --- | --- |
@@ -56,6 +56,6 @@ Limit any reference canvas cue to the active scene, at most 1.5 device pixel rat
 
 ## Paper and return
 
-Use [sheets.js](reference/source/sheets.js.txt) as the visual example and [the app’s sheets](../../src/packages/sheets) as the data source. The reference composes a 178×246mm working area, roughly 15mm print margins, 10.5pt body text and a 74mm code area. Test actual Letter and A4 content boxes. Keep time, date and payment labels readable in black and white. Preserve dates and critical facts in long plans. A weekly summary plus final day can accompany detailed rows beyond 21 days.
+Use [sheets.js](reference/source/sheets.js.txt) as the visual example and [the app’s sheets](../../src/sheets) as the data source. The reference composes a 178×246mm working area, roughly 15mm print margins, 10.5pt body text and a 74mm code area. Test actual Letter and A4 content boxes. Keep time, date and payment labels readable in black and white. Preserve dates and critical facts in long plans. A weekly summary plus final day can accompany detailed rows beyond 21 days.
 
 Measure the rendered, selected contents with fonts ready. Group headings with their first rows. Break only between units. Reserve the full code, clear margin and instructions before deciding how many notes lines fit. Start near 29 CSS px per writing line. If the code needs the next page, use the remaining space on each page. Never create a page just for empty lines or shrink a code to squeeze it in. With no code, reclaim the whole width. Test sparse and dense sheets, long labels, unknowns, return words and optional sections, printing twice, scanner readability and canceled print. No fixed promise of one page or a fixed note count.
