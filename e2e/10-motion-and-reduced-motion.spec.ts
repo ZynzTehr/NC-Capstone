@@ -750,6 +750,30 @@ test.describe('motion', () => {
       // Frames 40 ms apart: a median over 22 ms, so Light, after a second run 2 s after the first.
       await stubDevice(page, { ...FAST_DEVICE, frameGapMs: 40 })
       await page.addInitScript(() => {
+        // Hold the probe's 2 s retry until Dana's picture is on screen so slow CI load cannot beat the assertion.
+        let released = false
+        let held: (() => void) | null = null
+        let heldId = 0
+        const realSetTimeout = window.setTimeout.bind(window)
+        const realClearTimeout = window.clearTimeout.bind(window)
+        Reflect.set(window, 'setTimeout', (handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+          if (timeout === 2000 && typeof handler === 'function' && !released) {
+            heldId = realSetTimeout(() => undefined, 60_000)
+            held = () => handler(...args)
+            return heldId
+          }
+          return realSetTimeout(handler, timeout, ...args)
+        })
+        Reflect.set(window, 'clearTimeout', (id?: number) => {
+          if (id !== undefined && id === heldId) held = null
+          realClearTimeout(id)
+        })
+        Reflect.set(window, '__releaseSecondProbe', () => {
+          released = true
+          const fn = held
+          held = null
+          if (fn !== null) realSetTimeout(fn, 0)
+        })
         const changes: { level: string | undefined; unfinished: number; picture: boolean }[] = []
         Reflect.set(window, 'levelChanges', changes)
         new MutationObserver(() => {
@@ -764,6 +788,10 @@ test.describe('motion', () => {
       await motion_loadDana(page)
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
       expect(await animationCount(page), 'the picture at Full has its animations').toBeGreaterThan(0)
+      await page.evaluate(() => {
+        const release: unknown = Reflect.get(window, '__releaseSecondProbe')
+        if (typeof release === 'function') release()
+      })
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'light', { timeout: 15_000 })
       const changes = await page.evaluate(() => Reflect.get(window, 'levelChanges'))
       expect(changes).toEqual([

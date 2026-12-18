@@ -33,6 +33,9 @@ export default defineConfig({
             '--use-fake-device-for-media-stream',
             '--use-fake-ui-for-media-stream',
             ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []),
+            // Linux Chromium marks Blink's WebBluetooth feature experimental (stable on macOS/Win/Android/CrOS),
+            // causing "Unrecognized feature: 'bluetooth'" console warnings for Permissions-Policy: bluetooth=().
+            ...(process.platform === 'linux' ? ['--enable-blink-features=WebBluetooth'] : []),
           ],
         },
       },

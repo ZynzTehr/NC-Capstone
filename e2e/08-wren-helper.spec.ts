@@ -7,17 +7,7 @@ import { chipsOf, ENTRIES, entryById, suggestedFor } from '../src/features/wren/
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { seeds } from './seeds.ts'
-import {
-  breakScreen,
-  ENTER_HEADING,
-  expectPicture,
-  heading,
-  openAt,
-  START_HEADING,
-  z0,
-  z1,
-  z4,
-} from './support/a11y-states.ts'
+import { breakScreen, ENTER_HEADING, heading, openAt, START_HEADING, z0, z1, z4 } from './support/a11y-states.ts'
 import { aboutButton, aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
 import { entryCounter } from './support/entry-count.ts'
 import { pressTab, stopOf, tabTo } from './support/keyboard.ts'
@@ -1132,7 +1122,7 @@ test.describe('wren', () => {
       await openWren(page)
       await askWren(page, 'red circle')
       await panel(page).getByRole('button', { name: 'Take me to Will my money last? and show me', exact: true }).click()
-      await expectPicture(page)
+      await expect(page.getByText(/Money on hand/)).toBeVisible()
       await expect(panel(page)).toBeVisible()
       await expect(wrenHeading(page)).toBeFocused()
       await expect(log(page)).toContainText('The red circle marks the first short day.')
@@ -1225,8 +1215,9 @@ test.describe('wren', () => {
       a11y.notApplicable('AX5 reads the log while Wren thinks; DK1 to DK4 check the panel')
       await openStart(page)
       await pinMotion(page, 'full')
-      await page.clock.install({ time: new Date(`${wren_DAY_1}T12:00:00`) })
       await openWren(page)
+      await page.clock.install({ time: new Date(`${wren_DAY_1}T12:01:00`) })
+      await page.clock.pauseAt(new Date(`${wren_DAY_1}T12:02:00`))
       await askWren(page, 'what is day 1')
       const line = log(page).getByText('Wren is looking', { exact: true })
       // While Wren looks: the line is in the log that is read out, the drawing is thinking, and the answer is not there yet.
