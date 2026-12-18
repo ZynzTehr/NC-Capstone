@@ -268,7 +268,7 @@ test.describe('enter-balances', () => {
     await enterBalances_amount(page, 'Money on my release card').fill('140')
     await enterBalances_choose(page, "I don't know")
     await submitEnter(page)
-    await expect(page.locator('main h1')).toHaveText('Up to $40')
+    await expect(page.locator('main h1')).toHaveText('$40')
     await expect(page.locator('main')).toContainText('does not include: card money, access not confirmed')
     const dlg = await openTodayBreakdown(page)
     await expect(dlg).toContainText('Left out until usable')
@@ -2971,9 +2971,9 @@ test.describe('money-calendar', () => {
 
   test('CB6 session Y: partial figure names unconfirmed card and stays within 14-day plan', async ({ page, a11y }) => {
     await moneyCalendar_typeUnknownCard(page, [FOOD6])
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Up to $100')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('$100')
     await expect(page.locator('main')).toContainText(moneyCalendar_CARD_LINE)
-    await expect(moneyCalendar_ticket(page)).toContainText('Up to $16 left on Dec 14')
+    await expect(moneyCalendar_ticket(page)).toContainText('$16 left on Dec 14')
     await openDailyPlan(page, 'calendar')
     await expect(calendarDayButtons(page)).toHaveCount(14)
     await a11y.check('picture/partial')
@@ -2984,7 +2984,7 @@ test.describe('money-calendar', () => {
     a11y,
   }) => {
     await moneyCalendar_typeUnknownCard(page, [])
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Up to $100')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('$100')
     await expect(moneyCalendar_ticket(page)).toContainText(
       'No costs listed yet. Add a cost to see when money runs short.',
     )
@@ -4047,7 +4047,7 @@ test.describe('how-long', () => {
   test('EU14 partial with no cost listed: note, line, then no-costs sentence', async ({ page, a11y }) => {
     await howLong_typeUnknownCard(page, [])
     const main = page.locator('main')
-    await expect(main.locator('h1')).toHaveText('Up to $100')
+    await expect(main.locator('h1')).toHaveText('$100')
     await expect(main).toContainText(howLong_CARD_LINE)
     await expect(main.locator('aside')).toContainText('No costs listed yet. Add a cost to see when money runs short.')
     const said = await main.innerText()
@@ -4068,7 +4068,7 @@ test.describe('how-long', () => {
     await howLong_typeUnknownCard(page, [
       { label: 'Food', amount: '6', when: 'Every day', first: howLong_DAY_1, permitted: 'Cash only' },
     ])
-    await expect(page.locator('main aside')).toContainText('Up to $16 left on Dec 14')
+    await expect(page.locator('main aside')).toContainText('$16 left on Dec 14')
     await openDailyPlan(page, 'list')
     const allDays = await collectAllListDays(page)
     expect(allDays.at(-1)).toContain('Mon, Dec 14')
@@ -5309,11 +5309,11 @@ const HEADLINES: Record<Exclude<Person, 'John' | 'Renee'>, Headline> = {
     endWithoutPay: '$25 short',
   },
   Gus: {
-    usable: 'Up to $60',
+    usable: '$60',
     ticketDate: 'Dec 13',
     ticketHead: '$5 short',
     endDay: 'Mon Dec 14',
-    endWithoutPay: 'At least $10 short',
+    endWithoutPay: '$10 short',
   },
 }
 
@@ -5553,7 +5553,7 @@ test.describe('example-people', () => {
   }) => {
     await examplePeople_load(page, 'Gus')
     const main = page.locator('main')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Up to $60')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('$60')
     await expect(main).toContainText('does not include: card money, access not confirmed')
     await expect(main).toContainText(
       'does not include: card money, access not confirmed; Phone, amount not known; Calling card, no date',
@@ -6501,19 +6501,19 @@ test.describe('update-from-today', () => {
     await expect(radios(page, 'Card access').getByRole('radio', { checked: true })).toHaveCount(0)
     await a11y.check('update/partial')
     await pressUpdate(page)
-    await expect(page.locator('main h1')).toHaveText('Up to $32')
+    await expect(page.locator('main h1')).toHaveText('$32')
     await expect(page.locator('main')).toContainText('does not include: card money, access not confirmed')
     await expect(page.locator('main aside')).toContainText('Dec 11 · Without new pay')
     await expect(page.locator('main aside')).toContainText('$8 short')
     await updateFromToday_expectDays(page, 7, [
-      'Up to $32 left',
-      'Up to $22 left',
-      'Up to $12 left',
-      'Up to $2 left',
-      'At least $8 short',
-      'At least $18 short',
-      'At least $28 short',
-      'At least $38 short',
+      '$32 left',
+      '$22 left',
+      '$12 left',
+      '$2 left',
+      '$8 short',
+      '$18 short',
+      '$28 short',
+      '$38 short',
     ])
     const dlg = await openTodayBreakdown(page)
     await expect(dlg).toContainText('Left out until usable')

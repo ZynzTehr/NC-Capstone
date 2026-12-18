@@ -387,6 +387,7 @@ export function Money(): ReactElement | null {
               previous,
             })
           }
+          return done.ok
         }}
       />
     </div>

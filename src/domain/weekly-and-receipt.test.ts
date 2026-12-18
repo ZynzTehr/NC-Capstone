@@ -148,4 +148,76 @@ describe('pay receipt reconciliation and exact undo', () => {
     expect(incomesOf(repeatFull.session)[0]?.expectedOn).toEqual({ kind: 'known', date: '2026-12-23' })
     expect(incomesOf(repeatFull.session)[0]?.usableOn).toEqual({ kind: 'known', date: '2026-12-25' })
   })
+
+  test('rejects adding received money into a pocket with an unknown or notEntered balance (Invariant #1)', () => {
+    const unknownCash = {
+      ...paydayExampleSession,
+      snapshot: { ...paydayExampleSession.snapshot!, cash: { kind: 'unknown' as const } },
+    }
+    const cashFail = applyPayReceipt(unknownCash, {
+      incomeIndex: 0,
+      receivedCents: 4000,
+      pocket: 'cash',
+      alreadyIncluded: false,
+      keepRemaining: true,
+    })
+    expect(cashFail.ok).toBe(false)
+    if (!cashFail.ok) expect(cashFail.rejection).toEqual({ kind: 'amountInvalid', field: 'cash' })
+
+    const unknownChecking = {
+      ...paydayExampleSession,
+      snapshot: {
+        ...paydayExampleSession.snapshot!,
+        bank: { checking: { amount: { kind: 'unknown' as const }, counted: true } },
+      },
+    }
+    const bankFail = applyPayReceipt(unknownChecking, {
+      incomeIndex: 0,
+      receivedCents: 4000,
+      pocket: 'checking',
+      alreadyIncluded: false,
+      keepRemaining: true,
+    })
+    expect(bankFail.ok).toBe(false)
+    if (!bankFail.ok) expect(bankFail.rejection).toEqual({ kind: 'amountInvalid', field: 'bank' })
+
+    // Already included leaves unknown balances untouched and still succeeds.
+    const includedOk = applyPayReceipt(unknownCash, {
+      incomeIndex: 0,
+      receivedCents: 4000,
+      pocket: 'cash',
+      alreadyIncluded: true,
+      keepRemaining: true,
+    })
+    expect(includedOk.ok).toBe(true)
+    if (includedOk.ok) expect(includedOk.session.snapshot?.cash).toEqual({ kind: 'unknown' })
+  })
+
+  test('partial receipt on repeating income keeps future occurrences at full original amount and tracks remainder once', () => {
+    const repeatingSession = {
+      ...paydayExampleSession,
+      income: { ...paydayExampleSession.income!, repeats: 'weekly' as const },
+    }
+    const partial = applyPayReceipt(repeatingSession, {
+      incomeIndex: 0,
+      receivedCents: 4000,
+      pocket: 'checking',
+      alreadyIncluded: false,
+      keepRemaining: true,
+      remainingUsableOn: '2026-12-19',
+    })
+    expect(partial.ok).toBe(true)
+    if (!partial.ok) return
+    const nextIncomes = incomesOf(partial.session)
+    expect(nextIncomes).toHaveLength(2)
+    // One-time remainder for this occurrence: $80 usable Dec 19, no repeats.
+    expect(nextIncomes[0]?.amount).toEqual({ kind: 'known', cents: 8000 })
+    expect(nextIncomes[0]?.usableOn).toEqual({ kind: 'known', date: '2026-12-19' })
+    expect(nextIncomes[0]?.repeats).toBeUndefined()
+    // Advanced repeating series keeps its original $120 amount on Dec 23 / Dec 25.
+    expect(nextIncomes[1]?.amount).toEqual({ kind: 'known', cents: 12000 })
+    expect(nextIncomes[1]?.repeats).toBe('weekly')
+    expect(nextIncomes[1]?.expectedOn).toEqual({ kind: 'known', date: '2026-12-23' })
+    expect(nextIncomes[1]?.usableOn).toEqual({ kind: 'known', date: '2026-12-25' })
+  })
 })

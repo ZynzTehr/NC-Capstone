@@ -4,7 +4,7 @@
 // Exact undo restores the prior immutable Session snapshot.
 import { addDays, isLocalDate } from './dates'
 import { incomesOf } from './income'
-import { MAX_CENTS } from './types'
+import { MAX_CENTS, MAX_INCOMES } from './types'
 import type {
   BankFunds,
   Cents,
@@ -56,14 +56,18 @@ function advanceDate(date: LocalDate, repeats: PayRepeat): LocalDate {
 
 function addMoneyToPocket(snapshot: MoneySnapshot, pocket: ReceiptPocket, cents: Cents): MoneySnapshot | null {
   if (pocket === 'cash') {
-    const current = snapshot.cash.kind === 'known' ? snapshot.cash.cents : 0
-    const next = current + cents
+    if (snapshot.cash.kind !== 'known') return null
+    const next = snapshot.cash.cents + cents
     if (next > MAX_CENTS) return null
     return { ...snapshot, cash: { kind: 'known', cents: next } }
   }
   const existingBank: BankFunds = snapshot.bank === undefined ? {} : { ...snapshot.bank }
   const account = existingBank[pocket]
-  const current = account !== undefined && account.amount.kind === 'known' ? account.amount.cents : 0
+  let current = 0
+  if (account !== undefined) {
+    if (account.amount.kind !== 'known') return null
+    current = account.amount.cents
+  }
   const next = current + cents
   if (next > MAX_CENTS) return null
   existingBank[pocket] = { amount: { kind: 'known', cents: next }, counted: account?.counted ?? true }
@@ -104,7 +108,11 @@ export function applyPayReceipt(session: Session, input: PayReceiptInput): PayRe
   if (!input.alreadyIncluded) {
     const bumped = addMoneyToPocket(session.snapshot, input.pocket, input.receivedCents)
     if (bumped === null) {
-      return { ok: false, session, rejection: { kind: 'amountInvalid', field: 'amount' } }
+      return {
+        ok: false,
+        session,
+        rejection: { kind: 'amountInvalid', field: input.pocket === 'cash' ? 'cash' : 'bank' },
+      }
     }
     nextSnapshot = bumped
   }
@@ -122,10 +130,34 @@ export function applyPayReceipt(session: Session, input: PayReceiptInput): PayRe
       input.remainingUsableOn !== undefined && input.remainingUsableOn !== null
         ? ({ kind: 'known', date: input.remainingUsableOn } as const)
         : target.usableOn
-    nextIncomes[input.incomeIndex] = {
-      ...target,
-      amount: { kind: 'known', cents: remainingCents },
-      usableOn: nextUsable,
+    if (repeats === 'once') {
+      nextIncomes[input.incomeIndex] = {
+        ...target,
+        amount: { kind: 'known', cents: remainingCents },
+        usableOn: nextUsable,
+      }
+    } else {
+      if (nextIncomes.length >= MAX_INCOMES) {
+        return { ok: false, session, rejection: { kind: 'tooManyIncomes' } }
+      }
+      // Advance the repeating series at its full original amount and track this occurrence's remainder as a one-time entry.
+      nextIncomes[input.incomeIndex] = {
+        ...target,
+        expectedOn:
+          target.expectedOn.kind === 'known'
+            ? { kind: 'known', date: advanceDate(target.expectedOn.date, repeats) }
+            : target.expectedOn,
+        usableOn:
+          target.usableOn.kind === 'known'
+            ? { kind: 'known', date: advanceDate(target.usableOn.date, repeats) }
+            : target.usableOn,
+      }
+      const { repeats: _seriesRepeat, ...oneTimeBase } = target
+      nextIncomes.splice(input.incomeIndex, 0, {
+        ...oneTimeBase,
+        amount: { kind: 'known', cents: remainingCents },
+        usableOn: nextUsable,
+      })
     }
   } else if (repeats !== 'once') {
     // Advance repeating series by one period so later repeats are preserved rather than cancelled.

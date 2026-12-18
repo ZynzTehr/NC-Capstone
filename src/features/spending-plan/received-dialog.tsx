@@ -15,7 +15,7 @@ export function ReceivedDialogBody(props: {
   plan: SpendingPlanData
   payContextLine: string | null
   onDirtyChange: (dirty: boolean) => void
-  onRecordReceipt: (input: PayReceiptInput) => void
+  onRecordReceipt: (input: PayReceiptInput) => boolean
   onClose: () => void
 }): ReactElement {
   const { session, plan, payContextLine, onDirtyChange, onRecordReceipt, onClose } = props
@@ -184,7 +184,18 @@ export function ReceivedDialogBody(props: {
               setReceiptError('Choose whether this money is already in your balance.')
               return
             }
-            onRecordReceipt({
+            const pocketMissingBalance =
+              !alreadyIncluded &&
+              (receiptPocket === 'cash'
+                ? snap?.cash.kind !== 'known'
+                : snap?.bank?.[receiptPocket] !== undefined && snap.bank[receiptPocket]?.amount.kind !== 'known')
+            if (pocketMissingBalance) {
+              setReceiptError(
+                'Enter your current balance for this pocket first, or choose “Yes, it’s already included.”',
+              )
+              return
+            }
+            const applied = onRecordReceipt({
               incomeIndex: plan.upcomingPay?.index ?? 0,
               receivedCents: receiptCents,
               pocket: receiptPocket,
@@ -192,6 +203,10 @@ export function ReceivedDialogBody(props: {
               keepRemaining,
               remainingUsableOn: keepRemaining ? remainingDate : null,
             })
+            if (!applied) {
+              setReceiptError('Could not update this balance. Check your entered balances and try again.')
+              return
+            }
             onClose()
           }}
         >

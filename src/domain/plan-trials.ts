@@ -114,11 +114,17 @@ export function tryPayDelay(session: Session, delayDays: number): PayDelayResult
   if (base === null || !base.hasCountedPay || base.input.pay === undefined || base.input.pay.length === 0) {
     return { ok: false, reason: 'Add a future cash or direct deposit payment to try a delay.' }
   }
-  const firstPay = base.input.pay[0]
-  if (firstPay === undefined) return { ok: false, reason: 'No counted pay to delay.' }
+  let targetIndex = -1
+  for (let i = 0; i < base.input.pay.length; i += 1) {
+    const entry = base.input.pay[i]
+    if (entry === undefined || entry.on <= base.asOf || entry.on > base.planEndDate) continue
+    if (targetIndex === -1 || entry.on < base.input.pay[targetIndex]!.on) targetIndex = i
+  }
+  const firstPay = targetIndex === -1 ? undefined : base.input.pay[targetIndex]
+  if (firstPay === undefined) return { ok: false, reason: 'No counted pay inside this plan to delay.' }
   const originalDate = firstPay.on
   const delayedDate = addDays(originalDate, delayDays)
-  const shiftedPay = base.input.pay.map((entry, idx) => (idx === 0 ? { ...entry, on: delayedDate } : entry))
+  const shiftedPay = base.input.pay.map((entry, idx) => (idx === targetIndex ? { ...entry, on: delayedDate } : entry))
   const delayedForecast = forecast({ ...base.input, pay: shiftedPay })
 
   const focusDate = delayedForecast.firstShortDay?.date ?? originalDate

@@ -49,7 +49,7 @@ export function MoneyDialog(props: {
   onNavigate: (to: ScreenId, subject?: Partial<Subject>) => void
   onAddPurchase: (cents: number, method: 'either' | 'cash' | 'card' | 'bank') => void
   onUpdateBills: (changes: readonly BillStatusUpdate[]) => void
-  onRecordReceipt: (input: PayReceiptInput) => void
+  onRecordReceipt: (input: PayReceiptInput) => boolean
 }): ReactElement {
   const {
     kind,

@@ -3,7 +3,7 @@
 import { weekdayOf } from './dates'
 import { formatAmount } from './format-amount'
 import { formatMoney } from './format-money'
-import type { Cents, CostId, IncomeSource, LocalDate, PayMethod, Projected } from './types'
+import type { Cents, CostId, IncomeSource, LocalDate, Missing, PayMethod, Projected } from './types'
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
@@ -55,10 +55,21 @@ export function dollarsOf(cents: Cents): string {
   return cents < 0 ? `−${formatAmount({ kind: 'known', cents: -cents })}` : formatAmount({ kind: 'known', cents })
 }
 
-/** Signed human-readable balance label matching the guide ("$66 left", "$11 short", "no figure yet"). */
+const STARTING_MONEY_MISSING = new Set<Missing['reason']>([
+  'cashAmountMissing',
+  'cardAmountMissing',
+  'cardAccessUnavailable',
+  'cardAccessUnconfirmed',
+  'bankAmountMissing',
+])
+
+/** Signed human-readable balance label matching the guide ("$66 left", "$11 short", "no figure yet").
+ *  Uses "Up to" / "At least" only when all omitted items are outflows/costs (never when starting money is omitted). */
 export function balancePhrase(value: Projected, labelOf: (id: CostId) => string): string {
   if (value.kind === 'complete' || value.kind === 'partial') {
-    const prefix = value.kind === 'partial' ? (value.cents < 0 ? 'At least ' : 'Up to ') : ''
+    const outflowOnly =
+      value.kind === 'partial' && value.missing.every((item) => !STARTING_MONEY_MISSING.has(item.reason))
+    const prefix = outflowOnly ? (value.cents < 0 ? 'At least ' : 'Up to ') : ''
     if (value.cents < 0) return `${prefix}${dollarsOf(-value.cents)} short`
     return `${prefix}${dollarsOf(value.cents)} left`
   }

@@ -1,8 +1,8 @@
 // src/domain/spending-plan.ts
 // Pure dual-forecast (Without pay vs With pay) and day receipt projections built strictly over domain primitives.
 // Never mutates the session. Dollars are formatted only through domain formatters.
-import { calendarDays, payReachDates, type CalendarDay } from './calendar-days'
-import { forecast } from './forecast'
+import { calendarDays, payReachDates } from './calendar-days'
+import { forecast, stepLedgers, type DayFlow } from './forecast'
 import { countsInFigures, incomesOf, livePay, payments, sourceOf } from './income'
 import { incomeSourceLabel, payMethodLabel } from './plan-format'
 import { planWindow } from './plan-window'
@@ -108,12 +108,12 @@ export type SpendingPlanData = {
   labelOf: (costId: CostId) => string
 }
 
-/** Costs that apply on a specific calendar date from the single domain engine (`calendarDays`). */
-function costsFromDay(session: Session, day: CalendarDay | undefined): CostOccurrence[] {
-  if (day === undefined) return []
+/** Costs that apply on a specific calendar date from the single domain engine (`stepLedgers`), even when starting money is unknown. */
+function costsFromFlow(session: Session, flow: DayFlow | undefined): CostOccurrence[] {
+  if (flow === undefined) return []
   const byId = new Map(session.costs.map((cost) => [cost.id, cost]))
   const out: CostOccurrence[] = []
-  for (const debit of day.debits) {
+  for (const debit of flow.costs) {
     const cost = byId.get(debit.costId)
     out.push({
       costId: debit.costId,
@@ -122,7 +122,7 @@ function costsFromDay(session: Session, day: CalendarDay | undefined): CostOccur
       kind: cost?.kind ?? 'everyday',
     })
   }
-  for (const fee of day.fees) {
+  for (const fee of flow.fees) {
     out.push({
       costId: fee.withdrawalId,
       label: 'ATM withdrawal fee',
@@ -135,9 +135,9 @@ function costsFromDay(session: Session, day: CalendarDay | undefined): CostOccur
 
 /** Costs that apply on a specific calendar date (respecting paid marks, carried items, and confirmed hardship terms). */
 export function costsOnDate(session: Session, input: ForecastInput, date: LocalDate): CostOccurrence[] {
-  const days = calendarDays({ ...input, pay: undefined }, 'plan')
-  const day = days?.find((entry) => entry.date === date)
-  return costsFromDay(session, day)
+  const run = stepLedgers({ ...input, pay: undefined }, input.window.lengthDays)
+  const index = run.days.findIndex((entry) => entry.date === date)
+  return costsFromFlow(session, index >= 0 ? run.flows[index] : undefined)
 }
 
 export function startBalanceOfDay(result: ForecastResult, dayIndex: number): Cents | null {
@@ -276,7 +276,7 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
   let input = baseInput
   if (session.planLengthUnsure) {
     const cal = calendarDays(baseInput, 'firstShort', null, payReachDates(baseInput, incomesOf(session)))
-    const count = cal?.length ?? baseInput.window.lengthDays
+    const count = cal?.at(-1)?.day ?? baseInput.window.lengthDays
     if (count > baseInput.window.lengthDays) {
       input = { ...baseInput, window: { start: baseInput.window.start, lengthDays: count } }
     }
@@ -290,18 +290,18 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
   const hasCountedPay = activeLivePay.length > 0
   const totalCountedPayCents = activeLivePay.reduce((sum, entry) => sum + entry.cents, 0)
   const labelOf = (costId: CostId): string => session.costs.find((cost) => cost.id === costId)?.label ?? costId
-  const calDays = calendarDays({ ...input, pay: undefined }, 'plan')
-  const calByDate = new Map((calDays ?? []).map((day) => [day.date, day]))
+  const planRun = stepLedgers({ ...input, pay: undefined }, input.window.lengthDays)
+  const flowByDate = new Map(planRun.days.map((day, idx) => [day.date, planRun.flows[idx]]))
   const todayDay = withoutPay.days[0]
   const todayAfter = todayDay?.combined ?? withoutPay.usableTotal
-  const todayCosts = costsFromDay(session, calByDate.get(asOf))
+  const todayCosts = costsFromFlow(session, flowByDate.get(asOf))
 
   const costsByDate = new Map<LocalDate, CostOccurrence[]>()
   const costTagByDate = new Map<LocalDate, string>()
   let totalCostsCents: Cents = 0
   for (const day of withoutPay.days) {
-    const calDay = calByDate.get(day.date)
-    const items = costsFromDay(session, calDay)
+    const flow = flowByDate.get(day.date)
+    const items = costsFromFlow(session, flow)
     costsByDate.set(day.date, items)
     for (const item of items) {
       if (item.cents !== null) totalCostsCents += item.cents
@@ -310,7 +310,7 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
       const cost = session.costs.find((c) => c.id === item.costId)
       return cost !== undefined && cost.schedule.kind !== 'daily'
     })
-    const tag = buildCostTag(nonDaily, (calDay?.fees.length ?? 0) > 0)
+    const tag = buildCostTag(nonDaily, (flow?.fees.length ?? 0) > 0)
     if (tag !== null) costTagByDate.set(day.date, tag)
   }
 
@@ -322,7 +322,7 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
     const shortDateVal = withoutPay.firstShortDay.date
     const index = withoutPay.days.findIndex((day) => day.date === shortDateVal)
     const startCents = index >= 0 ? startBalanceOfDay(withoutPay, index) : null
-    const items = costsFromDay(session, calByDate.get(shortDateVal))
+    const items = costsFromFlow(session, flowByDate.get(shortDateVal))
     const knownNeed = items.reduce((sum, item) => sum + (item.cents ?? 0), 0)
     const shortCombined = index >= 0 ? withoutPay.days[index]?.combined : undefined
     const withPayMatch = hasCountedPay ? (withPay.days[index]?.combined ?? null) : null
@@ -341,7 +341,7 @@ export function buildSpendingPlan(session: Session): SpendingPlanData | null {
 
   const upcomingBills: UpcomingBill[] = []
   for (const day of withoutPay.days) {
-    const onThisDay = costsFromDay(session, calByDate.get(day.date)).filter((item) => {
+    const onThisDay = costsFromFlow(session, flowByDate.get(day.date)).filter((item) => {
       const cost = session.costs.find((c) => c.id === item.costId)
       return cost !== undefined && cost.schedule.kind !== 'daily'
     })
