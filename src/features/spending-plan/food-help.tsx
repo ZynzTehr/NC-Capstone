@@ -13,7 +13,6 @@ import {
   type OfficialLink,
 } from '../../content/index'
 import {
-  foodComesFirst,
   foodHelpHint,
   forecast,
   formatAmount,
@@ -132,13 +131,6 @@ function useFoodHint(): { hint: FoodHelpHint | null; view: CalfreshLimitsView } 
   if (view.kind === 'current') gate = { kind: 'current', limits: view.limits }
   if (view.kind === 'stale') gate = { kind: 'stale' }
   return { hint: foodHelpHint(session, gate), view }
-}
-
-/** Whether the picture draws "Food help you can ask for" first among its sections (ticket 57, stage 4, rows FH1 to FH4). The
- *  money picture places the section by this and by nothing else; the section's words, its links and every figure are the same
- *  wherever it sits. */
-export function useFoodFirst(): boolean {
-  return foodComesFirst(useFoodHint().hint)
 }
 
 /** The parts of the hint, in order. Absent when no part shows. */

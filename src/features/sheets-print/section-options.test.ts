@@ -5,10 +5,10 @@ import {
   danaExampleSession,
   emptySession,
   johnExampleSession,
-  reneeConfirmedSession,
   type ActionRecord,
   type Session,
 } from '../../domain'
+import { reneeConfirmedSession } from '../../domain/fixtures'
 import {
   SECTION_OPTIONS,
   START_SECTIONS,

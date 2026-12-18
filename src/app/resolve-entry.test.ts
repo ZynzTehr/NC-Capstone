@@ -141,6 +141,100 @@ describe('the closed screen list', () => {
     expect(screens.bank?.canShow({ subject: emptySubject, session: emptySession })).toBe(true)
     expect(screens.bank?.title).toBe('Do I want a bank account?')
   })
+
+  test('MS1, C17, C18, RS13 emptySubject shape and food/credit screen guards', () => {
+    expect(emptySubject).toEqual({
+      place: null,
+      costId: null,
+      sheet: null,
+      day: null,
+      editCost: null,
+      credit: null,
+    })
+    expect(screens.food?.canShow({ subject: { ...emptySubject, place: null }, session: emptySession })).toBe(false)
+    expect(screens.food?.canShow({ subject: { ...emptySubject, place: 'nope' }, session: emptySession })).toBe(false)
+    expect(screens.food?.canShow({ subject: { ...emptySubject, place: 'california' }, session: emptySession })).toBe(
+      true,
+    )
+    expect(
+      screens.food?.canShow({ subject: { ...emptySubject, place: 'somewhere-else' }, session: emptySession }),
+    ).toBe(true)
+
+    expect(
+      screens['credit-route']?.canShow({ subject: { ...emptySubject, credit: null }, session: emptySession }),
+    ).toBe(false)
+    expect(
+      screens['credit-route']?.canShow({
+        subject: { ...emptySubject, credit: { route: 'credit-nowhere', step: 1 } },
+        session: emptySession,
+      }),
+    ).toBe(false)
+    expect(
+      screens['credit-route']?.canShow({
+        subject: { ...emptySubject, credit: { route: 'credit-reader', step: 1 } },
+        session: emptySession,
+      }),
+    ).toBe(false)
+    expect(
+      screens['credit-route']?.canShow({
+        subject: { ...emptySubject, credit: { route: 'california', step: 1 } },
+        session: emptySession,
+      }),
+    ).toBe(false)
+    for (const id of ['credit-report', 'credit-debt', 'credit-support', 'credit-identity', 'credit-protect']) {
+      expect(
+        screens['credit-route']?.canShow({
+          subject: { ...emptySubject, credit: { route: id, step: 1 } },
+          session: emptySession,
+        }),
+        id,
+      ).toBe(true)
+    }
+    expect(screens.credit).toMatchObject({ id: 'credit', title: 'Credit and identity', wide: true, eyebrow: true })
+    expect(screens['credit-route']).toMatchObject({
+      id: 'credit-route',
+      title: 'Credit and identity route',
+      wide: true,
+      eyebrow: true,
+    })
+    const entry = { app: true, screen: 'credit-route', load: 'abc' }
+    expect(
+      resolveEntry(entry, 'abc', { subject: { ...emptySubject, credit: null }, session: emptySession }, screens),
+    ).toEqual({
+      screen: 'start',
+      replace: true,
+    })
+    expect(
+      resolveEntry(
+        entry,
+        'abc',
+        { subject: { ...emptySubject, credit: { route: 'credit-reader', step: 1 } }, session: emptySession },
+        screens,
+      ),
+    ).toEqual({ screen: 'start', replace: true })
+    expect(
+      resolveEntry(
+        entry,
+        'abc',
+        { subject: { ...emptySubject, credit: { route: 'credit-identity', step: 1 } }, session: emptySession },
+        screens,
+      ),
+    ).toEqual({
+      screen: 'credit-route',
+      replace: false,
+    })
+    expect(
+      resolveEntry(
+        { ...entry, screen: 'credit' },
+        'abc',
+        { subject: { ...emptySubject, credit: null }, session: emptySession },
+        screens,
+      ),
+    ).toEqual({
+      screen: 'credit',
+      replace: false,
+    })
+  })
 })
 
 describe('the subject of ticket 42', () => {

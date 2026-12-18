@@ -1,5 +1,5 @@
 // src/features/wren/wren.tsx
-// Lightweight eager Wren trigger (Ask Wren pill/dock + WrenBoundary + keyboard keep-out).
+// Lightweight eager Wren trigger (Ask Wren mast pill + WrenBoundary + keyboard keep-out).
 // Lazy-loads wren-runtime.tsx (panel, spotlight, unified knowledge store, live plan queries) on first interaction.
 import {
   Component,
@@ -40,14 +40,10 @@ export class WrenBoundary extends Component<{ children: ReactNode }, { failed: b
   }
 }
 
-function opener(corner: HTMLButtonElement | null, top: HTMLButtonElement | null): HTMLButtonElement | null {
-  return corner !== null && getComputedStyle(corner).display !== 'none' ? corner : top
-}
-
 /** Wren drawn inside the About dialog: targets stay inside the dialog and cannot navigate behind it. */
 export type Inside = { dialog: RefObject<HTMLDialogElement | null>; title: string }
 
-export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): ReactElement {
+export function Wren(props: { inside?: Inside; bar: HTMLElement | null }): ReactElement {
   const { inside, bar } = props
   const holder = useWrenHolder()
   const state = useSyncExternalStore(holder.subscribe, holder.read)
@@ -60,7 +56,6 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   const screen = inside === undefined ? shellScreen : 'about'
   const [loaded, setLoaded] = useState(false)
   const [spotActive, setSpotActive] = useState(false)
-  const dock = useRef<HTMLButtonElement>(null)
   const barButton = useRef<HTMLButtonElement>(null)
   const byKey = useRef(true)
 
@@ -72,18 +67,16 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
     if (!shouldMountRuntime) holder.enter(screen)
   }, [shouldMountRuntime, holder, screen])
 
-  useEffect(() => breatheOnce(() => dock.current ?? barButton.current), [])
+  useEffect(() => breatheOnce(() => barButton.current), [])
 
-  // Keyboard focus never lands hidden under the fixed dock or open panel (WCAG 2.4.11).
+  // Keyboard focus never lands hidden under the open panel (WCAG 2.4.11).
   useEffect(() => {
     let pending: HTMLElement | null = null
     let waiting = 0
     let expire: ReturnType<typeof setTimeout> | undefined
     const keepOut = (): DOMRect | null => {
       const open = document.querySelector('[data-wren="panel"]')
-      if (open instanceof HTMLElement && !open.hidden) return open.getBoundingClientRect()
-      const corner = dock.current
-      return corner === null || corner.hidden ? null : corner.getBoundingClientRect()
+      return open instanceof HTMLElement && !open.hidden ? open.getBoundingClientRect() : null
     }
     const covered = (at: HTMLElement, near: DOMRect): boolean => {
       const box = at.getBoundingClientRect()
@@ -161,12 +154,12 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
   }, [holder])
 
   const focusOpener = useCallback((): void => {
-    opener(dock.current, barButton.current)?.focus(byKey.current ? undefined : { preventScroll: true })
+    barButton.current?.focus(byKey.current ? undefined : { preventScroll: true })
   }, [])
 
   return (
     <>
-      {bar === undefined || bar === null
+      {bar === null
         ? null
         : createPortal(
             <button
@@ -184,25 +177,6 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
             </button>,
             bar,
           )}
-      {bar === undefined ? (
-        <button
-          ref={dock}
-          type="button"
-          className={`${styles.dock}${inside === undefined ? '' : ` ${styles.inside}`} screen-only`}
-          aria-label={dockWords.name}
-          data-wren="dock"
-          aria-expanded={state.open}
-          hidden={state.open || spotActive}
-          onClick={open}
-        >
-          <span className={styles.face}>
-            <WrenAvatar pose="rest" />
-          </span>
-          <span className={styles.dockLabel}>
-            {dockWords.lead} <span className={styles.dockSub}>{dockWords.sub}</span>
-          </span>
-        </button>
-      ) : null}
       {shouldMountRuntime ? (
         <Suspense fallback={null}>
           <LazyWrenRuntime

@@ -10,15 +10,17 @@ import {
   danaExampleSession,
   emptySession,
   hardshipQuestionIds,
-  reneeConfirmedSession,
-  reneeDraftedSession,
   reneeExampleSession,
   type Command,
   type Session,
 } from '../../domain'
+import { reneeConfirmedSession, reneeDraftedSession } from '../../domain/fixtures'
 import { emptySubject, type Memory, type SheetSubject } from '../../app/memory'
+import { screens } from '../../app/screens'
 import { toPlainText } from '../../sheets/index'
-import { buildSheet, copyCanShow, noHeld, sheetCanShow, wayBack } from './build-sheet'
+import { buildSheet, noHeld, sheetCanShow, wayBack } from './build-sheet'
+
+const copyCanShow = (memory: Memory): boolean => screens.copy?.canShow(memory) === true
 
 const run = (session: Session, ...commands: Command[]): Session => {
   let current = session

@@ -19,9 +19,8 @@ import {
 } from '../../domain'
 import { amountOfDraft, type MoneyDraft } from '../../design/primitives/field-values'
 import { BANK_NAMES, bankHolds, formAsOf, newCostDraft, submitEntry, type EntryDraft } from './entry-form'
-import { smallCalendar, type SmallCalendar } from './small-calendar'
 
-export type AssetsSoFar = {
+export type AssetsSummary = {
   heading: string
   /** 'Counted Tue Dec 1': the day the balances were counted, or null while that is not a date. */
   counted: string | null
@@ -40,8 +39,6 @@ export type AssetsSoFar = {
   legend: string[]
   costs: string
   strip: string
-  /** The small month calendar of the plan, or null while Day 1 is not a date. */
-  calendar: SmallCalendar | null
 }
 
 /** What a box holds, in words: its amount, "not entered", or exactly what was typed when it is not an amount. */
@@ -53,7 +50,7 @@ function holds(draft: MoneyDraft): string {
 
 const typed = (value: MoneyDraft): boolean => value.choice !== 'typed' || value.text.trim() !== ''
 
-function bankLines(draft: EntryDraft): AssetsSoFar['bank'] {
+function bankLines(draft: EntryDraft): AssetsSummary['bank'] {
   return BANK_NAMES.flatMap((name) => {
     const account = draft.bank[name]
     if (!bankHolds(account)) return []
@@ -86,8 +83,6 @@ function sessionWithoutRefusedCosts(draft: EntryDraft, session: Session): Sessio
 /** A cost box that "Add a cost" opened and nothing has been put in. */
 const isEmptyBox = (cost: EntryDraft['costs'][number]): boolean =>
   cost.id === null && JSON.stringify(cost) === JSON.stringify(newCostDraft(cost.key))
-
-export type AssetsSummary = Omit<AssetsSoFar, 'calendar'>
 
 export function assetsSummary(draft: EntryDraft, session: Session): AssetsSummary {
   const count = draft.costs.filter((cost) => !isEmptyBox(cost)).length
@@ -132,8 +127,4 @@ export function assetsSummary(draft: EntryDraft, session: Session): AssetsSummar
     costs,
     strip,
   }
-}
-
-export function assetsSoFar(draft: EntryDraft, session: Session): AssetsSoFar {
-  return { ...assetsSummary(draft, session), calendar: smallCalendar(draft) }
 }

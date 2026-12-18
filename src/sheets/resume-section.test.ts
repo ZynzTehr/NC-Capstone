@@ -3,7 +3,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
-  prdDanaSession,
   compactOf,
   decodeResume,
   encodeResume,
@@ -13,6 +12,7 @@ import {
   type Command,
   type Session,
 } from '../domain'
+import { prdDanaSession } from '../domain/fixtures'
 import { blankWeekSheet } from './blank-week-sheet'
 import {
   RESUME_CANNOT,

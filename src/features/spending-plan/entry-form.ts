@@ -19,14 +19,11 @@ import {
 } from '../../domain'
 import { amountOfDraft, draftOfAmount, type DayDraft, type MoneyDraft } from '../../design/primitives/field-values'
 import {
-  BANK_NOT_COUNTED_NOTE,
   bankDraftOf,
   bankErrors,
-  bankHolds,
   bankOfDraft,
   sameBank,
   type BankDrafts,
-  type BankName,
 } from '../../design/primitives/forms/bank-draft'
 import {
   costDraftOf,
@@ -88,11 +85,6 @@ export type EntryDraft = {
 }
 
 export type SubmitResult = { ok: true; session: Session; commands: Command[] } | { ok: false; errors: FieldError[] }
-
-export function bankNote(draft: EntryDraft, name: BankName): string | null {
-  const account = draft.bank[name]
-  return bankHolds(account) && !account.counted ? BANK_NOT_COUNTED_NOTE : null
-}
 
 export function newCostOnDay(draft: EntryDraft, key: string, date: string | null): CostDraft {
   const fresh = newCostDraft(key)

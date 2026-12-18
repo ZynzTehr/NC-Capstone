@@ -954,7 +954,7 @@ describe('ticket 54: the words of more than one income', () => {
     expect(describePay(job, plan)).not.toContain('Kind:')
   })
 
-  test('IW4 the words of the readers equal the table, word for word (the banned-phrase run is in money-picture.test.ts)', () => {
+  test('IW4 the words of the readers equal the table, word for word (the banned-phrase run is in money-picture-monthly.test.ts)', () => {
     expect(Object.values(payRepeatWords)).toEqual(['Just once', 'Every week', 'Every 2 weeks', 'Every month'])
     expect(Object.values(incomeSourceWords)).toEqual([
       'Pay from a job',

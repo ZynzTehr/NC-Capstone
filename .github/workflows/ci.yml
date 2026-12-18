@@ -221,7 +221,7 @@ jobs:
       - name: Set up project
         uses: ./.github/actions/setup-project
         with:
-          cache-save: 'false'
+          cache-save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.shard == 1 }}
 
       - name: Set up WebKit
         uses: ./.github/actions/setup-playwright

@@ -1,7 +1,8 @@
 // src/app/card-bill-slot.test.ts
 // Unit suite card-bill-slot: rows H1, H2 and H6 of ticket 19.
 import { describe, expect, test } from 'vite-plus/test'
-import { apply, emptySession, reneeDraftedSession, type Command } from '../domain'
+import { apply, emptySession, type Command } from '../domain'
+import { reneeDraftedSession } from '../domain/fixtures'
 import { clearWork } from './clear-work'
 import { toCardBillDraft } from '../features/card-bill/card-bill-form'
 import { createCardBillHolder } from './card-bill-slot'

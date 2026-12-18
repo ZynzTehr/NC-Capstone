@@ -2,8 +2,16 @@
 // Ticket 51: the date of S9 is the date of the picture's own "Money runs short" line, written by one function.
 import { describe, expect, test } from 'vite-plus/test'
 import { calfreshLimits, shortHeading } from '../../content/index'
-import { prdDanaSession, foodHelpHint, runsShortDate, type Session } from '../../domain'
-import { moneyPicture } from './money-picture'
+import {
+  describeHowLong,
+  foodHelpHint,
+  howLong,
+  livePay,
+  runsShortDate,
+  toForecastInput,
+  type Session,
+} from '../../domain'
+import { prdDanaSession } from '../../domain/fixtures'
 
 const gate = { kind: 'current', limits: calfreshLimits() } as const
 
@@ -36,7 +44,10 @@ function sessionWithCostOn(date: string): Session {
 }
 
 function runsShortLine(session: Session): string | null {
-  return moneyPicture(session)?.howLong.runsShort ?? null
+  const input = toForecastInput(session)
+  if (input === null) return null
+  const labelOf = (id: string): string => session.costs.find((cost) => cost.id === id)?.label ?? id
+  return describeHowLong(howLong(input), input.window, labelOf, input.costs.length, livePay(input)).runsShort
 }
 
 describe('the date of the food help short day heading', () => {

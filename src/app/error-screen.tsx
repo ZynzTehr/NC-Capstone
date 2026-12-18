@@ -1,8 +1,7 @@
 // src/app/error-screen.tsx
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import type { Session } from '../domain'
+import type { Session } from '../domain/types'
 import { name, siteUrl } from '../../app.config'
-import { returnBlockCopyText } from '../sheets/return-block'
 import controls from '../design/primitives/controls.module.css'
 import { RELOAD_WARNING } from '../design/primitives/reload-warning'
 import { WrenAvatar } from '../design/primitives/wren-avatar'
@@ -10,32 +9,68 @@ import styles from './error-screen.module.css'
 import { ERROR_HEADING, errorTitle } from './error-screen-words'
 import { AppChrome } from './app-chrome'
 import { reloadPage } from './history'
+import { loadReturnBlockCopy } from './screens'
 import { ScreenHeading } from './screen-heading'
-import { useSession } from './session-store'
+import { useSessionRead } from './session-context'
 import { useNavigate } from './shell'
 
 const NO_VALUES = 'There are no return values to copy yet.'
 const NOT_SHOWN = 'The return values could not be shown here.'
 
+type ReturnBlockCopy = (session: Session, siteUrl: string) => string | null
+let cachedCopy: ReturnBlockCopy | null = null
+
+/** Preloads the return-block formatter once a plan exists so ErrorScreen works synchronously even offline,
+ *  without pulling forecast/return-values into the initial Start bundle. */
+export function warmReturnBlock(): void {
+  if (cachedCopy !== null) return
+  void loadReturnBlockCopy()
+    .then((fn) => {
+      cachedCopy = fn
+    })
+    .catch(() => {})
+}
+
 /** The return block as plain text. It reads no clock, because a broken clock can be what made the screen throw.
  *  The empty print date is never shown, because the plain text never holds the footer. */
-type ReturnText = { kind: 'none' } | { kind: 'text'; text: string } | { kind: 'failed' }
+type ReturnText = { kind: 'none' } | { kind: 'loading' } | { kind: 'text'; text: string } | { kind: 'failed' }
 
-function returnText(session: Session): ReturnText {
+function runCopy(copy: ReturnBlockCopy, session: Session): ReturnText {
   try {
-    const text = returnBlockCopyText(session, siteUrl)
+    const text = copy(session, siteUrl)
     return text === null ? { kind: 'none' } : { kind: 'text', text }
   } catch {
     return { kind: 'failed' }
   }
 }
 
+function initialReturnText(session: Session): ReturnText {
+  if (session.plan === null || session.snapshot === null) return { kind: 'none' }
+  return cachedCopy === null ? { kind: 'loading' } : runCopy(cachedCopy, session)
+}
+
 export function ErrorScreen(props: { reset: () => void }): ReactElement {
   const navigate = useNavigate()
-  const { session } = useSession()
-  const [text] = useState(() => returnText(session))
+  const { session } = useSessionRead()
+  const [text, setText] = useState<ReturnText>(() => initialReturnText(session))
   const reload = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    if (text.kind !== 'loading') return undefined
+    let cancelled = false
+    void loadReturnBlockCopy()
+      .then((fn) => {
+        cachedCopy = fn
+        if (!cancelled) setText(runCopy(fn, session))
+      })
+      .catch(() => {
+        if (!cancelled) setText({ kind: 'failed' })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [text.kind, session])
 
   useEffect(() => {
     try {
@@ -57,7 +92,7 @@ export function ErrorScreen(props: { reset: () => void }): ReactElement {
       <h2 className={styles.returnHeading}>My return values</h2>
       {text.kind === 'text' ? (
         <pre className={styles.text}>{text.text}</pre>
-      ) : (
+      ) : text.kind === 'loading' ? null : (
         <p>{text.kind === 'none' ? NO_VALUES : NOT_SHOWN}</p>
       )}
       <button

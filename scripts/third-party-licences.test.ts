@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { build } from 'vite-plus'
-import { describe, expect, test } from 'vite-plus/test'
+import { beforeAll, describe, expect, test } from 'vite-plus/test'
 import { name as siteName } from '../app.config.ts'
 import { findBannedPhrases } from '../src/content/banned-phrases.ts'
 import { ABOUT_LICENCES_LINK, ABOUT_LICENCES_PATH } from '../src/features/utility/about-words.ts'
@@ -25,8 +25,7 @@ import {
 const committed = (): string => readFileSync(FILE_PATH, 'utf8')
 
 type Shipped = { versions: Set<string>; files: Set<string> }
-type BuiltChunk = { fileName: string; code: string; packages: Set<string> }
-type Build = { packages: Map<string, Shipped>; assetSources: string[]; chunks: BuiltChunk[] }
+type Build = { packages: Map<string, Shipped>; assetSources: string[] }
 
 /** The package folder in a module id, or null when the id is not inside node_modules. A module's id holds the package's folder after
  *  the last `/node_modules/`. */
@@ -49,7 +48,6 @@ async function shippedBuild(): Promise<Build> {
     const result = await build({ logLevel: 'silent', mode: 'production', build: { write: false } })
     const packages = new Map<string, Shipped>()
     const assetSources: string[] = []
-    const chunks: BuiltChunk[] = []
     for (const part of Array.isArray(result) ? result : [result]) {
       if (!('output' in part)) continue
       for (const output of part.output) {
@@ -59,20 +57,17 @@ async function shippedBuild(): Promise<Build> {
           }
           continue
         }
-        const chunkPackages = new Set<string>()
         for (const id of Object.keys(output.modules)) {
           const found = packageOfId(id)
           if (found === null) continue
-          chunkPackages.add(found.name)
           const entry = packages.get(found.name) ?? { versions: new Set<string>(), files: new Set<string>() }
           entry.versions.add(readPackageJson(found.dir).version)
           entry.files.add(found.file)
           packages.set(found.name, entry)
         }
-        chunks.push({ fileName: output.fileName, code: output.code, packages: chunkPackages })
       }
     }
-    return { packages, assetSources, chunks }
+    return { packages, assetSources }
   } finally {
     if (before === undefined) delete process.env['NODE_ENV']
     else process.env['NODE_ENV'] = before
@@ -106,9 +101,6 @@ function stylesheetPackages(): Set<string> {
   return names
 }
 
-/** Packages that a style sheet takes and that need no entry, each with the reason. */
-const STYLESHEET_PACKAGES_WITHOUT_ENTRY: Readonly<Record<string, string>> = {}
-
 function fontFiles(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -128,6 +120,12 @@ function coveredFontFiles(entry: (typeof fontEntries)[number]): readonly string[
 }
 
 describe('the licences file served with the site', () => {
+  let built: Build
+
+  beforeAll(async () => {
+    built = await shippedBuild()
+  }, 60_000)
+
   test('TL1 regenerating the file gives exactly the committed file', () => {
     expect(buildLicenceFile()).toBe(committed())
   })
@@ -146,8 +144,8 @@ describe('the licences file served with the site', () => {
     }
   })
 
-  test('TL3 every package whose code the bundler puts in out/assets has an entry at each version it takes, and no entry names a package that is not shipped', async () => {
-    const { packages } = await shippedBuild()
+  test('TL3 every package whose code the bundler puts in out/assets has an entry at each version it takes, and no entry names a package that is not shipped', () => {
+    const { packages } = built
     // The packages that are known today. A new one fails the second half of this row and gets an entry and a line here.
     expect([...packages.keys()].toSorted()).toEqual(['dijkstrajs', 'jsqr', 'qrcode', 'react', 'react-dom', 'scheduler'])
     const text = committed()
@@ -161,31 +159,31 @@ describe('the licences file served with the site', () => {
       for (const version of shipped.versions) expect(text, name).toContain(`${name}\nVersion: ${version}\n`)
     }
     for (const entry of packageEntries) expect(packages.has(entry.name), `${entry.name} is not shipped`).toBe(true)
-  }, 60_000)
+  })
 
-  test('TL11 the module list is the production build: no development file of a package is in it', async () => {
-    const { packages } = await shippedBuild()
+  test('TL11 the module list is the production build: no development file of a package is in it', () => {
+    const { packages } = built
     const files = [...packages.values()].flatMap((shipped) => [...shipped.files])
     expect(files.length).toBeGreaterThan(0)
     expect(files.filter((file) => /\.development\./.test(file))).toEqual([])
     expect(files.some((file) => /react[^/]*\.production\.js$/.test(file))).toBe(true)
-  }, 60_000)
+  })
 
-  test('TL12 a package that a style sheet takes, or an emitted asset comes from, has an entry or a stated reason for none', async () => {
-    const { assetSources } = await shippedBuild()
+  test('TL12 a package that a style sheet takes, or an emitted asset comes from, has an entry', () => {
+    const { assetSources } = built
     const taken = new Set<string>(stylesheetPackages())
     for (const source of assetSources) {
       const found = packageOfId(source)
       if (found !== null) taken.add(found.name)
     }
     for (const name of taken) {
-      const covered = packageEntries.some((entry) => entry.name === name) || name in STYLESHEET_PACKAGES_WITHOUT_ENTRY
+      const covered = packageEntries.some((entry) => entry.name === name)
       expect(covered, `${name} reaches out/assets through a style sheet or an asset and has no entry`).toBe(true)
     }
-  }, 60_000)
+  })
 
-  test('TL13 every copyright line in the code of a shipped package is in the file', async () => {
-    const { packages } = await shippedBuild()
+  test('TL13 every copyright line in the code of a shipped package is in the file', () => {
+    const { packages } = built
     const text = committed()
     const missing: string[] = []
     for (const [name, shipped] of packages) {
@@ -197,7 +195,7 @@ describe('the licences file served with the site', () => {
       }
     }
     expect(missing).toEqual([])
-  }, 60_000)
+  })
 
   test('TL4 every font file under public/ has an entry, and each entry names a file that is there', () => {
     const files = fontFiles('public')

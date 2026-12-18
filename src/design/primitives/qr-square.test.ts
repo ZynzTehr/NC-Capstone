@@ -5,13 +5,13 @@ import { create } from 'qrcode'
 import { describe, expect, test } from 'vite-plus/test'
 import {
   compactOf,
-  prdDanaSession,
   encodeResume,
   reneeExampleSession,
   toReturnValues,
   type ExampleId,
   type Session,
 } from '../../domain'
+import { prdDanaSession } from '../../domain/fixtures'
 import { RESUME_WORDS } from '../../domain/resume-words'
 import { QUIET_MODULES, SQUARE_LEVEL, drawSquare, segmentsOf } from './qr-square-draw'
 import { SQUARE_NAME } from './qr-square-words'

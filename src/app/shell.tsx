@@ -17,11 +17,12 @@ import { PrivateSaveProvider } from './private-save/private-save-context'
 import { AppChrome } from './app-chrome'
 import styles from './app-chrome.module.css'
 import { ErrorBoundary } from './error-boundary'
+import { ErrorScreen, warmReturnBlock } from './error-screen'
 import { useLeaveRules } from './leave-rules'
 import { goBack, makeLoadId, onEntry, pushEntry, replaceEntry, replaceWithStart } from './history'
 import { MemoryProvider, useDropCount, useMemory, useMergeSubject, useWrenHolder, type Subject } from './memory'
 import { resolveEntry } from './resolve-entry'
-import { LazyErrorScreen, screens, type ScreenId } from './screens'
+import { screens, type ScreenId } from './screens'
 import { SessionProvider } from './session-context'
 
 export type Navigate = (to: ScreenId, subject?: Partial<Subject>) => void
@@ -114,11 +115,7 @@ function stepTo(current: View, screen: ScreenId): View {
 }
 
 function ErrorFallback(props: { reset: () => void }): ReactElement {
-  return (
-    <Suspense fallback={<ScreenLoading spread={false} />}>
-      <LazyErrorScreen reset={props.reset} />
-    </Suspense>
-  )
+  return <ErrorScreen reset={props.reset} />
 }
 
 function ShellBody(): ReactElement {
@@ -133,6 +130,11 @@ function ShellBody(): ReactElement {
   useEffect(() => {
     currentScreen.current = view.screen
   }, [view.screen])
+
+  const hasPlan = memory.session.plan !== null && memory.session.snapshot !== null
+  useEffect(() => {
+    if (hasPlan) warmReturnBlock()
+  }, [hasPlan])
 
   useEffect(() => {
     if (dropCount === lastDrop.current) return

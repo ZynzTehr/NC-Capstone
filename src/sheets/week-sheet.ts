@@ -9,7 +9,6 @@ import {
   dayLabel,
   describeAction,
   describeCost,
-  describeHardshipRequest,
   describeHowLong,
   describePay,
   forecast,
@@ -27,9 +26,7 @@ import {
   payMarks,
   addsToFigures,
   bankCountedIn,
-  planLengthText,
   pocketName,
-  returnLineNumbers,
   toForecastInput,
   toReturnValues,
   unresolvedWords,
@@ -41,7 +38,6 @@ import {
   type CalendarGrid,
   type ForecastResult,
   type HowLongText,
-  type IncomeExpectation,
   type LocalDate,
   type MoneyText,
   type PlanWindow,
@@ -53,15 +49,29 @@ import { actionLabel, actionSummariesSection, routeVersions } from './action-sum
 import { handwritingSection } from './blank-week-sheet'
 import { balanceQuestionsSection, bankQuestionsSection, type GuideInput } from './card-guide'
 import { hardshipSummaryBlocks } from './hardship-request'
+import {
+  NO_FIGURE,
+  baseReturnLines,
+  checkTextOf,
+  countedOnTextOf,
+  endLabelOf,
+  figureText,
+  firstShortTextOf,
+  incomesOfValues,
+  noVersionsText,
+  planHeaderSection,
+  returnBlockSection,
+  versionsText,
+  withYear,
+  type ReturnLine,
+} from './return-block'
 import { resumeSection } from './resume-section'
-import { describeUnhandled } from './describe-unhandled'
 import type {
   Block,
   CalendarCell,
   Cell,
   ContentVersion,
   FieldRow,
-  NumberedLine,
   SheetFooter,
   SheetModel,
   SheetSection,
@@ -92,25 +102,8 @@ export type WeekSheetOptions = {
   /** The guide view and question, read only when a guide section is ticked. */
   guide?: GuideInput
 }
-/** number is '' for a line that is not numbered. */
-export type ReturnLine = { number: string; label: string; value: string }
+export { noVersionsText, versionsText, type ReturnLine }
 
-export const noVersionsText = 'None used on this sheet'
-/** Each version as `<id>, version <n>`, joined by `; `. With none, `noVersionsText`. */
-export function versionsText(versions: readonly ContentVersion[]): string {
-  return versions.length === 0
-    ? noVersionsText
-    : versions.map((entry) => `${entry.id}, version ${entry.version}`).join('; ')
-}
-
-/** A kind this file does not handle is a compile error here, and an error at run time. */
-function unreachable(value: never): never {
-  throw new Error(`unhandled value: ${describeUnhandled(value)}`)
-}
-
-const NO_FIGURE = 'no figure yet'
-const NOTHING_SHORT_YET = 'none shows yet, and these figures leave something out'
-const RETURN_HEADING = 'To continue on the website'
 const ASSETS_HEADING = 'Assets'
 const COSTS_HEADING = 'Costs and calendar'
 const CALENDAR_CAPTION = 'Money left at the end of each day'
@@ -118,10 +111,6 @@ const PAY_TAG = 'Pay expected, not counted'
 /** The tag of a pay day that counts, and of each later day whose figure counts the pay. */
 const PAY_COUNTED_TAG = 'Pay expected, counted'
 const COUNTS_PAY_TAG = 'Counts pay'
-
-/** The incomes the return values hold, in the order printed. */
-const incomesOfValues = (values: ReturnValues): IncomeExpectation[] =>
-  values.income === null ? [] : [values.income, ...(values.moreIncome ?? [])]
 
 /** Everything the three functions read, computed once for a call. */
 type Facts = {
@@ -190,8 +179,6 @@ function factsOf(session: Session, chosen: ChosenParts = {}): Facts | null {
 }
 
 const known = (cents: number): Amount => ({ kind: 'known', cents })
-const withYear = (date: LocalDate): string => `${formatDate(date)}, ${date.slice(0, 4)}`
-const figureText = (money: MoneyText): string => money.figure + money.lines.map((line) => ` (${line})`).join('')
 const text = (value: string): Cell => ({ kind: 'text', text: value })
 const paragraph = (value: string): Block => ({ kind: 'paragraph', text: value })
 const row = (label: string, cell: Cell): FieldRow => ({ label, hint: null, cell })
@@ -204,97 +191,22 @@ const section = (id: string, heading: string, blocks: Block[]): SheetSection => 
   blocks,
 })
 
-const countedOnText = (facts: Facts): string => {
-  const { values, plan } = facts
-  return dayLabel(plan, values.countedOn) + (values.countedTime === null ? '' : ` at ${values.countedTime}`)
-}
+const countedOnText = (facts: Facts): string => countedOnTextOf(facts.values, facts.plan)
 
 function dayEntry(facts: Facts, date: LocalDate) {
   return facts.result.days.find((entry) => entry.date === date)
 }
 
-/** What the sheet prints for First short day, and what the check line repeats. */
-function firstShortText(facts: Facts, dated = false): string {
-  const { result, plan, labelOf } = facts
-  const short = result.firstShortDay
-  if (short !== null) {
-    const entry = dayEntry(facts, short.date)
-    const projected: Projected = entry === undefined ? { kind: 'complete', cents: short.cents } : entry.combined
-    const day = dated ? withYear(short.date) : dayLabel(plan, short.date)
-    return `${day}, ${figureText(formatMoney(projected, labelOf))}`
-  }
-  switch (result.endBalance.kind) {
-    case 'complete':
-    case 'none':
-      return 'none inside this plan'
-    case 'partial':
-      return NOTHING_SHORT_YET
-    case 'unavailable':
-      return NO_FIGURE
-    default:
-      return unreachable(result.endBalance)
-  }
-}
+const firstShortText = (facts: Facts, dated = false): string =>
+  firstShortTextOf(facts.result, facts.plan, facts.labelOf, dated)
 
-const endLabel = (facts: Facts, dated = false): string =>
-  `End of plan, ${dated ? withYear(facts.result.window.end) : dayLabel(facts.plan, facts.result.window.end)}`
+const endLabel = (facts: Facts, dated = false): string => endLabelOf(facts.plan, facts.result.window.end, dated)
 
-/** With `dated` true each day is written as a full date, `Mon Dec 14, 2026`, in place of its plan label. */
-function checkText(facts: Facts, dated = false): string {
-  const end = figureText(formatMoney(facts.result.endBalance, facts.labelOf))
-  return `${endLabel(facts, dated)}: ${end}. First short day: ${firstShortText(facts, dated)}.`
-}
+const checkText = (facts: Facts, dated = false): string => checkTextOf(facts.result, facts.plan, facts.labelOf, dated)
 
 function linesOf(facts: Facts, versions: readonly ContentVersion[], from: Register): ReturnLine[] {
   const { values, plan } = facts
-  const lines: ReturnLine[] = [
-    { number: '1', label: 'Plan start, Day 1', value: withYear(values.planStart) },
-    { number: '2', label: 'Plan length', value: planLengthText(values.planLength) },
-    { number: '3', label: 'Balances counted on', value: countedOnText(facts) },
-    { number: '4', label: 'Cash', value: formatAmount(values.cash) },
-    { number: '5', label: 'Card', value: formatAmount(values.card) },
-    {
-      number: '6',
-      label: 'Card access',
-      value: values.cardAccess === null ? 'Does not apply (no card)' : cardAccessWords[values.cardAccess],
-    },
-  ]
-  const withdrawalLabel = 'Withdrawal not yet in these balances'
-  if (values.withdrawals.length === 0) lines.push({ number: '7', label: withdrawalLabel, value: 'None' })
-  for (const w of values.withdrawals) {
-    lines.push({
-      number: '7',
-      label: withdrawalLabel,
-      value: `${dayLabel(plan, w.on)}; cash received ${formatAmount(known(w.cashReceived))}; fee ${formatAmount(w.fee)}`,
-    })
-  }
-  // One line 8 for each income, in order, as line 7 is for each withdrawal.
-  if (values.income === null) lines.push({ number: '8', label: 'Expected pay', value: 'None' })
-  for (const income of incomesOfValues(values)) {
-    lines.push({ number: '8', label: 'Expected pay', value: describePay(income, plan) })
-  }
-  for (const cost of values.costs) {
-    lines.push({ number: String(cost.line), label: cost.label, value: describeCost(cost, plan) })
-  }
-  const numbers = returnLineNumbers(values)
-  if (values.hardshipRequest !== undefined && numbers.hardship !== null) {
-    const block = values.hardshipRequest
-    const cost = values.costs.find((candidate) => candidate.line === block.line)
-    lines.push({
-      number: String(numbers.hardship),
-      label: `Card bill request for line ${block.line}, ${cost?.label ?? ''}`,
-      value: describeHardshipRequest(block, plan),
-    })
-  }
-  bankLinesOf(values.bank).forEach((name, index) => {
-    const account = values.bank?.[name]
-    if (account === undefined) return
-    lines.push({
-      number: String(numbers.bank[index]),
-      label: bankAccountWords[name],
-      value: describeBankAccount(account),
-    })
-  })
+  const lines = baseReturnLines(values, plan)
   values.actionSummaries?.forEach((entry) => {
     lines.push({ number: String(entry.line), label: actionLabel(entry, from), value: describeAction(entry, plan) })
   })
@@ -326,18 +238,7 @@ const moneyCell = (projected: Projected, facts: Facts): Cell => ({
   ...formatMoney(projected, facts.labelOf),
 })
 
-function planSection(facts: Facts): SheetSection {
-  const { values } = facts
-  const end = facts.result.window.end
-  const line = `Plan: Day 1, ${withYear(values.planStart)} to Day ${values.planLength}, ${withYear(end)} (${planLengthText(values.planLength)})`
-  return {
-    id: 'plan',
-    heading: 'My week sheet',
-    boxed: false,
-    copyByHand: true,
-    blocks: [paragraph(line)],
-  }
-}
+const planSection = (facts: Facts): SheetSection => planHeaderSection(facts.values, facts.result.window.end)
 
 /** The label and the reason the sheet prints for a saved withdrawal that no longer counts. The screens read it too. */
 export function withdrawalNotCounted(plan: PlanWindow, on: string): { label: string; value: string } {
@@ -562,29 +463,6 @@ function firstGapSection(facts: Facts): SheetSection {
     paragraph('This is a list of the needs I entered, not an all-clear result. A figure marked short is unmet need.'),
   )
   return section('firstGap', 'First gap and payment limits', blocks)
-}
-
-function returnBlockSection(lines: ReturnLine[]): SheetSection {
-  const numbered: NumberedLine[] = lines
-    .filter((line) => line.number !== '')
-    .map((line) => ({
-      number: Number(line.number),
-      label: line.label,
-      hint: null,
-      values: [{ label: null, cell: text(line.value) }],
-    }))
-  const printed = lines.filter((line) => line.number === '')
-  return {
-    id: 'returnBlock',
-    heading: RETURN_HEADING,
-    boxed: true,
-    copyByHand: true,
-    blocks: [
-      { kind: 'numbered', lines: numbered, newValuesColumn: true },
-      rows(printed.map((line) => row(line.label, text(line.value)))),
-      paragraph('After re-entering these values, compare the Check line with what the website shows.'),
-    ],
-  }
 }
 
 function applicationSection(facts: Facts, chosen: ApplicationFact[]): SheetSection {

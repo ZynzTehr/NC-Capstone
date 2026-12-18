@@ -88,7 +88,6 @@ export function AppChrome(props: { children: ReactNode; error?: true }): ReactEl
   useLayoutEffect(() => nameRepeats('Clear my work'))
   const def = error ? undefined : screens[screen]
   const spread = !error && def?.spread === true
-  const withHelper = helper ? ` ${styles.withHelper}` : ''
   const fictional = memory.session.fictional !== null
   const plain = screen === 'sheet' || screen === 'week-sheet' || screen === 'copy'
   const modalOpen = about.open || motion.open || humanHelp.open || saveOptions.open
@@ -110,7 +109,7 @@ export function AppChrome(props: { children: ReactNode; error?: true }): ReactEl
     <ModalOpenContext value={modalOpen}>
       <GuideChromeContext value={guideChrome}>
         <TopScrollbar variant="page" />
-        <div className={`${styles.shellBody}${withHelper}`}>
+        <div className={styles.shellBody}>
           {plain ? (
             pageBody
           ) : (

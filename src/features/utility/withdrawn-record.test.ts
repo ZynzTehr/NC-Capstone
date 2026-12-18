@@ -5,7 +5,6 @@ import { route } from '../../content/index'
 import { withdrawnRegister } from '../../content/test-registers/withdrawn'
 import {
   apply,
-  prdDanaSession,
   forecast,
   fromReturnValues,
   toForecastInput,
@@ -13,6 +12,7 @@ import {
   type ActionInput,
   type PlanWindow,
 } from '../../domain'
+import { prdDanaSession } from '../../domain/fixtures'
 import { actionSummariesSection, routeCardSheet } from '../../sheets/index'
 import { recordRow, routeOptions } from '../../design/primitives/forms/record-form'
 

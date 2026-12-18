@@ -4,15 +4,14 @@ import { describe, expect, test } from 'vite-plus/test'
 import { hardshipTemplate } from '../../content/index'
 import {
   apply,
-  prdDanaSession,
   emptySession,
   hardshipQuestionIds,
-  reneeDraftedSession,
   reneeExampleSession,
   type Command,
   type CostInput,
   type Session,
 } from '../../domain'
+import { prdDanaSession, reneeDraftedSession } from '../../domain/fixtures'
 import { emptySubject, type Subject } from '../../app/memory'
 import { billOf, linksFor, modeOf } from './card-bill-state'
 

@@ -1,101 +1,5 @@
 /* src/design/primitives/wren-trigger.module.css */
-/* Eager styles for the Ask Wren mast/dock trigger and inline "?" HelpMarks. */
-.dock {
-  position: fixed;
-  right: max(var(--space-4), env(safe-area-inset-right));
-  bottom: max(var(--space-4), env(safe-area-inset-bottom));
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  min-height: 4rem;
-  padding: 0 var(--space-4) 0 var(--space-1);
-  border: var(--edge-field) solid var(--ink);
-  border-radius: 999px;
-  background: var(--paper-pure);
-  box-shadow:
-    var(--shadow-button),
-    4px 4px 0 var(--ink);
-  color: var(--ink);
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: left;
-}
-.dock:hover {
-  background: var(--paper-2);
-}
-.dock:focus-visible {
-  box-shadow:
-    0 0 0 var(--focus-inner) var(--white),
-    4px 4px 0 var(--ink);
-}
-.dock[hidden] {
-  display: none;
-}
-.dockLabel {
-  display: block;
-}
-.dockSub {
-  display: block;
-  color: var(--muted-ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-.face {
-  display: grid;
-  flex: none;
-  width: 3.5rem;
-  height: 3.5rem;
-  margin-right: var(--space-3);
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--paper-2);
-}
-.face svg {
-  width: 3.25rem;
-  height: 3.25rem;
-  margin-top: 0.25rem;
-}
-
-@media (max-width: 40em) {
-  .dock {
-    display: none;
-  }
-  .dock.inside:not([hidden]) {
-    display: flex;
-    width: 3.5rem;
-    height: 3.5rem;
-    min-height: 3.5rem;
-    padding: 0;
-    justify-content: center;
-    border-radius: 50%;
-  }
-  .dock.inside .face {
-    width: 3rem;
-    height: 3rem;
-    margin: 0;
-  }
-  .dock.inside .face svg {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-  .dockLabel {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-@media not all and (max-width: 40em) {
-  :global(html):has(:global([data-wren='dock'])) {
-    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  }
-}
-
+/* Eager styles for the Ask Wren mast trigger and inline "?" HelpMarks. */
 .askBar {
   display: inline-flex;
   align-items: center;
@@ -208,14 +112,12 @@
 }
 
 @media print {
-  .dock,
   .helpMark {
     display: none !important;
   }
 }
 
 @media (forced-colors: active) {
-  .dock,
   .helpDisc {
     border-color: CanvasText;
   }

@@ -2,28 +2,29 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
+  emptySession,
+  forecast,
+  hardshipQuestionIds,
+  reneeExampleSession,
+  type Projected,
+  toForecastInput,
+  type Session,
+} from '../../domain'
+import {
   prdDanaSession as danaExampleSession,
   danaPostWithdrawalReflected,
   danaOriginal,
   danaPreWithdrawalCardFoodSession,
   danaPreWithdrawalSession,
   danaWithdrawalOnly,
-  emptySession,
-  forecast,
-  hardshipQuestionIds,
   reneeConfirmedSession,
   reneeDraftedSession,
-  reneeExampleSession,
-  type Projected,
-  toForecastInput,
-  type Session,
-} from '../../domain'
+} from '../../domain/fixtures'
 import type { MoneyDraft } from '../../design/primitives/field-values'
-import { assetsSoFar } from './assets-so-far'
+import { assetsSummary } from './assets-so-far'
 import {
   asksReflected,
   bankCounted,
-  bankNote,
   costInputOf,
   costSummary,
   errorSummary,
@@ -1101,21 +1102,16 @@ describe('bank accounts (ticket 46)', () => {
 
   test('KE3 an amount with the tick off is listed, noted and in no figure', () => {
     const draft = bankDraft(account('200', false))
-    expect(bankNote(draft, 'checking')).toBe('Not counted. This money is listed and is in no figure.')
-    expect(bankNote(draft, 'savings')).toBeNull()
     expect(bankCounted(draft.bank)).toBe(false)
-    expect(assetsSoFar(draft, emptySession).bank).toEqual([{ label: 'Checking', value: '$200, not counted' }])
-    expect(assetsSoFar(draft, emptySession).usable).toEqual({ figure: '$40', lines: [] })
-    expect(bankNote(bankDraft(account('200', true)), 'checking')).toBeNull()
-    expect(bankNote(bankDraft(account('', false)), 'checking')).toBeNull()
-    expect(bankNote(bankDraft(account('', false, 'unknown')), 'checking')).not.toBeNull()
+    expect(assetsSummary(draft, emptySession).bank).toEqual([{ label: 'Checking', value: '$200, not counted' }])
+    expect(assetsSummary(draft, emptySession).usable).toEqual({ figure: '$40', lines: [] })
   })
 
   test('KE4 I do not know on a counted account is accepted and makes the total partial', () => {
     const draft = bankDraft(account('', true, 'unknown'))
     const { session } = accepted(draft, emptySession)
     expect(session.snapshot?.bank).toEqual({ checking: { amount: { kind: 'unknown' }, counted: true } })
-    const card = assetsSoFar(draft, emptySession)
+    const card = assetsSummary(draft, emptySession)
     expect(card.dagger).toBe(true)
     expect(card.legend).toEqual(['† does not include: the checking amount'])
     expect(card.bank).toEqual([{ label: 'Checking', value: "I don't know, counted" }])

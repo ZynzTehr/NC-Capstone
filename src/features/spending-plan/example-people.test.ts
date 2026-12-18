@@ -1,50 +1,55 @@
 // src/features/spending-plan/example-people.test.ts
-// Unit suite example-people: rows EX2 to EX10 of ticket 63. The six made-up people the Examples screen adds to Dana and Renee,
-// each read through the money picture and the resume code. Every expected value is a literal from
-// .scratch/first-build/team/prototypes/2026-12-07/personas/figures.md, which the app computed and a separate checker
-// recomputed by hand from the inputs and the PRD's rules.
+// Unit suite example-people: rows EX2 to EX9 of ticket 63. Hand-checked daily/headline figures and resume-code round-trips
+// for the six cast people plus Dana, John, and Renee, verified directly against live domain primitives.
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
+  backOnTrackOf,
+  bankCountedIn,
+  calendarDays,
+  calendarGrid,
+  dayLabel,
   decodeResume,
+  describeBankAccount,
   emptySession,
   encodeResume,
   exampleSessions,
+  forecast,
+  formatAmount,
+  formatDate,
+  formatMoney,
+  howLong,
+  incomesOf,
+  payMarks,
+  pocketName,
+  toForecastInput,
   toReturnValues,
   type ExampleId,
   type Session,
 } from '../../domain'
-import { findBannedPhrases } from '../../content/banned-phrases'
-import { moneyPicture, type MoneyPicture } from './money-picture'
 
 type Person = {
   usable: string
-  lead: { kind: string; poster: string | null; sub: string | null }
   end: string
   firstShortDate: string | null
   ring: { date: string; figure: string } | null
   pays: string[]
-  afterPlan: string | null
+  afterPlanDate: string | null
   runsShort: string | null
-  code: { words: number; lines: number }
-  /** "Costs that day" of every plan day, in order. */
   costs: string[]
-  /** "Left at the end" of every plan day, in order. */
   left: string[]
 }
 
 const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Person> = {
   alma: {
     usable: '$80',
-    lead: { kind: 'date', poster: 'Mon Dec 7', sub: 'Day 7, −$6 short' },
     end: '$88',
     firstShortDate: '2026-12-07',
     ring: { date: '2026-12-10', figure: '$120' },
     pays: ['2026-12-10'],
-    afterPlan: null,
+    afterPlanDate: null,
     runsShort: 'Cash runs short first: Day 7, Mon Dec 7',
-    code: { words: 15, lines: 3 },
-    costs: ['−$8', '−$8', '−$8', '−$38', '−$8', '−$8', '−$8', '−$8', '−$8', '−$8', '−$8', '−$8', '−$8', '−$8'],
+    costs: ['$8', '$8', '$8', '$38', '$8', '$8', '$8', '$8', '$8', '$8', '$8', '$8', '$8', '$8'],
     left: [
       '$72',
       '$64',
@@ -64,15 +69,13 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
   },
   tomas: {
     usable: '$180',
-    lead: { kind: 'date', poster: 'Sat Dec 12', sub: 'Day 12, −$4 short' },
     end: '−$16 short',
     firstShortDate: '2026-12-12',
     ring: null,
     pays: [],
-    afterPlan: null,
+    afterPlanDate: null,
     runsShort: 'Cash runs short first: Day 12, Sat Dec 12',
-    code: { words: 22, lines: 4 },
-    costs: ['−$6', '−$6', '−$6', '−$6', '−$66', '−$6', '−$6', '−$6', '−$58', '−$6', '−$6', '−$6', '−$6', '−$6'],
+    costs: ['$6', '$6', '$6', '$6', '$66', '$6', '$6', '$6', '$58', '$6', '$6', '$6', '$6', '$6'],
     left: [
       '$174',
       '$168',
@@ -92,88 +95,69 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
   },
   wendell: {
     usable: '$200',
-    lead: { kind: 'date', poster: 'Thu Dec 10', sub: 'Day 10, −$10 short' },
     end: '$62',
     firstShortDate: '2026-12-10',
     ring: { date: '2026-12-11', figure: '$98' },
     pays: ['2026-12-11'],
-    afterPlan: null,
+    afterPlanDate: null,
     runsShort: 'Bank runs short first: Day 10, Thu Dec 10',
-    code: { words: 20, lines: 4 },
-    costs: [
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$102',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-    ],
+    costs: ['$12', '$12', '$12', '$12', '$12', '$102', '$12', '$12', '$12', '$12', '$12', '$12', '$12', '$12'],
     left: ['$188', '$176', '$164', '$152', '$140', '$38', '$26', '$14', '$2', '−$10 short', '$98', '$86', '$74', '$62'],
   },
   noor: {
     usable: '$650',
-    lead: { kind: 'sentence', poster: 'No short day in this plan for the costs listed.', sub: null },
     end: '$20',
     firstShortDate: null,
     ring: null,
     pays: [],
-    afterPlan: 'First short day after the plan: Mon Jan 18, 2027',
+    afterPlanDate: '2027-01-18',
     runsShort: null,
-    code: { words: 17, lines: 3 },
     costs: [
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$36',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$306',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$36',
-      '−$6',
-      '−$6',
-      '−$6',
-      '−$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$36',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$306',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
+      '$36',
+      '$6',
+      '$6',
+      '$6',
+      '$6',
     ],
     left: [
       '$644',
@@ -225,30 +209,13 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
   },
   lena: {
     usable: '$170',
-    lead: { kind: 'date', poster: 'Sat Dec 12', sub: 'Day 12, −$1 short' },
     end: '−$25 short',
     firstShortDate: '2026-12-12',
     ring: null,
     pays: [],
-    afterPlan: null,
+    afterPlanDate: null,
     runsShort: 'Cash runs short first: Day 11, Fri Dec 11',
-    code: { words: 16, lines: 3 },
-    costs: [
-      '−$12',
-      '−$14',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$37',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-      '−$12',
-    ],
+    costs: ['$12', '$14', '$12', '$12', '$12', '$12', '$12', '$12', '$37', '$12', '$12', '$12', '$12', '$12'],
     left: [
       '$158',
       '$144',
@@ -268,27 +235,15 @@ const CAST: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', Perso
   },
   gus: {
     usable: '$60',
-    lead: { kind: 'figure', poster: null, sub: null },
     end: '−$10 short',
     firstShortDate: '2026-12-13',
     ring: null,
     pays: ['2026-12-13'],
-    afterPlan: null,
+    afterPlanDate: null,
     runsShort: 'Cash runs short first: Day 13, Sun Dec 13',
-    code: { words: 21, lines: 4 },
-    costs: ['−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5', '−$5'],
+    costs: ['$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5', '$5'],
     left: ['$55', '$50', '$45', '$40', '$35', '$30', '$25', '$20', '$15', '$10', '$5', '$0', '−$5 short', '−$10 short'],
   },
-}
-
-const NOTES: Record<'alma' | 'tomas' | 'wendell' | 'noor' | 'lena' | 'gus', string> = {
-  alma: 'Fictional example. The made-up job pay is expected, and the figures from its day count it. The green circle marks the day it brings the money back to $0 or above. Real pay can come late, or be a different amount, or not come.',
-  tomas: 'Fictional example. Several made-up costs fall on the same day, so that day lists each one.',
-  wendell:
-    'Fictional example. Only the checking account is counted. The made-up savings stay out of every figure. The made-up pay by direct deposit is expected, and the figures from each pay day count it, because the checking account is counted. Real deposits can arrive on another day.',
-  noor: 'Fictional example. The plan is 45 days, so monthly costs show by month and a cost due after the plan end is listed as owed later. Rent and the phone bill come again every month, past the plan end.',
-  lena: 'Fictional example. A made-up $90 cash withdrawal with a $2 fee comes after the money was counted, so only the fee is lost. Cash can run short before the total does. This is not a fee schedule. Real fees depend on the actual card agreement.',
-  gus: 'Fictional example. Some answers are missing, so the figures say what they leave out. Entering the missing amounts fills them in.',
 }
 
 function loaded(example: ExampleId): Session {
@@ -296,167 +251,155 @@ function loaded(example: ExampleId): Session {
   if (!('session' in result)) throw new Error('loadExample failed')
   return result.session
 }
-function pictureOf(example: ExampleId): MoneyPicture {
-  const picture = moneyPicture(loaded(example))
-  if (picture === null) throw new Error('no picture')
-  return picture
+
+function evaluated(example: ExampleId) {
+  const session = loaded(example)
+  const input = toForecastInput(session)
+  if (input === null) throw new Error(`no input for ${example}`)
+  const result = forecast(input)
+  const labelOf = (id: string): string => session.costs.find((c) => c.id === id)?.label ?? id
+  const incomes = incomesOf(session)
+  const marks = payMarks(incomes, input.window.start, bankCountedIn(input))
+  const ring = backOnTrackOf(input, 'plan', incomes)
+  const days = calendarDays(input, 'plan') ?? []
+  const grid = calendarGrid(input, marks, labelOf, 'plan', ring?.date ?? null)
+  const cells = grid?.weeks.flat().filter((c) => c.kind === 'day') ?? []
+  const how = howLong(input)
+  return { session, input, result, labelOf, ring, days, cells, how }
 }
-const dayCells = (picture: MoneyPicture) => picture.calendar?.weeks.flat().filter((cell) => cell.kind === 'day') ?? []
+
 const ids = ['alma', 'tomas', 'wendell', 'noor', 'lena', 'gus'] as const
 const everyone = ['dana', 'john', 'renee', ...ids] as const
 
 describe('the six example people and their figures', () => {
   test.each(ids)('EX2 %s: the headline figures are the hand-checked ones', (id) => {
     const want = CAST[id]
-    const picture = pictureOf(id)
-    expect(loaded(id).fictional).toBe(id)
-    expect(picture.usableTotal.figure).toBe(want.usable)
-    expect(picture.lead.kind).toBe(want.lead.kind)
-    expect(picture.lead.poster).toBe(want.lead.poster)
-    expect(picture.lead.sub).toBe(want.lead.sub)
-    expect(picture.end?.money.figure).toBe(want.end)
-    expect(picture.pocketShort?.label ?? null).toBe(want.runsShort)
-    expect(picture.firstShortAfterPlan?.label ?? null).toBe(want.afterPlan)
-    expect(dayCells(picture).find((cell) => cell.firstShort)?.date ?? null).toBe(want.firstShortDate)
+    const { session, input, result, labelOf, cells, how } = evaluated(id)
+    expect(session.fictional).toBe(id)
+    expect(formatMoney(result.usableTotal, labelOf).figure).toBe(want.usable)
+    expect(formatMoney(result.endBalance, labelOf).figure).toBe(want.end)
+    expect(result.firstShortDay?.date ?? null).toBe(want.firstShortDate)
+    const pocket = result.pocketShortfall
+    const runsShort =
+      pocket === null ? null : `${pocketName[pocket.pocket]} runs short first: ${dayLabel(input.window, pocket.date)}`
+    expect(runsShort).toBe(want.runsShort)
+    const afterPlan =
+      result.firstShortDay === null && how?.outcome.kind === 'short' ? how.outcome.firstShort.date : null
+    expect(afterPlan).toBe(want.afterPlanDate)
+    expect(cells.find((cell) => cell.firstShort)?.date ?? null).toBe(want.firstShortDate)
   })
 
-  test.each(ids)('EX2 %s: every plan day starts, spends and ends at the hand-checked figure', (id) => {
+  test.each(ids)('EX2 %s: every plan day spends and ends at the hand-checked figure', (id) => {
     const want = CAST[id]
-    const picture = pictureOf(id)
-    expect(picture.panels.map((panel) => panel.debitsTotal.figure.replace('−', ''))).toEqual(
-      want.costs.map((cost) => cost.replace('−', '')),
-    )
-    expect(picture.panels.map((panel) => panel.moneyLeft.figure)).toEqual(want.left)
-    // Each day's start is the day before's end.
-    for (let at = 1; at < picture.panels.length; at++)
-      expect(picture.panels[at]?.moneyAvailable.figure).toBe(want.left[at - 1])
-  })
-
-  test.each(ids)('EX2 %s: the note is the ticket text and says Fictional', (id) => {
-    const note = pictureOf(id).fictionalNote
-    expect(note).toBe(NOTES[id])
-    expect(note?.startsWith('Fictional example.')).toBe(true)
-    expect(findBannedPhrases(note ?? '')).toEqual([])
-  })
-
-  test('EX2 a loaded example that is then edited shows no note, as for Dana', () => {
-    const edited = apply(loaded('alma'), {
-      type: 'setSnapshot',
-      snapshot: {
-        time: null,
-        cash: { kind: 'known', cents: 1 },
-        card: { amount: { kind: 'notApplicable' }, access: 'unknown' },
-      },
-    })
-    if (!('session' in edited)) throw new Error('setSnapshot failed')
-    expect(edited.session.fictional).toBe('alma')
-    expect(moneyPicture(edited.session)?.fictionalNote).toBeNull()
-  })
-
-  test('EX3 Alma: the green circle is on Dec 10 with $120, the pay of $150 is in the figures from that day, and the usable total is $80', () => {
-    const picture = pictureOf('alma')
-    const rings = dayCells(picture).filter((cell) => cell.backOnTrack)
-    expect(rings.map((cell) => cell.date)).toEqual(['2026-12-10'])
-    expect(rings[0]?.payExpected).toBe(true)
-    expect(rings[0]?.payCounted).toBe(true)
-    expect(rings[0]?.name).toContain(', pay expected, counted +$150, back at $0 or above if the pay I expect comes')
-    const panel = picture.panels.find((day) => day.date === '2026-12-10')
-    expect(panel?.moneyAvailable.figure).toBe('−$22 short')
-    expect(panel?.payCredit).toEqual({ label: 'Pay counted', text: '+$150' })
-    expect(panel?.moneyLeft.figure).toBe('$120')
-    expect(panel?.ringNote).toBe('Back at $0 or above on this day if the pay I expect comes.')
-    // The bar is under Dec 10 to 14, and the words With pay are on Dec 11 to 14.
+    const { days, labelOf } = evaluated(id)
     expect(
-      dayCells(picture)
-        .filter((cell) => cell.includesPay)
-        .map((cell) => cell.date),
-    ).toEqual(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'])
-    expect(picture.usableTotal.figure).toBe('$80')
-    expect(picture.headlinePayNote).toBe(
-      'These figures count the pay I expect, from Thu Dec 10. Without that pay, Day 14, Mon Dec 14 reads −$62 short.',
-    )
+      days.map((day) =>
+        formatAmount({
+          kind: 'known',
+          cents: day.debitTotal.kind === 'complete' || day.debitTotal.kind === 'partial' ? day.debitTotal.cents : 0,
+        }),
+      ),
+    ).toEqual(want.costs)
+    expect(days.map((day) => formatMoney(day.combined, labelOf).figure)).toEqual(want.left)
+    for (let at = 1; at < days.length; at++) {
+      expect(formatMoney(days[at]!.available, labelOf).figure).toBe(want.left[at - 1])
+    }
   })
 
-  test('EX4 Wendell: the first deposit is Dec 11, short on Dec 10 and the circle on Dec 11; savings are not counted', () => {
-    const picture = pictureOf('wendell')
-    expect(
-      dayCells(picture)
-        .filter((cell) => cell.backOnTrack)
-        .map((cell) => cell.date),
-    ).toEqual(['2026-12-11'])
-    const panel = picture.panels.find((day) => day.date === '2026-12-11')
-    expect(panel?.moneyLeft.figure).toBe('$98')
-    expect(panel?.payCredit).toEqual({ label: 'Pay counted', text: '+$120' })
-    expect(
-      dayCells(picture)
-        .filter((cell) => cell.payExpected)
-        .map((cell) => cell.date),
-    ).toEqual(CAST.wendell.pays)
-    expect(picture.usableTotal.figure).toBe('$200')
-    expect(picture.bank.join(' ')).toContain('Savings')
-    expect(picture.bank.join(' ')).toContain('$300')
-    expect(picture.bank.join(' ').toLowerCase()).toContain('not counted')
+  test('EX3 Alma: back on track on Dec 10 with $120, pay of $150 counted from that day, usable total $80', () => {
+    const { result, days, cells, labelOf } = evaluated('alma')
+    expect(cells.filter((cell) => cell.backOnTrack).map((cell) => cell.date)).toEqual(['2026-12-10'])
+    expect(cells.filter((cell) => cell.includesPay).map((cell) => cell.date)).toEqual([
+      '2026-12-10',
+      '2026-12-11',
+      '2026-12-12',
+      '2026-12-13',
+      '2026-12-14',
+    ])
+    const dec10 = days.find((day) => day.date === '2026-12-10')
+    expect(formatMoney(dec10!.available, labelOf).figure).toBe('−$22 short')
+    expect(dec10?.credits).toBe(15_000)
+    expect(formatMoney(dec10!.combined, labelOf).figure).toBe('$120')
+    expect(formatMoney(result.usableTotal, labelOf).figure).toBe('$80')
+  })
+
+  test('EX4 Wendell: first deposit Dec 11 brings balance to $98; savings stay not counted', () => {
+    const { session, result, days, cells, labelOf } = evaluated('wendell')
+    expect(cells.filter((cell) => cell.backOnTrack).map((cell) => cell.date)).toEqual(['2026-12-11'])
+    const dec11 = days.find((day) => day.date === '2026-12-11')
+    expect(dec11?.credits).toBe(12_000)
+    expect(formatMoney(dec11!.combined, labelOf).figure).toBe('$98')
+    expect(formatMoney(result.usableTotal, labelOf).figure).toBe('$200')
+    expect(describeBankAccount(session.snapshot!.bank!.savings!)).toBe('$300, not counted')
   })
 
   test.each(['tomas', 'noor', 'lena', 'gus'] as const)(
-    '%s: no green circle, because no counted pay puts the money back',
+    '%s: no back-on-track ring because no counted pay recovers a shortfall',
     (id) => {
-      expect(dayCells(pictureOf(id)).some((cell) => cell.backOnTrack)).toBe(false)
+      expect(evaluated(id).cells.some((cell) => cell.backOnTrack)).toBe(false)
     },
   )
 
   test('the pay marks are the hand-checked ones: only Alma, Wendell and Gus expect pay', () => {
-    for (const id of ids)
+    for (const id of ids) {
       expect(
-        dayCells(pictureOf(id))
-          .filter((cell) => cell.payExpected)
+        evaluated(id)
+          .cells.filter((cell) => cell.payExpected)
           .map((cell) => cell.date),
         id,
       ).toEqual(CAST[id].pays)
+    }
   })
 
-  test('EX6 Noor: no short day in the plan, rent and the phone bill owed later', () => {
-    const picture = pictureOf('noor')
-    expect(picture.noShortLine).toBe('No short day in this plan for the costs listed.')
-    expect(picture.owedLater).toEqual([
-      'Phone: $30 on Wed Feb 10, 2027. Owed later, and not in the end figure.',
-      'Rent or housing: $300 on Wed Jan 20, 2027. Owed later, and not in the end figure.',
+  test('EX6 Noor: no short day in the 45-day plan, rent and phone bill owed later', () => {
+    const { result, days, labelOf } = evaluated('noor')
+    expect(result.firstShortDay).toBeNull()
+    expect(days).toHaveLength(45)
+    expect(
+      result.owedLater.map((item) => `${labelOf(item.costId)}: ${formatAmount(item.amount)} on ${item.on}`),
+    ).toEqual(['Phone: $30 on 2027-02-10', 'Rent or housing: $300 on 2027-01-20'])
+  })
+
+  test('EX7 Lena: cash runs short Dec 11, combined Dec 12, and $2 withdrawal fee lands on Dec 2', () => {
+    const { result, days } = evaluated('lena')
+    expect(result.pocketShortfall).toMatchObject({ pocket: 'cash', date: '2026-12-11' })
+    expect(result.firstShortDay?.date).toBe('2026-12-12')
+    const dec2 = days.find((day) => day.date === '2026-12-02')
+    expect(dec2?.fees).toEqual([{ withdrawalId: 'w1', amount: { kind: 'known', cents: 200 } }])
+    expect(dec2?.debitTotal).toEqual({ kind: 'complete', cents: 1400 })
+  })
+
+  test('EX8 Gus: partial figures state every omission and unknown phone amount is never zero', () => {
+    const { result, labelOf } = evaluated('gus')
+    expect(formatMoney(result.usableTotal, labelOf).lines).toEqual([
+      'does not include: card money, access not confirmed',
     ])
-    expect(picture.panels).toHaveLength(45)
-  })
-
-  test('EX7 Lena: cash runs short on Dec 11, the total on Dec 12, and the $2 fee is a line of Dec 2', () => {
-    const picture = pictureOf('lena')
-    expect(picture.pocketShort?.label).toBe('Cash runs short first: Day 11, Fri Dec 11')
-    expect(picture.firstShort?.label).toBe('First short day: Day 12, Sat Dec 12')
-    const dec2 = picture.panels.find((day) => day.date === '2026-12-02')
-    expect(dec2?.debits.map((line) => line.text)).toContain('Withdrawal fee −$2')
-    expect(dec2?.debitsTotal.figure).toBe('−$14')
-  })
-
-  test('EX8 Gus: every figure says what it leaves out, and the unknown phone amount is never zero', () => {
-    const picture = pictureOf('gus')
-    expect(picture.usableTotal.lines).toEqual(['does not include: card money, access not confirmed'])
-    expect(picture.end?.money.lines).toEqual([
+    expect(formatMoney(result.endBalance, labelOf).lines).toEqual([
       'does not include: card money, access not confirmed; Phone, amount not known; Calling card, no date',
     ])
-    expect(picture.cardAccess).toBe("Card access: I don't know")
-    expect(picture.unscheduled).toEqual(['Calling card: $15. No date yet, so it is in no figure.'])
-    expect(picture.owedLater).toEqual([
-      'Rent or housing: $350 on Mon Dec 28, 2026. Owed later, and not in the end figure.',
+    expect(result.unscheduled.map((item) => `${labelOf(item.costId)}: ${formatAmount(item.amount)}`)).toEqual([
+      'Calling card: $15',
     ])
+    expect(
+      result.owedLater.map((item) => `${labelOf(item.costId)}: ${formatAmount(item.amount)} on ${item.on}`),
+    ).toEqual(['Rent or housing: $350 on 2026-12-28'])
   })
 
   test('Dana, John and Renee show their expected headline figures', () => {
-    expect(pictureOf('dana').lead.poster).toBe('Fri Jan 1')
-    expect(pictureOf('dana').usableTotal.figure).toBe('$4,000')
-    expect(pictureOf('dana').end?.money.figure).toBe('−$1,282.98 short')
-    expect(pictureOf('john').lead.poster).toBe('Fri Dec 11')
-    expect(pictureOf('john').usableTotal.figure).toBe('$178')
-    expect(pictureOf('john').end?.money.figure).toBe('−$37 short')
-    expect(pictureOf('renee').lead.poster).toBe('Sat Dec 12')
-    expect(pictureOf('renee').usableTotal.figure).toBe('$150')
-    expect(pictureOf('renee').end?.money.figure).toBe('−$30 short')
+    const dana = evaluated('dana')
+    expect(formatDate(dana.result.firstShortDay!.date)).toBe('Fri Jan 1')
+    expect(formatMoney(dana.result.usableTotal, dana.labelOf).figure).toBe('$4,000')
+    expect(formatMoney(dana.result.endBalance, dana.labelOf).figure).toBe('−$1,282.98 short')
+
+    const john = evaluated('john')
+    expect(formatDate(john.result.firstShortDay!.date)).toBe('Fri Dec 11')
+    expect(formatMoney(john.result.usableTotal, john.labelOf).figure).toBe('$178')
+    expect(formatMoney(john.result.endBalance, john.labelOf).figure).toBe('−$37 short')
+
+    const renee = evaluated('renee')
+    expect(formatDate(renee.result.firstShortDay!.date)).toBe('Sat Dec 12')
+    expect(formatMoney(renee.result.usableTotal, renee.labelOf).figure).toBe('$150')
+    expect(formatMoney(renee.result.endBalance, renee.labelOf).figure).toBe('−$30 short')
   })
 
   test('loading each person gives that person and no other, and ten are on offer', () => {

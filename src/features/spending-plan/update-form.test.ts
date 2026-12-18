@@ -5,12 +5,6 @@ import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../../content/banned-phrases'
 import {
   apply,
-  danaAgreed37Session,
-  danaAsked37Session,
-  danaDay7EndSession,
-  danaDay7MidSession,
-  prdDanaSession,
-  danaPreWithdrawalSession,
   describeMissing,
   emptySession,
   forecast,
@@ -24,6 +18,14 @@ import {
   type Rejection,
   type Session,
 } from '../../domain'
+import {
+  danaAgreed37Session,
+  danaAsked37Session,
+  danaDay7EndSession,
+  danaDay7MidSession,
+  prdDanaSession,
+  danaPreWithdrawalSession,
+} from '../../domain/fixtures'
 import type { DayDraft, MoneyDraft } from '../../design/primitives/field-values'
 import { blankBank, errorSummary, MESSAGE_GENERIC, MESSAGE_RANGE, parseMessage } from './entry-form'
 import {

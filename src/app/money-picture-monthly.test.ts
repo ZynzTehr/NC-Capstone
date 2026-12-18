@@ -1,68 +1,44 @@
-// Rows MC4 to MC6 and MW1 to MW4 of ticket 45: the picture's lines for a monthly cost, and the strings M1 to M15.
+// src/app/money-picture-monthly.test.ts
+// Rows MW1 to MW4 of ticket 45 plus migrated banned-phrase checks for live domain how-long and income wording (M24, IW4).
 import { describe, expect, test } from 'vite-plus/test'
 import { name } from '../../app.config'
 import { findBannedPhrases } from '../content/banned-phrases'
-import { weekSheetFigures } from '../sheets/index'
 import {
+  describeHowLong,
+  describePay,
+  howLong,
+  howLongCarriedHeading,
   howLongCarriedHeadingBoth,
   howLongCarriedHeadingMonthly,
+  howLongCarryClause,
   howLongCarryClauseBoth,
   howLongCarryClauseMonthly,
+  howLongCounting,
+  howLongHeading,
   howLongMonthlyCounting,
+  howLongNoCostsSheet,
+  howLongNoFigureSheet,
+  howLongPartial,
+  incomeSourceWords,
+  laterPaysLine,
+  livePay,
+  payRepeatWords,
+  reneeExampleSession,
+  toForecastInput,
+  type IncomeExpectation,
 } from '../domain'
-import { foodInput, monthly, rentInput, sessionOf } from '../domain/monthly-test-support'
-import { continueWords } from '../features/resume/continue-words'
+import { prdDanaSession } from '../domain/fixtures'
+import { rentInput, sessionOf } from '../domain/monthly-test-support'
 import { ENTER_WHEN_ORDER, WHEN_WORDS } from '../design/primitives/forms/costs-section'
-import { moneyPicture } from '../features/spending-plan/money-picture'
+import { continueWords } from '../features/resume/continue-words'
+import { weekSheetFigures } from '../sheets/index'
 
-const picture = (cost = rentInput(), over: { unsure?: boolean } = {}) => {
-  const found = moneyPicture(sessionOf(100000, [cost], { unsure: over.unsure ?? true }))
-  if (found === null) throw new Error('no picture')
-  return found
-}
-
-describe('the money picture of a monthly cost', () => {
-  test('MC4 the day panel of Day 32 lists the rent as any cost, and the total says −$600', () => {
-    const panel = picture().panels.find((p) => p.date === '2027-01-01')
-    expect(panel?.debits.map((d) => d.text)).toEqual(['Rent −$600 (cash)'])
-    expect(panel?.debitsTotal.figure).toBe('−$600')
-    expect(panel?.heading).toBe('Day 32, Fri Jan 1')
-  })
-
-  test('MC5 the cost line says every month on the 1st, and through the last due date when there is one', () => {
-    expect(picture().costs).toEqual([
-      'Rent: $600 every month on the 1st, from Day 1, Tue Dec 1. Can be paid by: Cash only.',
-    ])
-    expect(picture(rentInput({ schedule: monthly(1, '2026-12-01', '2027-03-01') })).costs).toEqual([
-      'Rent: $600 every month on the 1st, from Day 1, Tue Dec 1 through Mon Mar 1, 2027. Can be paid by: Cash only.',
-    ])
-  })
-
-  test('the picture of Rent: covers 31 days, runs short Fri Jan 1, and the monthly clause', () => {
-    const { howLong } = picture(rentInput(), { unsure: false })
-    expect(howLong.covers).toBe('Covers your listed costs for 31 days.')
-    expect(howLong.runsShort).toBe('(Money runs short Fri Jan 1)')
-    expect(howLong.carryClause).toBe('Monthly costs carry on past the plan end.')
-  })
-
-  test('rent first due after the plan is owed later with its amount and date', () => {
-    const found = picture(rentInput({ schedule: monthly(1, '2027-01-01') }), { unsure: false })
-    expect(found.owedLater).toEqual(['Rent: $600 on Fri Jan 1, 2027. Owed later, and not in the end figure.'])
-    expect(found.end?.money.figure).toBe('$1,000')
-  })
-
-  test('the week sheet figures of Rent read as the picture does', () => {
+describe('monthly week sheet figures and ticket 45 strings', () => {
+  test('the week sheet figures of Rent read $400 at end of plan', () => {
     const figures = weekSheetFigures(sessionOf(100000, [rentInput()]))
     expect(figures?.end.figure).toBe('$400')
   })
 
-  test('a daily cost alone is worded as it was', () => {
-    const { howLong } = picture(foodInput(), { unsure: false })
-    expect(howLong.carryClause).toBe('Daily costs carry on past the plan end.')
-  })
-})
-
-describe('the strings of ticket 45', () => {
   const M = {
     M1: WHEN_WORDS.monthly,
     M9a: howLongCarryClauseMonthly,
@@ -103,6 +79,57 @@ describe('the strings of ticket 45', () => {
   test('MW4 M9 to M12 say safe, covered, fine, all set, guaranteed, will be or you are nowhere', () => {
     for (const id of ['M9a', 'M9b', 'M10a', 'M10b', 'M12'] as const) {
       expect(M[id], id).not.toMatch(/\b(safe|covered|fine|all set|guaranteed|will be|you are)\b/i)
+    }
+  })
+
+  test('M24 live how-long wording passes banned-phrase checks', () => {
+    const texts: string[] = [
+      howLongHeading,
+      howLongCarriedHeading,
+      howLongCounting,
+      howLongPartial,
+      howLongNoCostsSheet,
+      howLongNoFigureSheet,
+      howLongCarryClause,
+    ]
+    for (const session of [prdDanaSession, reneeExampleSession, sessionOf(100000, [rentInput()])]) {
+      const input = toForecastInput(session)
+      if (input === null) continue
+      const labelOf = (id: string) => session.costs.find((c) => c.id === id)?.label ?? id
+      const how = describeHowLong(howLong(input), input.window, labelOf, input.costs.length, livePay(input))
+      texts.push(how.covers, ...how.leftOut, ...how.carried.flatMap((c) => [c.label, c.value]))
+      if (how.runsShort !== null) texts.push(how.runsShort)
+      if (how.carryClause !== null) texts.push(how.carryClause)
+      if (how.partialNote !== null) texts.push(how.partialNote)
+      if (how.pocketAfterPlan !== null) texts.push(how.pocketAfterPlan.label, how.pocketAfterPlan.date)
+      if (how.counting !== null) texts.push(how.counting)
+    }
+    for (const text of texts) expect(findBannedPhrases(text), text).toEqual([])
+  })
+
+  test('IW4 income repeat/source/pay wording passes banned-phrase checks and avoids reassuring words', () => {
+    const sampleIncome: IncomeExpectation = {
+      amount: { kind: 'known', cents: 8000 },
+      expectedOn: { kind: 'known', date: '2026-12-04' },
+      usableOn: { kind: 'known', date: '2026-12-05' },
+      method: 'payCard',
+      confirmed: 'unknown',
+      source: 'unemployment',
+      repeats: 'weekly',
+    }
+    const plan = { start: '2026-12-01', lengthDays: 14 }
+    const texts = [
+      ...Object.values(payRepeatWords),
+      ...Object.values(incomeSourceWords),
+      describePay(sampleIncome, plan),
+      laterPaysLine(['2027-01-08', '2027-01-22']),
+      laterPaysLine(['2027-01-08', '2027-01-22'], true),
+    ]
+    for (const text of texts) {
+      expect(findBannedPhrases(text), text).toEqual([])
+      for (const banned of ['safe', 'enough', 'will arrive', name.toLowerCase()]) {
+        expect(text.toLowerCase(), text).not.toContain(banned)
+      }
     }
   })
 })

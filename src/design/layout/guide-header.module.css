@@ -177,10 +177,6 @@
     line-height: 1.15;
     padding: 0.25rem 0.35rem;
   }
-
-  .allTopics {
-    display: none;
-  }
 }
 
 @media screen and (max-width: 30em) {

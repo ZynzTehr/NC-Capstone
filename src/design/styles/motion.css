@@ -20,13 +20,6 @@
   }
 }
 
-@keyframes lead-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--motion-rise));
-  }
-}
-
 @keyframes dialog-in {
   from {
     opacity: 0;
@@ -72,9 +65,8 @@
 
 @media screen and (prefers-reduced-motion: no-preference) {
   /* Every screen change: the new screen fades in and rises a little. A screen is keyed afresh on every change (shell.tsx), so the
-     keyframes run on arrival and on nothing else. The money picture's own parts, below, are the one exception: its lead has a
-     stagger of its own. */
-  :root[data-motion='full'] main > :not([data-screen-loading]):not(:has([data-lead])) {
+     keyframes run on arrival and on nothing else. */
+  :root[data-motion='full'] main > :not([data-screen-loading]) {
     animation: screen-in var(--motion-screen) var(--motion-ease) backwards;
   }
 
@@ -82,44 +74,13 @@
     animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
   }
 
-  /* A door or a card that grew into the window (grow-into.ts) has covered the old screen already: the new one waits for the
-     surface to be most of the way there and then fades in as it fades out. The mark is on the root for that long. */
-  :root[data-motion='full'][data-grow] main > :not(:has([data-lead])) {
-    animation-delay: calc(var(--motion-into) * 0.7);
-  }
-
-  /* The money picture: the poster date rises first and each line under it follows a little after the one before. The rest of the
-     picture arrives after the lead, as one. */
-  :root[data-motion='full'] [data-lead] > * {
-    animation: lead-in var(--motion-lead) var(--motion-ease) backwards;
-  }
-
-  :root[data-motion='full'] [data-lead] > :nth-child(n + 3) {
-    animation-delay: var(--motion-gap);
-  }
-
-  :root[data-motion='full'] [data-lead] > :nth-child(n + 4) {
-    animation-delay: calc(2 * var(--motion-gap));
-  }
-
-  :root[data-motion='full'] [data-lead] > :nth-child(n + 5) {
-    animation-delay: calc(3 * var(--motion-gap));
-  }
-
-  :root[data-motion='full'] main > :has([data-lead]) > :not(:has([data-lead])),
-  :root[data-motion='full'] main > :has([data-lead]) > :has([data-lead]) > :not([data-lead]) {
-    animation: screen-in var(--motion-screen) var(--motion-ease) calc(3 * var(--motion-gap)) backwards;
-  }
-
   /* The day panel and the fold hold money, so they only fade, on the same curve: nothing that carries an amount travels. */
   :root[data-motion='full'] [data-day-panel],
-  :root[data-motion='full'] section[aria-labelledby='money-howlong'],
   :root[data-motion='full'] details[open] > :not(summary) {
     animation: screen-fade var(--motion-lead) var(--motion-ease) backwards;
   }
 
   :root[data-motion='light'] [data-day-panel],
-  :root[data-motion='light'] section[aria-labelledby='money-howlong'],
   :root[data-motion='light'] details[open] > :not(summary) {
     animation: screen-fade var(--motion-fast) var(--motion-ease-state) backwards;
   }

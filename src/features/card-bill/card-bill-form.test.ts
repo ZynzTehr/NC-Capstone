@@ -8,9 +8,7 @@ import {
   fromReturnValues,
   hardshipQuestionIds,
   hardshipStatusOrder,
-  reneeDraftedSession,
   reneeExampleSession,
-  reneeReturnDay9EndSession,
   toForecastInput,
   toReturnValues,
   type Command,
@@ -19,6 +17,7 @@ import {
   type HardshipStatus,
   type Session,
 } from '../../domain'
+import { reneeDraftedSession, reneeReturnDay9EndSession } from '../../domain/fixtures'
 import { hardshipBranchRows } from '../../sheets/index'
 import { errorSummary } from '../../design/primitives/forms/field-errors'
 import { billOf, modeOf } from './card-bill-state'

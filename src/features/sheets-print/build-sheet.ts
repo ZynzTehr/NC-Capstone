@@ -128,11 +128,6 @@ export function sheetCanShow(memory: Memory): boolean {
   return canBuild(memory, false, () => true)
 }
 
-/** The copy screen needs a sheet with at least one section to copy by hand. */
-export function copyCanShow(memory: Memory): boolean {
-  return canBuild(memory, true, (sheet) => sheet.sections.some((section) => section.copyByHand))
-}
-
 /** The sheet the printer gets, or, with `copy`, the sheet whose plain text the copy-by-hand screen shows. */
 export function buildSheet(
   subject: SheetSubject | null,

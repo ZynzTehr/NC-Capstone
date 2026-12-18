@@ -94,7 +94,10 @@ for (const path of loaded) {
 console.log(`${String(total).padStart(8)} B gzip  total (limit ${FIRST_LOAD_LIMIT_BYTES})`)
 if (total > FIRST_LOAD_LIMIT_BYTES)
   problems.push(`first load is ${total} bytes, over the ${FIRST_LOAD_LIMIT_BYTES} limit`)
-const gzipSizes = files.map((path) => ({ path: path.split('\\').join('/'), bytes: gzipBytes(path) }))
+const gzipSizes = files
+  .map((path) => path.split('\\').join('/'))
+  .filter((path) => /(^|\/)assets\/[^/]+\.(js|css)$/.test(path))
+  .map((path) => ({ path, bytes: gzipBytes(path) }))
 problems.push(...lazyChunkProblems(assets, gzipSizes))
 problems.push(...scanChunkProblems(assets, gzipSizes))
 

@@ -346,6 +346,24 @@ test.describe('start', () => {
     await a11y.check('error-screen/error')
   })
 
+  test('S12b a failed lazy chunk load still renders the static ErrorScreen instead of hanging', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('S12b repeats the error screen checked by S12')
+    await page.goto('/')
+    await expect(start_heading(page, START_HEADING)).toBeVisible()
+    await page.route('**/assets/*.js', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: 'throw new Error("planted chunk failure");' })
+    })
+    await start_tabTo(page, 'Blank worksheet')
+    await page.keyboard.press('Enter')
+    await expect(start_heading(page, 'Sorry, this screen hit a snag')).toBeVisible()
+    await expect(page.getByText('There are no return values to copy yet.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Go back to Start' })).toBeVisible()
+  })
+
   test('S13 Go back to Start keeps the work in the tab', async ({ page, a11y }) => {
     a11y.notApplicable('S13 repeats Start, which S1 checks')
     await page.goto('/')

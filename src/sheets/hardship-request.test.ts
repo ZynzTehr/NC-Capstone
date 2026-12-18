@@ -19,13 +19,12 @@ import {
   hardshipQuestionIds,
   hardshipStatusOrder,
   hardshipStatusWords,
-  reneeConfirmedSession,
-  reneeDraftedSession,
   reneeExampleSession,
   type Amount,
   type Command,
   type Session,
 } from '../domain'
+import { reneeConfirmedSession, reneeDraftedSession } from '../domain/fixtures'
 import {
   allAnswered,
   branchHeadings,

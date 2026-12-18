@@ -2,9 +2,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 import {
   apply,
-  danaAgreed37Session,
-  danaPreWithdrawalCardFoodSession,
-  danaPreWithdrawalSession,
   describeHowLong,
   emptySession,
   exampleSessions,
@@ -12,11 +9,7 @@ import {
   fromReturnValues,
   howLong,
   howLongCounting,
-  prdDanaSession,
-  reneeConfirmedSession,
-  reneeDraftedSession,
   reneeExampleSession,
-  reneeReturnDay9EndSession,
   returnLineNumbers,
   toForecastInput,
   toReturnValues,
@@ -27,6 +20,15 @@ import {
   type Session,
   type SnapshotInput,
 } from '../domain'
+import {
+  danaAgreed37Session,
+  danaPreWithdrawalCardFoodSession,
+  danaPreWithdrawalSession,
+  prdDanaSession,
+  reneeConfirmedSession,
+  reneeDraftedSession,
+  reneeReturnDay9EndSession,
+} from '../domain/fixtures'
 import { blankWeekSheet } from './blank-week-sheet'
 import { hardshipSummaryBlocks } from './hardship-request'
 import { toCopyText, toPlainText } from './to-plain-text'

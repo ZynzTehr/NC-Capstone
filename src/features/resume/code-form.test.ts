@@ -4,9 +4,6 @@ import { describe, expect, test } from 'vite-plus/test'
 import {
   analyse,
   apply,
-  danaAgreed37Session,
-  danaDay7EndSession,
-  prdDanaSession,
   encodeResume,
   reneeExampleSession,
   toReturnValues,
@@ -15,6 +12,7 @@ import {
   type ReturnValues,
   type Session,
 } from '../../domain'
+import { danaAgreed37Session, danaDay7EndSession, prdDanaSession } from '../../domain/fixtures'
 import { weekSheetFigures } from '../../sheets/index'
 import { resumeStream, wordsOfStream } from '../../domain'
 import { codeMessage, codeWords } from './code-words'

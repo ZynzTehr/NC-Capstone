@@ -4,7 +4,8 @@ import { findBannedPhrases } from '../content/banned-phrases'
 import { longDate, register } from '../content/index'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../content/register-dates.ts'
 import type { Register } from '../content/index'
-import { apply, prdDanaSession, reneeConfirmedSession, type ActionInput, type Command, type Session } from '../domain'
+import { apply, type ActionInput, type Command, type Session } from '../domain'
+import { prdDanaSession, reneeConfirmedSession } from '../domain/fixtures'
 import {
   actionLabel,
   actionSummariesClosing,

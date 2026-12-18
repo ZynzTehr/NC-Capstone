@@ -1,14 +1,8 @@
 // Unit suite code-grid: pure state, keyboard/paste navigation, Line 1 auto-expansion, gap handling and domain parity for
 // the 6-box-per-line word grid on Continue my work.
 import { describe, expect, test } from 'vite-plus/test'
-import {
-  encodeResume,
-  MAX_RESUME_LINES,
-  prdDanaSession,
-  reneeExampleSession,
-  toReturnValues,
-  WORDS_PER_LINE,
-} from '../../domain'
+import { encodeResume, MAX_RESUME_LINES, reneeExampleSession, toReturnValues, WORDS_PER_LINE } from '../../domain'
+import { prdDanaSession } from '../../domain/fixtures'
 import {
   addLine,
   analyseGrid,

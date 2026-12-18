@@ -1,6 +1,6 @@
 // Unit suite not-counted: rows N1 to N2.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaPreWithdrawalSession } from '../../domain'
+import { danaPreWithdrawalSession } from '../../domain/fixtures'
 import { toEntryDraft } from './entry-form'
 import { stillSaved } from './not-counted'
 

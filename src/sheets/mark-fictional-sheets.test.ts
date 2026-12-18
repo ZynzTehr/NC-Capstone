@@ -3,15 +3,8 @@
 // the example's mark once the session does.
 import { describe, expect, it } from 'vite-plus/test'
 import { findBannedPhrases } from '../content/banned-phrases'
-import {
-  apply,
-  danaExampleSession,
-  reneeConfirmedSession,
-  replayReturnValues,
-  toReturnValues,
-  type Command,
-  type Session,
-} from '../domain'
+import { apply, danaExampleSession, replayReturnValues, toReturnValues, type Command, type Session } from '../domain'
+import { reneeConfirmedSession } from '../domain/fixtures'
 import { hardshipRequestSheet } from './hardship-request'
 import { weekSheet } from './week-sheet'
 

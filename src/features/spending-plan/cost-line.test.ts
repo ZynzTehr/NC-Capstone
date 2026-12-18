@@ -1,6 +1,6 @@
 // Unit suite cost-line: rows E19 of ticket 56, the short line and the badge of a closed cost row. Expected values are literals.
 import { describe, expect, test } from 'vite-plus/test'
-import { danaExampleSession } from './test-support'
+import { prdDanaSession as danaExampleSession } from '../../domain/fixtures'
 import {
   costNeedsPocket,
   costOneLine,

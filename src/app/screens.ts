@@ -45,7 +45,7 @@ const Clear = lazyScreen(async () => (await import('../features/utility/clear'))
 const Credit = lazyScreen(async () => (await import('../features/credit/credit')).Credit)
 const CreditRoute = lazyScreen(async () => (await import('../features/credit/credit-route')).CreditRoute)
 
-/** Lazy-loaded dialogs and error fallback, keeping them out of the initial entry chunk (ADR 0005). */
+/** Lazy-loaded dialogs, keeping them out of the initial entry chunk (ADR 0005). */
 export const LazyAboutDialog = lazy(async () => ({
   default: (await import('../features/utility/about')).AboutDialog,
 }))
@@ -61,9 +61,11 @@ export const LazySaveOptionsDialog = lazy(async () => ({
 export const LazyWhereToStartDialog = lazy(async () => ({
   default: (await import('../features/cover/where-to-start-dialog')).WhereToStartDialog,
 }))
-export const LazyErrorScreen = lazy(async () => ({
-  default: (await import('./error-screen')).ErrorScreen,
-}))
+
+/** Lazy loader for ErrorScreen's return-block text, keeping forecast/return-values out of the initial Start bundle. */
+export async function loadReturnBlockCopy() {
+  return (await import('../sheets/return-block')).returnBlockCopyText
+}
 
 const COPYABLE_SHEETS = new Set(['blankWeekSheet', 'weekSheet', 'creditRoute'])
 
