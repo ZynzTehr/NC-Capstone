@@ -69,14 +69,11 @@ function ScreenEffects(props: { screen: ScreenId; title: string; serial: number 
     document.title = `${title} - ${name}`
     if (serial === 0 || focused.current === serial) return
     focused.current = serial
-    // A screen that has put focus on a field the person asked for, or a modal dialog open over it, keeps focus.
+    // A screen that has put focus on a field the person asked for, or an open chrome modal (About/Motion/Help/Save), keeps focus.
     const active = document.activeElement
     if (
       modalOpenRef.current ||
-      document.querySelector('dialog[open]') !== null ||
-      (active instanceof HTMLElement &&
-        active !== document.body &&
-        (active.closest('main') !== null || active.closest('dialog') !== null))
+      (active instanceof HTMLElement && active !== document.body && active.closest('main') !== null)
     ) {
       document.documentElement.scrollTop = 0
       return
