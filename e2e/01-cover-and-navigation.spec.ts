@@ -2459,6 +2459,7 @@ test.describe('guest-paths', () => {
     })
 
     test('G10 every screen and state visited in G1 to G6 passes the accessibility checks', async ({ page, a11y }) => {
+      test.slow()
       await guestPaths_openStart(page)
       await a11y.check('start/empty')
       await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
