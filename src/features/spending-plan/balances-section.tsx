@@ -142,7 +142,7 @@ export function BalancesSection(props: {
         const visible = kind === 'checking' ? showChecking : showSavings
         if (!visible) return null
         const label = kind === 'checking' ? 'Checking account' : 'Savings account'
-        const id = `bank:${kind}:amount`
+        const id = `bank:${kind}`
         return (
           <div key={kind} className={styles.revealBox}>
             <MoneyField

@@ -112,9 +112,7 @@ export function Credit(): ReactElement {
           chatMotionClass={chatMotionClass}
           folderMotionClass={folderMotionClass}
           idChecks={idChecks}
-          supportChecks={supportChecks}
           onToggleId={toggleId}
-          onToggleSupport={toggleSupport}
           onOpenRoute={openRoute}
         />
       ) : null}

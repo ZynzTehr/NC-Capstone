@@ -84,13 +84,16 @@ export function CardFeeDialog(props: {
     if (feeUnknown) {
       feeAmount = { kind: 'unknown' }
     } else {
-      const p1 =
-        issuerFeeText.trim() === ''
-          ? { ok: true as const, amount: { kind: 'known' as const, cents: 0 } }
-          : parseMoney(issuerFeeText.trim())
+      const issuerTrimmed = issuerFeeText.trim()
+      const ownerTrimmed = ownerFeeText.trim()
+      if (issuerTrimmed === '' || (kind === 'withdrawal' && ownerTrimmed === '')) {
+        setError('Enter fee amounts (enter 0 if none), or check “I don’t know the fee yet.”')
+        return
+      }
+      const p1 = parseMoney(issuerTrimmed)
       const p2 =
-        kind === 'withdrawal' && ownerFeeText.trim() !== ''
-          ? parseMoney(ownerFeeText.trim())
+        kind === 'withdrawal'
+          ? parseMoney(ownerTrimmed)
           : { ok: true as const, amount: { kind: 'known' as const, cents: 0 } }
       if (!p1.ok || p1.amount.kind !== 'known' || !p2.ok || p2.amount.kind !== 'known') {
         setError('Enter fee amounts like 0, 2, or 3.50 — or check “I don’t know the fee yet.”')
@@ -210,7 +213,10 @@ export function CardFeeDialog(props: {
                           ? { type: 'removeWithdrawal', id: entry.id }
                           : { type: 'removeCost', id: entry.id },
                       )
-                      if (res.ok) onCommit(res.session, 'Removed card fee from your plan.')
+                      if (res.ok) {
+                        if (editingId === entry.id) resetForm()
+                        onCommit(res.session, 'Removed card fee from your plan.')
+                      }
                     }}
                   >
                     Remove

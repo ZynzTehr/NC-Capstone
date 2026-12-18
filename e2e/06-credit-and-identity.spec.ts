@@ -951,3 +951,14 @@ test('PR5 each printed route is one page, the report route at most two, with no 
     await page.emulateMedia({ media: 'screen' })
   }
 })
+
+test('QS7 Identity theft tab does not show child support Compare the records checklist', async ({ page, a11y }) => {
+  a11y.notApplicable('QS1 checks credit/empty; this checks tab content isolation')
+  await openQuestion(page)
+  const tablist = page.getByRole('tablist', { name: 'Credit and identity topics' })
+  await tablist.getByRole('tab', { name: 'Identity theft', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'What to do next', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare the records', exact: true })).toHaveCount(0)
+  await tablist.getByRole('tab', { name: 'Child support', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Compare the records', exact: true })).toBeVisible()
+})

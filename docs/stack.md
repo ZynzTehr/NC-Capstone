@@ -152,7 +152,7 @@ On 2026-12-09 the owner replaced the second half of the opening page with one co
 
 ### The withdrawn-state export (ticket 29)
 
-- A second export, `artifacts/withdrawn-export/`, is built by `vp run build:withdrawn` with a test register that marks four records withdrawn. It is served on port 4175 (port 4174 is used by `scripts/lab-run.ts`) for the `stale-and-withdrawn` suite only and carries a `test-register` meta tag. `check-export` fails when `out/` carries that tag, and the deploy script uploads `out/` alone.
+- A second export, `artifacts/withdrawn-export/`, is built by `vp run build:withdrawn` with a test register that marks four records withdrawn. It is served on port 4175 for the `stale-and-withdrawn` suite only and carries a `test-register` meta tag. `check-export` fails when `out/` carries that tag, and the deploy script uploads `out/` alone.
 
 ## Sources
 

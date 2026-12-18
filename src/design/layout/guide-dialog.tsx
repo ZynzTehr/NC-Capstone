@@ -48,6 +48,16 @@ export function GuideDialog(props: {
   const bodyRef = useRef<HTMLDivElement>(null)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevDirty, setPrevDirty] = useState(dirty)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (confirmDiscard) setConfirmDiscard(false)
+  }
+  if (dirty !== prevDirty) {
+    setPrevDirty(dirty)
+    if (!dirty && confirmDiscard) setConfirmDiscard(false)
+  }
   const showDiscard = open && dirty && confirmDiscard
 
   useEffect(() => {
@@ -55,8 +65,9 @@ export function GuideDialog(props: {
   }, [showDiscard])
 
   const requestClose = useCallback((): void => {
-    if (dirty && !showDiscard) {
-      setConfirmDiscard(true)
+    if (dirty) {
+      if (showDiscard) keepEditingRef.current?.focus()
+      else setConfirmDiscard(true)
       return
     }
     setConfirmDiscard(false)
@@ -151,7 +162,8 @@ export function GuideDialog(props: {
                 className={shell.wrenInline}
                 onClick={() => {
                   if (dirty) {
-                    setConfirmDiscard(true)
+                    if (showDiscard) keepEditingRef.current?.focus()
+                    else setConfirmDiscard(true)
                     return
                   }
                   onClose()

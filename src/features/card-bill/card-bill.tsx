@@ -107,6 +107,15 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
     setStep(next)
     if (typeof document !== 'undefined') document.documentElement.scrollTop = 0
   }
+  const openBillFold = (): void => {
+    setBillFoldOpen(true)
+    pendingFocus.current = 'c:bill:kind'
+  }
+  const promptForBill = (message: string): void => {
+    setStatusMessage(message)
+    openBillFold()
+    goStep('prepare')
+  }
   const toggleCheck = (idx: number): void => setChecks((p) => p.map((v, i) => (i === idx ? !v : v)))
 
   const ensureRequest = (markAsked: boolean): boolean => {
@@ -114,7 +123,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
       const res = submitTerms(
         {
           ...draft.terms,
-          proposed: offerText.trim() === '' ? draft.terms.proposed : { text: offerText.trim(), choice: 'typed' },
+          proposed: { text: offerText.trim(), choice: 'typed' },
           status: markAsked && req.status === 'drafted' ? 'asked' : draft.terms.status,
         },
         session,
@@ -156,14 +165,11 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
 
   const onShowScript = (): void => {
     const t = offerText.trim()
-    if (t !== '') {
-      const p = parseMoney(t)
-      if (!p.ok) {
-        setOfferError('Enter a dollar amount like 10 or 0, or leave this blank.')
-        return
-      }
-      updateTerms({ proposed: { text: t, choice: 'typed' } }, ['proposed'])
+    if (t !== '' && !parseMoney(t).ok) {
+      setOfferError('Enter a dollar amount like 10 or 0, or leave this blank.')
+      return
     }
+    updateTerms({ proposed: { text: t, choice: 'typed' } }, ['proposed'])
     setOfferError('')
     goStep('script')
   }
@@ -179,10 +185,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
   }
 
   const onSaveTerms = (andPrint: boolean): void => {
-    if (req === null) {
-      if (andPrint) navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })
-      return
-    }
+    if (req === null) return promptForBill('Add your credit card bill details below before keeping answers.')
     const res = submitTerms(draft.terms, session)
     if (!res.ok) return fail(res.errors)
     let latest = session
@@ -195,6 +198,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
     setSummary('')
     const next = toCardBillDraft(latest, billOf(latest, subject.costId))
     setDraft(next)
+    setOfferText(initialOfferText(latest.hardshipRequest?.proposed))
     cardBill.writeDraft({ draft: next, session: latest })
     if (andPrint) navigate('sheet', { sheet: { kind: 'hardshipRequest', ref: null } })
     else {
@@ -206,7 +210,7 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
   const onPrintSheet = (): void => {
     if (req !== null) onSaveTerms(true)
     else if (ensureRequest(false)) navigate('sheet', { sheet: { kind: 'hardshipRequest', ref: null } })
-    else navigate('sheet', { sheet: { kind: 'blankWeekSheet', ref: null } })
+    else promptForBill('Add your credit card bill details below before printing a call sheet.')
   }
 
   const onRemoveYes = (): void => {
@@ -250,25 +254,10 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
       {view.warning === null ? null : <p className={spread.warning}>{view.warning}</p>}
 
       {baseMode === 'help' && bill !== null ? (
-        <NonIssuerNotice
-          view={view}
-          bill={bill}
-          onChangeAnswers={() => {
-            setBillFoldOpen(true)
-            pendingFocus.current = 'c:bill:kind'
-          }}
-        />
+        <NonIssuerNotice view={view} bill={bill} onChangeAnswers={openBillFold} />
       ) : null}
 
-      {baseMode === 'other' && bill !== null ? (
-        <OtherBillNotice
-          view={view}
-          onChangeAnswers={() => {
-            setBillFoldOpen(true)
-            pendingFocus.current = 'c:bill:kind'
-          }}
-        />
-      ) : null}
+      {baseMode === 'other' && bill !== null ? <OtherBillNotice view={view} onChangeAnswers={openBillFold} /> : null}
 
       {step === 'prepare' && baseMode !== 'help' && baseMode !== 'other' ? (
         <PrepareStep
@@ -301,8 +290,8 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
           onPrintSheet={onPrintSheet}
           onToggleCheck={toggleCheck}
           onAsked={() => {
-            ensureRequest(true)
-            goStep('pending')
+            if (ensureRequest(true)) goStep('pending')
+            else promptForBill('Add your credit card bill details below before tracking a reply.')
           }}
           onUpdateWording={updateWording}
         />
@@ -343,6 +332,8 @@ function ReadyCardBill(props: { view: ReadyView }): ReactElement {
           onNavigate={navigate}
         />
       ) : null}
+
+      {step !== 'pending' && statusMessage !== '' ? <output className={spread.note}>{statusMessage}</output> : null}
 
       {step !== 'script' ? (
         <BillDetailsFold

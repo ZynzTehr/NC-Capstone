@@ -696,6 +696,34 @@ test.describe('card-guide', () => {
     await press(page, 'Print these questions')
     await expect(page.locator('main')).toContainText('a'.repeat(200))
   })
+
+  test('B21 card fee modal rejects blank fee amounts and resets form when removing the edited entry', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('card-guide/empty is checked by B1; this checks CardFeeDialog validation and edit-reset state')
+    await cardGuide_openStart(page)
+    await press(page, 'Try an example')
+    await press(page, "Load Dana's example")
+    await expectPicture(page)
+    await backToStart(page)
+    await openGuideFromStart(page)
+    await openStep(page, 'Fees')
+    await press(page, 'Edit my own fees')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await dialog.locator('#card-fee-issuer').fill('')
+    await dialog.getByRole('button', { name: 'Add to my plan', exact: true }).click()
+    await expect(dialog).toContainText('Enter fee amounts (enter 0 if none), or check “I don’t know the fee yet.”')
+    await expect(dialog).toBeVisible()
+
+    // Edit existing entry, then Remove that exact entry -> editingId resets to Add to my plan.
+    await dialog.getByRole('button', { name: 'Edit', exact: true }).first().click()
+    await expect(dialog.getByRole('button', { name: 'Apply fee change', exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).first().click()
+    await expect(dialog.getByRole('button', { name: 'Add to my plan', exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Apply fee change', exact: true })).toHaveCount(0)
+  })
 })
 
 // --- bank-accounts ---
@@ -1007,5 +1035,23 @@ test.describe('bank-accounts', () => {
       await expect(dlg.getByText('Checking', { exact: false })).toHaveCount(0)
       await expect(dlg.getByText('Savings', { exact: false })).toHaveCount(0)
     }
+  })
+
+  test('KB11 invalid bank input on Enter displays inline error, focuses the field, and clears on edit', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('enter/error is covered in the accessibility suite; this checks bank field error binding')
+    await bankAccounts_openStart(page)
+    await openEnter(page)
+    await ensureCheck(page, 'chk-checking')
+    const checkingInput = amountIn(page, 'Checking account')
+    await checkingInput.fill('abc')
+    await press(page, 'See my spending plan')
+    const errText = page.getByText('Enter an amount in dollars, such as 12 or 12.50.', { exact: true })
+    await expect(errText).toBeVisible()
+    await expect(checkingInput).toBeFocused()
+    await checkingInput.fill('100')
+    await expect(errText).toHaveCount(0)
   })
 })

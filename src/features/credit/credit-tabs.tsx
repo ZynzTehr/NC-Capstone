@@ -134,21 +134,10 @@ export function IdentityTab(props: {
   chatMotionClass: string | undefined
   folderMotionClass: string
   idChecks: readonly boolean[]
-  supportChecks: readonly boolean[]
   onToggleId: (idx: number) => void
-  onToggleSupport: (idx: number) => void
   onOpenRoute: (route: string, step?: number) => void
 }): ReactElement {
-  const {
-    routeView,
-    chatMotionClass,
-    folderMotionClass,
-    idChecks,
-    supportChecks,
-    onToggleId,
-    onToggleSupport,
-    onOpenRoute,
-  } = props
+  const { routeView, chatMotionClass, folderMotionClass, idChecks, onToggleId, onOpenRoute } = props
   if (routeView === null || !('steps' in routeView)) {
     return <UnavailableNotice routeView={routeView} onOpen={() => onOpenRoute('credit-identity', 1)} />
   }
@@ -183,7 +172,6 @@ export function IdentityTab(props: {
         </span>
       </p>
       <p className={styles.infoSmall}>Keep your report private. {name} won’t ask for your Social Security number.</p>
-      <SupportCompareFolder folderMotionClass={folderMotionClass} checks={supportChecks} onToggle={onToggleSupport} />
       <section key="folder-identity" className={folderMotionClass} aria-labelledby="id-next-steps-heading">
         <GuideArt name="clip" className={styles.folderClip} />
         <h2 id="id-next-steps-heading" className={spread.slipHead}>

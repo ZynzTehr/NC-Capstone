@@ -967,3 +967,47 @@ test('P1 to P4 printed page caps and print-media footer/strip checks', async ({ 
   const longestReqPages = await writePdf(page, 'artifacts/card-bill/p3-request-longest.pdf')
   expect(longestReqPages?.length ?? 99).toBeLessThanOrEqual(3)
 })
+
+test('J30 card-bill guards missing bill on track/print, clears blank proposed offer, and clears removed extra errors', async ({
+  page,
+  a11y,
+}) => {
+  a11y.notApplicable('card-bill/empty and card-bill/error are covered by J1 and J13')
+  // Empty session: track/print without bill details returns to prepare with bill fold open and clear status.
+  await openStart(page)
+  await openCardBill(page)
+  await press(page, 'Show me what to say')
+  await press(page, 'I asked — track their reply')
+  await expect(page.getByText('Add your credit card bill details below before tracking a reply.')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Credit card minimum', exact: true })).toBeFocused()
+
+  await press(page, 'Show me what to say')
+  await press(page, 'Print call sheet')
+  await expect(page.getByText('Add your credit card bill details below before printing a call sheet.')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Credit card minimum', exact: true })).toBeFocused()
+
+  // Add a bill, enter a proposed offer, then clear it -> ReplyEditor sees blank proposed offer, not stale value.
+  await fillBill(page, {
+    kind: 'Credit card minimum',
+    issuer: "The card's issuer",
+    amount: '40',
+    dueDate: '2026-12-09',
+    permitted: 'Cash only',
+  })
+  await saveBillForm(page)
+  await page.locator('#hardship-offer').fill('15')
+  await press(page, 'Show me what to say')
+  await press(page, 'Edit amount')
+  await page.locator('#hardship-offer').fill('')
+  await press(page, 'Show me what to say')
+  await press(page, 'I asked — track their reply')
+  await openReplyEditor(page)
+  await expect(amountIn(page, 'Payment I will ask for')).toHaveValue('')
+
+  // Add an extra row, trigger validation error, then remove the row -> error summary clears.
+  await press(page, 'Add a fee or catch-up amount')
+  await press(page, 'Keep my answers')
+  await expect(page.locator('main output').first()).toContainText('thing to fix')
+  await press(page, 'Remove this fee or catch-up amount')
+  await expect(page.locator('main output').first()).toHaveText('')
+})

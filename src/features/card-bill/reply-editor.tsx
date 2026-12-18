@@ -172,7 +172,12 @@ export function ReplyEditor(props: {
           <button
             type="button"
             className={controls.plain}
-            onClick={() => onUpdateTerms({ extras: terms.extras.filter((i) => i.key !== extra.key) })}
+            onClick={() =>
+              onUpdateTerms({ extras: terms.extras.filter((i) => i.key !== extra.key) }, [
+                `extra:${extra.key}:amount`,
+                `extra:${extra.key}:on`,
+              ])
+            }
           >
             {words.extraRemove}
           </button>
