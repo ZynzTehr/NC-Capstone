@@ -785,9 +785,25 @@ test.describe('motion', () => {
         }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-motion'] })
       })
       await motion_openStart(page)
-      await motion_loadDana(page)
+      await press(page, 'Try an example')
+      const loadBtn = page.getByRole('button', { name: "Load John's example", exact: true })
+      await expect(loadBtn).toBeVisible()
+      const mountedAnims = await loadBtn.evaluate(async (btn) => {
+        if (btn instanceof HTMLElement) btn.click()
+        const deadline = performance.now() + 10_000
+        while (performance.now() < deadline) {
+          await new Promise((done) => requestAnimationFrame(done))
+          if (document.querySelector('[data-help="picture-sheet"]') === null) continue
+          const now = document.getAnimations().length
+          if (now > 0) return now
+          await new Promise((done) => requestAnimationFrame(done))
+          return document.getAnimations().length
+        }
+        return document.getAnimations().length
+      })
+      await expectPicture(page)
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
-      expect(await animationCount(page), 'the picture at Full has its animations').toBeGreaterThan(0)
+      expect(mountedAnims, 'the picture at Full has its animations').toBeGreaterThan(0)
       await page.evaluate(() => {
         const release: unknown = Reflect.get(window, '__releaseSecondProbe')
         if (typeof release === 'function') release()
