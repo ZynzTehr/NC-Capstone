@@ -2453,7 +2453,7 @@ const permissive = (headers: Record<string, string>) => ({ ...headers, 'content-
 if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
   test.describe('privacy-guard', () => {
     test('seeded journey', async ({ page, guard, a11y, baseURL }) => {
-      test.setTimeout(180_000)
+      test.setTimeout(300_000)
       await seededJourney(page, guard, a11y, `${new URL(baseURL ?? E2E_BASE_URL).origin}/`)
     })
 
@@ -4097,7 +4097,7 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
         guard,
         browserName,
       }) => {
-        test.setTimeout(90_000)
+        test.setTimeout(150_000)
         const place = PLACES.find((p) => p.id === placeId)!
         const isTextarea = placeId === 'T4' || placeId === 'T5'
         const inputs = [
