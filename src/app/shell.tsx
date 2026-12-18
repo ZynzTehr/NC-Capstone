@@ -21,6 +21,7 @@ import { ErrorScreen, warmReturnBlock } from './error-screen'
 import { useLeaveRules } from './leave-rules'
 import { goBack, makeLoadId, onEntry, pushEntry, replaceEntry, replaceWithStart } from './history'
 import { MemoryProvider, useDropCount, useMemory, useMergeSubject, useWrenHolder, type Subject } from './memory'
+import { useModalOpen } from './modal-dialog'
 import { resolveEntry } from './resolve-entry'
 import { screens, type ScreenId } from './screens'
 import { SessionProvider } from './session-context'
@@ -56,8 +57,11 @@ export function useBack(): () => void {
 function ScreenEffects(props: { screen: ScreenId; title: string; serial: number }): null {
   const focused = useRef<number | null>(null)
   const wrenHolder = useWrenHolder()
+  const modalOpen = useModalOpen()
+  const modalOpenRef = useRef(modalOpen)
   const { screen, title, serial } = props
   useLayoutEffect(() => {
+    modalOpenRef.current = modalOpen
     nameRepeats('Clear my work')
     wrenHolder.markScreenReady(screen)
   })
@@ -65,9 +69,15 @@ function ScreenEffects(props: { screen: ScreenId; title: string; serial: number 
     document.title = `${title} - ${name}`
     if (serial === 0 || focused.current === serial) return
     focused.current = serial
-    // A screen that has put focus on a field the person asked for keeps it. Otherwise the heading takes focus.
+    // A screen that has put focus on a field the person asked for, or a modal dialog open over it, keeps focus.
     const active = document.activeElement
-    if (active instanceof HTMLElement && active !== document.body && active.closest('main') !== null) {
+    if (
+      modalOpenRef.current ||
+      document.querySelector('dialog[open]') !== null ||
+      (active instanceof HTMLElement &&
+        active !== document.body &&
+        (active.closest('main') !== null || active.closest('dialog') !== null))
+    ) {
       document.documentElement.scrollTop = 0
       return
     }
