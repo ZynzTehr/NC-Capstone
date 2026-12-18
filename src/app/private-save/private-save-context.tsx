@@ -83,18 +83,23 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
   }, [])
 
   useEffect(() => {
-    if (!autoSaveRef.current || session === syncedSession) return
-    const myGen = genRef.current
     if (session.fictional !== null || isEmptySession(session)) {
-      queueRef.current = queueRef.current.then(() => {
-        if (myGen !== genRef.current) return
+      if (
+        autoSaveRef.current ||
+        handleRef.current !== null ||
+        status === 'saving' ||
+        status === 'synced' ||
+        status === 'conflict'
+      ) {
         dropCredentials()
         setSyncedSession(null)
         setStatus('memory')
         setError(null)
-      })
+      }
       return
     }
+    if (!autoSaveRef.current || session === syncedSession) return
+    const myGen = genRef.current
     const targetSession = session
     queueRef.current = queueRef.current.then(async () => {
       if (myGen !== genRef.current || !autoSaveRef.current) return
@@ -136,7 +141,7 @@ export function PrivateSaveProvider(props: { children: ReactNode }): ReactElemen
       setStatus('failed')
       setError(res.error)
     })
-  }, [session, syncedSession, dropCredentials, latestSession])
+  }, [session, syncedSession, status, dropCredentials, latestSession])
 
   const chooseDevice = useCallback((choice: DeviceChoice) => {
     const engine = getPrivateSaveEngine()

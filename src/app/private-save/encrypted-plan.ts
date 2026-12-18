@@ -218,7 +218,7 @@ function validate(v: unknown, s: Schema): boolean {
   const rec = plainRecord(v)
   if (rec === null) return false
   const opt = s.q === undefined ? [] : s.q.split('|')
-  for (const k of Object.keys(rec)) if (!(k in s.o)) return false
+  for (const k of Object.keys(rec)) if (!Object.hasOwn(s.o, k)) return false
   for (const k of Object.keys(s.o)) {
     if (rec[k] === undefined) {
       if (!opt.includes(k)) return false

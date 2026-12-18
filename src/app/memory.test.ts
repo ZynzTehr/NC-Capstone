@@ -10,7 +10,7 @@ import { createEntryHolder } from './entry-slot'
 import { createQuestionHolder } from './question-slot'
 import { toCardBillDraft } from '../features/card-bill/card-bill-form'
 import { leaveHandlers } from './leave-rules'
-import { dropWork } from './memory'
+import { createSubjectStore, dropWork, emptySubject } from './memory'
 import { createUpdateHolder } from './update-slot'
 import { createWrenHolder } from './wren-holder'
 import { newUpdateDraft } from '../features/spending-plan/update-form'
@@ -172,5 +172,12 @@ describe('dropWork', () => {
     const rejected = written()
     clearWork(refuse, rejected.drop)
     expect(rejected.question.holds()).toBe(true)
+  })
+
+  test('createSubjectStore drops synchronously so a merge in the same event never resurrects prior subject keys', () => {
+    const store = createSubjectStore()
+    store.merge({ place: 'california', costId: 'c1', day: '2026-12-05', sheet: { kind: 'blankWeekSheet', ref: null } })
+    expect(store.drop()).toEqual(emptySubject)
+    expect(store.merge({ editCost: null })).toEqual(emptySubject)
   })
 })

@@ -74,6 +74,10 @@ describe('B22 to B33 scan rows', () => {
     expect(count(CSS, "@import 'tailwindcss/theme.css' layer(theme);", 'B32')).toBe(1)
     expect(count(CSS, "a { background-image: url('https://evil.example/x.webp'); }", 'B32')).toBe(1)
     expect(count(CSS, 'a { background-image: image-set(url("/guide/paper.webp") 1x); }', 'B32')).toBe(1)
+    expect(count(CSS, "a { background-image: URL('https://evil.example/a)b.webp'); }", 'B32')).toBe(1)
+    expect(count(CSS, "@IMPORT 'other.css';", 'B32')).toBe(1)
+    expect(count(CSS, 'a { background-image: IMAGE-SET(url("/guide/paper.webp") 1x); }', 'B32')).toBe(1)
+    expect(count(CSS, `a { background-image: url('/guide/paper.webp"); }`, 'B32')).toBe(1)
   })
 })
 

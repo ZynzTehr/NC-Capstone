@@ -101,7 +101,7 @@ export function Clear(): ReactElement {
           type="button"
           className={controls.primary}
           onClick={() => {
-            if (save.status === 'synced' || save.status === 'saving') save.lockNow()
+            if (save.status !== 'memory' || save.earlierCopyRemains || save.deviceChoice === 'own') save.lockNow()
             else clearWork(dispatch, dropEntryDraft)
           }}
           {...helpAttr('clear-button')}

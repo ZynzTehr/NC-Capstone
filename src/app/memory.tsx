@@ -87,19 +87,38 @@ function useHolder(): Holder {
   return holder
 }
 
+/** Synchronous subject tracker so drop() followed by merge() in one event never resurrects cleared keys. */
+export function createSubjectStore(): {
+  merge: (patch: Partial<Subject> | undefined) => Subject
+  drop: () => Subject
+} {
+  let current: Subject = emptySubject
+  return {
+    merge: (patch) => {
+      current = { ...current, ...patch }
+      return current
+    },
+    drop: () => {
+      current = emptySubject
+      return current
+    },
+  }
+}
+
 /** The subject is React state. A reload starts again from `emptySubject`. The session comes from the store. */
 export function MemoryProvider(props: { children: ReactNode }): ReactElement {
+  const [subjectStore] = useState(createSubjectStore)
   const [subject, setSubject] = useState<Subject>(emptySubject)
   const { session } = useSessionRead()
   const latest = useLatestSession()
   const memory = useMemo<Memory>(() => ({ subject, session }), [subject, session])
   const merge = useCallback(
     (patch: Partial<Subject> | undefined): Memory => {
-      const merged: Memory = { subject: { ...subject, ...patch }, session: latest() }
-      setSubject(merged.subject)
-      return merged
+      const next = subjectStore.merge(patch)
+      setSubject(next)
+      return { subject: next, session: latest() }
     },
-    [subject, latest],
+    [subjectStore, latest],
   )
   // The draft changes with each keystroke, so it is held beside the memory and not in it. Only transitions between empty
   // and held notify React so the foot's Clear my work stays in step without redrawing on every keystroke (PS-03).
@@ -122,9 +141,9 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
   // costId, credit, day, editCost) and bump dropCount so earlier Back/Forward entries resolve to Start (PS-02, CE8).
   const drop = useCallback(() => {
     dropWork(holders)
-    setSubject(emptySubject)
+    setSubject(subjectStore.drop())
     setDropCount((count) => count + 1)
-  }, [holders])
+  }, [holders, subjectStore])
   const holder = useMemo(
     () => ({ memory, merge, ...holders, draftHeld, dropCount, drop }),
     [memory, merge, holders, draftHeld, dropCount, drop],

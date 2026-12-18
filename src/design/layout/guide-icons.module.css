@@ -8,10 +8,6 @@
   fill: var(--gold);
 }
 
-.forestStroke {
-  stroke: var(--green);
-}
-
 .redStroke {
   stroke: var(--pencil);
 }

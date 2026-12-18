@@ -72,20 +72,19 @@ export function testRegisterProblems(file: string, html: string): string[] {
   return found ? [`${file}: carries the test-register marker`] : []
 }
 
-const ALLOWED_CSS_URL = /^\/guide\/[a-z0-9-]+\.(webp|woff2|ttf)$/
+const DISALLOWED_CSS_URL =
+  /url\(\s*(?!(?:(['"])\/guide\/[a-z0-9-]+\.(?:webp|woff2|ttf)\1|\/guide\/[a-z0-9-]+\.(?:webp|woff2|ttf))\s*\))/gi
 
 /** Problems in one built stylesheet. Empty when clean.
- *  Allows @font-face and root-relative /guide/ url(...) references; rejects @import and every other URL. */
+ *  Allows @font-face and root-relative /guide/ url(...) references; fails closed on @import, image-set(, and any other url(. */
 export function cssProblems(file: string, css: string): string[] {
   const problems: string[] = []
   const lower = css.toLowerCase()
   if (lower.includes('@import')) problems.push(`${file}: stylesheet holds @import`)
   if (lower.includes('image-set(')) problems.push(`${file}: stylesheet holds image-set(`)
-  for (const match of css.matchAll(/url\(\s*(['"]?)([^)'"]*)\1\s*\)/gi)) {
-    const target = (match[2] ?? '').trim()
-    if (!ALLOWED_CSS_URL.test(target)) {
-      problems.push(`${file}: stylesheet holds disallowed url(${target})`)
-    }
+  for (const match of css.matchAll(DISALLOWED_CSS_URL)) {
+    const snippet = css.slice(match.index ?? 0, (match.index ?? 0) + 48).replace(/\s+/g, ' ')
+    problems.push(`${file}: stylesheet holds disallowed url(${snippet})`)
   }
   return problems
 }

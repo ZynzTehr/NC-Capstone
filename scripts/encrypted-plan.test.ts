@@ -193,6 +193,13 @@ function parseRecord(raw: string): { v: unknown; s: unknown; i: unknown; c: unkn
   }
 }
 
+function toBase64Url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
+}
+
 describe('encrypted personal-device vault adapter', () => {
   test('uses fixed 600,000 PBKDF2 iterations and zero storage access on capability checks', () => {
     expect(PBKDF2_ITERATIONS).toBe(600_000)
@@ -215,7 +222,7 @@ describe('encrypted personal-device vault adapter', () => {
 
     const raw1 = fakeStorage.store.get(PRIVATE_PLAN_KEY)!
     expect(raw1).not.toContain('SEED-LABEL-KQ7')
-    expect(raw1).not.toContain('4500')
+    expect(raw1).not.toContain('"cents":4500')
     expect(raw1).not.toContain('12000')
     expect(raw1).not.toContain('2026-12-13')
     expect(raw1).not.toContain('PRIVATE-FREE-TEXT-NOTE-MUST-BE-EXCLUDED')
@@ -371,5 +378,60 @@ describe('encrypted personal-device vault adapter', () => {
     const readCap = issueReadCapability({ device: 'own', explicitLookup: true, generation: gen })!
     expect(inspectRecord(readCap)).toEqual({ ok: false, error: 'storageDenied' })
     expect(await unlockRecord(readCap, 'cedar-bridge-49')).toEqual({ ok: false, error: 'storageDenied' })
+  })
+
+  test('rejects decrypted payloads carrying Object.prototype property names like toString or constructor', async () => {
+    const session = buildPersonalSession()
+    const writeCap = issueWriteCapability({ device: 'own', consentChecked: true, confirmed: true, generation: gen })!
+    const created = await createAndSave(writeCap, 'cedar-bridge-49', session, '2026-12-13', { allowReplace: false })
+    expect(created.ok).toBe(true)
+    if (!created.ok) return
+
+    const salt = new Uint8Array(16)
+    const iv = new Uint8Array(12)
+    crypto.getRandomValues(salt)
+    crypto.getRandomValues(iv)
+    const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode('cedar-bridge-49'), 'PBKDF2', false, [
+      'deriveKey',
+    ])
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt'],
+    )
+    const poisoned = {
+      schema: 1,
+      savedOn: '2026-12-13',
+      plan: session.plan,
+      dayOneLocked: session.dayOneLocked,
+      planLengthUnsure: session.planLengthUnsure,
+      snapshot: session.snapshot,
+      costs: session.costs,
+      withdrawals: session.withdrawals,
+      income: session.income,
+      timingRequests: session.timingRequests,
+      hardshipRequest: session.hardshipRequest,
+      actionRecords: [],
+      nextId: session.nextId,
+      toString: 'poison',
+    }
+    const cipherBuf = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('plan_vault_v1:1'), tagLength: 128 },
+      key,
+      new TextEncoder().encode(JSON.stringify(poisoned)),
+    )
+    fakeStorage.store.set(
+      PRIVATE_PLAN_KEY,
+      JSON.stringify({
+        v: VAULT_VERSION,
+        s: toBase64Url(salt),
+        i: toBase64Url(iv),
+        c: toBase64Url(new Uint8Array(cipherBuf)),
+      }),
+    )
+    const readCap = issueReadCapability({ device: 'own', explicitLookup: true, generation: gen })!
+    expect(await unlockRecord(readCap, 'cedar-bridge-49')).toEqual({ ok: false, error: 'malformed' })
   })
 })

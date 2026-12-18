@@ -6,12 +6,9 @@ import styles from './guide-icons.module.css'
 
 export type GuideIconName =
   | 'calendar'
-  | 'card'
   | 'caret'
   | 'check'
-  | 'checkbox'
   | 'close'
-  | 'device'
   | 'edit'
   | 'heartHand'
   | 'info'
@@ -20,10 +17,7 @@ export type GuideIconName =
   | 'phone'
   | 'prev'
   | 'print'
-  | 'radio'
   | 'save'
-  | 'shared'
-  | 'today'
   | 'turn'
 
 const SIMPLE_PATHS: Partial<Record<GuideIconName, string>> = {
@@ -36,7 +30,6 @@ const SIMPLE_PATHS: Partial<Record<GuideIconName, string>> = {
   turn: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.4',
   phone: 'M6 3h3l2 5-3 2q2 4 6 6l2-3 5 2v3q0 3-3 3C11 21 3 13 3 6q0-3 3-3Z',
-  card: 'M2 5h20v14H2zM2 10h20M6 15h3',
   edit: 'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
   save: 'M5 4h14v17l-7-5-7 5z',
 }
@@ -73,40 +66,11 @@ function complexIconBody(name: GuideIconName): ReactElement {
           <path className={styles.goldFill} d="M15 13h3v4h-3z" />
         </>
       )
-    case 'checkbox':
-      return <rect x="3" y="3" width="18" height="18" rx="4" />
-    case 'device':
-      return (
-        <>
-          <rect x="5.5" y="2" width="13" height="20" rx="3" />
-          <path d="M10 5h4m-3 14h2" />
-          <path className={styles.forestStroke} d="m9 12 2 2 4-5" />
-        </>
-      )
     case 'paper':
       return (
         <>
           <path d="M5 7V3h10l4 4v14H5v-5m10-13v5h4m-9 4h5m-5 4h4" />
           <path className={styles.redStroke} d="M3 14V8a2 2 0 0 1 4 0v4a1 1 0 0 1-2 0V9" />
-        </>
-      )
-    case 'radio':
-      return <circle cx="12" cy="12" r="9" />
-    case 'shared':
-      return (
-        <>
-          <rect x="2" y="4" width="20" height="13" rx="2" />
-          <path d="M8 21h8m-4-4v4M6 14c.4-3.8 6.7-3.8 7 0m2.5-2.3c1.6 0 2.6.8 2.8 2.3" />
-          <circle cx="9.5" cy="8.4" r="1.7" />
-          <path d="M14.5 7a1.5 1.5 0 0 1 0 3" />
-        </>
-      )
-    case 'today':
-      return (
-        <>
-          <circle cx="12" cy="12" r="7" />
-          <path d="M12 2v4m0 12v4m10-10h-4M6 12H2" />
-          <circle className={styles.goldFill} cx="12" cy="12" r="3" stroke="none" />
         </>
       )
     default:

@@ -773,4 +773,70 @@ test.describe('rows 2–7: authorized encrypted personal-device saving', () => {
     })
     await guard.check()
   })
+
+  test('row 8: Clear my work during conflict drops credentials and resets device choice; loading fictional example synchronously stops autosave', async ({
+    page,
+    guard,
+    a11y,
+  }) => {
+    test.setTimeout(30_000)
+    a11y.notApplicable('credential-drop regression test')
+
+    await page.goto('/')
+    await createPlan(page, '420')
+    await completePersonalSave(page, TEST_PASS)
+    await page.getByRole('dialog').getByRole('button', { name: 'Keep working', exact: true }).click()
+
+    const readVault = async (): Promise<string | null> =>
+      page.evaluate((k) => {
+        Reflect.set(window, '__guardReading', true)
+        try {
+          return localStorage.getItem(k)
+        } finally {
+          Reflect.set(window, '__guardReading', false)
+        }
+      }, PRIVATE_KEY)
+
+    // Force a conflict by changing the stored record from outside this tab, then trigger an edit.
+    const conflictMarker = '{"v":1,"s":"conflict","i":"conflict","c":"conflict"}'
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [PRIVATE_KEY, conflictMarker] as const)
+    await updateCashFromPlan(page, '430')
+    await expect(page.getByRole('button', { name: /Save conflict|Save options/i }).first()).toBeVisible()
+
+    // Clearing this tab during conflict must lock & drop credentials (resetting device choice to undecided).
+    await page.getByRole('button', { name: 'Clear my work', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Clear my work now', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'No work is held on this page' })).toBeVisible()
+    await page.getByRole('button', { name: 'Manage or delete a saved browser copy', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: /My own phone or computer/i })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Replace saved copy with this plan', exact: true })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+
+    // Re-create a saved personal plan, slow down encrypt, edit + immediately Clear my work ->
+    // credentials must drop synchronously so the encrypted record is never overwritten by the in-flight write.
+    await page.evaluate((k) => localStorage.removeItem(k), PRIVATE_KEY)
+    await page.getByRole('button', { name: 'Back to start', exact: true }).click()
+    await createPlan(page, '510')
+    await completePersonalSave(page, TEST_PASS)
+    await page.getByRole('dialog').getByRole('button', { name: 'Keep working', exact: true }).click()
+    const savedRaw = await readVault()
+    expect(savedRaw).not.toBeNull()
+
+    await page.evaluate(() => {
+      const origEncrypt = crypto.subtle.encrypt.bind(crypto.subtle)
+      Reflect.set(crypto.subtle, 'encrypt', async (...args: Parameters<SubtleCrypto['encrypt']>) => {
+        await new Promise((r) => setTimeout(r, 400))
+        return origEncrypt(...args)
+      })
+    })
+    await updateCashFromPlan(page, '525')
+    await page.getByRole('button', { name: 'Clear my work', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Clear my work now', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'No work is held on this page' })).toBeVisible()
+    await page.waitForTimeout(600)
+    expect(await readVault()).toBe(savedRaw)
+    await expect(page.locator('footer')).toContainText('keep your plan in this tab')
+    await guard.check()
+  })
 })

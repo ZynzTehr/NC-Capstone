@@ -87,6 +87,15 @@ describe('cssProblems', () => {
     expect(has(cssProblems('a.css', 'a{background:url(data:image/png;base64,AA)}'), 'disallowed url(')).toBe(true)
     expect(has(cssProblems('a.css', 'a{background:url("//evil.example/a.webp")}'), 'disallowed url(')).toBe(true)
     expect(has(cssProblems('a.css', 'a{background:url("/guide/../secret.webp")}'), 'disallowed url(')).toBe(true)
+    expect(has(cssProblems('a.css', 'a{background:url("https://evil.example/a)b.png")}'), 'disallowed url(')).toBe(true)
+    expect(
+      has(
+        cssProblems('a.css', `a{background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>")}`),
+        'disallowed url(',
+      ),
+    ).toBe(true)
+    expect(has(cssProblems('a.css', `a{background:url('/guide/paper.webp")}`), 'disallowed url(')).toBe(true)
+    expect(has(cssProblems('a.css', 'a{background:URL("https://evil.example/a.png")}'), 'disallowed url(')).toBe(true)
   })
   test('reports @import and image-set(', () => {
     expect(has(cssProblems('a.css', '@import "x.css";'), '@import')).toBe(true)

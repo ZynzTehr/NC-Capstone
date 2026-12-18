@@ -277,7 +277,11 @@ const RULES: Rule[] = [
   // ADR 0005: CSS allows @font-face and root-relative /guide/ url(...) references; @import, image-set(, and any other url() fail.
   {
     id: 'B32',
-    patterns: [/url\(\s*(?!['"]?\/guide\/[a-z0-9-]+\.(?:webp|woff2|ttf)['"]?\s*\))/, /@import/, /image-set\(/],
+    patterns: [
+      /url\(\s*(?!(?:(['"])\/guide\/[a-z0-9-]+\.(?:webp|woff2|ttf)\1|\/guide\/[a-z0-9-]+\.(?:webp|woff2|ttf))\s*\))/i,
+      /@import/i,
+      /image-set\(/i,
+    ],
     kinds: ['css'],
   },
   { id: 'B33', patterns: [/\b(mailto|tel|sms):/], kinds: BOTH },
