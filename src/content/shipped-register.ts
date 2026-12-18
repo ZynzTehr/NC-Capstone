@@ -3,7 +3,6 @@ import { assistanceWorksheetRecord } from './records/assistance-worksheet.ts'
 import { californiaRecord } from './records/california.ts'
 import { calfreshLimitsRecord } from './records/calfresh-limits.ts'
 import { cardGuideRecord } from './records/card-guide.ts'
-import { californiaCounties } from './records/counties/index.ts'
 import { creditDebtRecord } from './records/credit-debt.ts'
 import { creditIdentityRecord } from './records/credit-identity.ts'
 import { creditProtectRecord } from './records/credit-protect.ts'
@@ -17,10 +16,9 @@ import { releasePayRecord } from './records/release-pay.ts'
 import { somewhereElse } from './records/somewhere-else.ts'
 import type { Register } from './types.ts'
 
-/** The shipped list, in chooser order: the statewide record, the 58 counties in name order, Somewhere else, then the CalFresh limits, then the five credit routes and the credit reader (ticket 57), then the hardship template (ticket 19), then the release-card guide and its two examples (ticket 20), then the static assistance worksheet (ticket 21). */
+/** The shipped list, in chooser order: California statewide CalFresh, Somewhere else, CalFresh limits, the five credit routes and credit reader, the hardship template, the release-card guide and its two examples, the static assistance worksheet, and vetted human-help directories. */
 export const shippedRegister: Register = [
   californiaRecord,
-  ...californiaCounties,
   somewhereElse,
   calfreshLimitsRecord,
   creditReportRecord,

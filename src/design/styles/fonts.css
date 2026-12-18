@@ -1,11 +1,11 @@
 /* src/design/styles/fonts.css */
-/* Local guide font faces served from /guide/ with swap display so fallback text paints immediately. */
+/* Local guide font faces served from /guide/ with fallback display: 100ms block avoids CLS on fast loads without hiding text on slow links. */
 
 @font-face {
   font-family: 'Anton';
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: fallback;
   src: url('/guide/anton-latin.woff2') format('woff2');
 }
 
@@ -13,7 +13,7 @@
   font-family: 'Newsreader';
   font-style: normal;
   font-weight: 400 600;
-  font-display: swap;
+  font-display: fallback;
   src: url('/guide/newsreader.ttf') format('truetype');
 }
 
@@ -21,7 +21,7 @@
   font-family: 'Newsreader';
   font-style: italic;
   font-weight: 400 600;
-  font-display: swap;
+  font-display: fallback;
   src: url('/guide/newsreader-italic.ttf') format('truetype');
 }
 
@@ -29,7 +29,7 @@
   font-family: 'DM Sans';
   font-style: normal;
   font-weight: 400 500;
-  font-display: swap;
+  font-display: fallback;
   src: url('/guide/dm-sans.ttf') format('truetype');
 }
 
@@ -37,7 +37,7 @@
   font-family: 'DM Sans';
   font-style: normal;
   font-weight: 600 800;
-  font-display: swap;
+  font-display: fallback;
   src: url('/guide/dm-sans-semibold.ttf') format('truetype');
 }
 
@@ -45,6 +45,6 @@
   font-family: 'Hand';
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: fallback;
   src: url('/guide/hand.woff2') format('woff2');
 }

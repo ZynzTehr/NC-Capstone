@@ -560,11 +560,10 @@ test.describe('week-sheet', () => {
     await weekSheet_loadDana(page)
     await backToStart(page)
     await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+    await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
     await page.getByRole('button', { name: 'California · CalFresh' }).click()
     await expect(weekSheet_heading(page, 'Start food assistance.')).toBeFocused()
-    await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh' })).toBeVisible()
     const links = await page.locator('main a[href^="http"]').count()
     expect(links).toBeGreaterThan(0)
     await expect(page.getByText(CHECK_LINE, { exact: true })).toHaveCount(links)
@@ -579,11 +578,10 @@ test.describe('week-sheet', () => {
     await press(page, 'Clear my work now')
     await press(page, 'Back to start')
     await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+    await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
     await page.getByRole('button', { name: 'California · CalFresh' }).click()
     await expect(weekSheet_heading(page, 'Start food assistance.')).toBeFocused()
-    await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh' })).toBeVisible()
     expect(await page.locator('main a[href^="http"]').count()).toBe(links)
     await expect(page.getByText(CHECK_LINE, { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Print or copy my work first' })).toHaveCount(0)
@@ -4217,7 +4215,7 @@ test.describe('screens-look', () => {
     await expect(screensLook_heading(page, 'Help with essentials.')).toBeFocused()
     await expectPass(page, 'routes', false)
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+    await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
     await press(page, 'Somewhere else')
     await expect(screensLook_heading(page, 'Start food assistance.')).toBeFocused()
     await expectPass(page, 'somewhere else', false)
@@ -4292,7 +4290,7 @@ async function printFixes_loadExample(page: Page, button: string): Promise<void>
 async function openCalifornia(page: Page): Promise<void> {
   await printFixes_openAt(page, FOOD_DAY)
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await press(page, 'California · CalFresh')
   await expect(printFixes_heading(page, 'Start food assistance.')).toBeFocused()
 }
@@ -4453,7 +4451,7 @@ test.describe('print-fixes', () => {
 
   // ----------------------------------------------------------------------------------------------------------------- PF3
 
-  test('PF3 review-12 F-10: the Inyo route card starts its ways to apply on page 1', async ({
+  test('PF3 review-12 F-10: the California route card starts its ways to apply on page 1', async ({
     page,
     browserName,
     a11y,
@@ -4461,10 +4459,9 @@ test.describe('print-fixes', () => {
     a11y.notApplicable('PF3 is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
     await openCalifornia(page)
-    await pickOption(selectControl(page, 'Choose my county instead'), 'Inyo County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Inyo County', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
     await press(page, 'Print this route card')
-    await expect(printFixes_heading(page, 'Food assistance route: Inyo County, California · CalFresh')).toBeFocused()
+    await expect(printFixes_heading(page, 'Food assistance route: California · CalFresh')).toBeFocused()
     const pages = pdfPageTexts(await letterPdf(page)).map(squash)
     expect(pages[0] ?? '', 'page 1').toContain(squash('Ways to apply'))
     expect(pages[0] ?? '', 'page 1').toContain(squash('BenefitsCal'))
@@ -4484,31 +4481,28 @@ test.describe('print-fixes', () => {
   }) => {
     a11y.notApplicable('PF3b is about paper')
     test.skip(browserName !== 'chromium', 'only Chromium has page.pdf')
-    for (const county of ['Inyo County', 'Sonoma County']) {
-      await openCalifornia(page)
-      await pickOption(selectControl(page, 'Choose my county instead'), county)
-      await press(page, 'Print this route card')
-      await expect(printFixes_heading(page, `Food assistance route: ${county}, California · CalFresh`)).toBeFocused()
-      const ways = await page.evaluate(() => {
-        const groups: { first: string; last: string; grouped: boolean }[] = []
-        for (const name of document.querySelectorAll('[aria-labelledby="sheet-ways"] h3')) {
-          const group = name.closest('[data-sheet-way]')
-          const text = (group?.textContent ?? name.textContent ?? '').trim()
-          groups.push({ first: text.slice(0, 50), last: text.slice(-30), grouped: group !== null })
-        }
-        return groups
-      })
-      expect(ways.length, `${county}: ways`).toBeGreaterThan(0)
-      expect(
-        ways.filter((way) => !way.grouped).map((way) => way.first),
-        `${county}: names with no group`,
-      ).toEqual([])
-      const pages = pdfPageTexts(await letterPdf(page)).map(squash)
-      for (const way of ways) {
-        const first = pages.findIndex((text) => text.includes(squash(way.first)))
-        expect(first, `${county}: ${way.first} is printed`).toBeGreaterThanOrEqual(0)
-        expect(pages[first] ?? '', `${county}: ${way.first} ends where it starts`).toContain(squash(way.last))
+    await openCalifornia(page)
+    await press(page, 'Print this route card')
+    await expect(printFixes_heading(page, 'Food assistance route: California · CalFresh')).toBeFocused()
+    const ways = await page.evaluate(() => {
+      const groups: { first: string; last: string; grouped: boolean }[] = []
+      for (const name of document.querySelectorAll('[aria-labelledby="sheet-ways"] h3')) {
+        const group = name.closest('[data-sheet-way]')
+        const text = (group?.textContent ?? name.textContent ?? '').trim()
+        groups.push({ first: text.slice(0, 50), last: text.slice(-30), grouped: group !== null })
       }
+      return groups
+    })
+    expect(ways.length, 'California: ways').toBeGreaterThan(0)
+    expect(
+      ways.filter((way) => !way.grouped).map((way) => way.first),
+      'California: names with no group',
+    ).toEqual([])
+    const pages = pdfPageTexts(await letterPdf(page)).map(squash)
+    for (const way of ways) {
+      const first = pages.findIndex((text) => text.includes(squash(way.first)))
+      expect(first, `California: ${way.first} is printed`).toBeGreaterThanOrEqual(0)
+      expect(pages[first] ?? '', `California: ${way.first} ends where it starts`).toContain(squash(way.last))
     }
   })
 })

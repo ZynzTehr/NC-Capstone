@@ -36,12 +36,9 @@ const WORD_FORMS: [string, RegExp][] = [
   ['shfb', /shfb/],
 ]
 const ASSERTS_ABSENCE = new Set([
-  'src/content/california-content.test.ts',
   'src/content/route-content.test.ts',
   'src/content/worksheet-content.test.ts',
-  'src/sheets/county-card.test.ts',
   'src/sheets/route-card.test.ts',
-  'scripts/county-card-addresses.test.ts',
   'e2e/04-food-assistance.spec.ts',
 ])
 

@@ -10,7 +10,7 @@ import {
   PERMISSIONS_POLICY,
   REFERRER_POLICY,
 } from '../scripts/policy.ts'
-import { longDate, register } from '../src/content/index.ts'
+import { longDate } from '../src/content/index.ts'
 import { checkedDate } from '../src/content/register-dates.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
@@ -24,7 +24,6 @@ import {
   START_HEADING,
 } from './support/a11y-states.ts'
 import { aboutDialog, closeAbout, openAbout } from './support/about-dialog.ts'
-import { pickOption, selectControl } from './support/entry-count.ts'
 import { tabTo as licences_tabTo, pressBack, pressTab as signUp_pressTab } from './support/keyboard.ts'
 import { pinMotion } from './support/motion.ts'
 import { pdfPageTexts, squash } from './support/pdf-text.ts'
@@ -121,7 +120,6 @@ const ABOUT_HEADINGS = [
   'What happens to what you type',
   'What to keep off this site',
   'How days are counted',
-  'ZIP codes',
 ]
 
 const ABOUT_LINES = [
@@ -147,8 +145,6 @@ const ABOUT_LINES = [
   'it is cash, or a direct deposit into a bank account I count',
   'Other pay is listed, not counted, with its reason.',
   'The count stops at 180 days from Day 1. This is arithmetic on what I entered, not a prediction.',
-  'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',
-  "The list is built from the US Census Bureau's 2020 ZCTA to County Relationship File. A ZIP code is not an address. The one you type stays on this device.",
 ]
 
 test.describe('start', () => {
@@ -1771,10 +1767,9 @@ test.describe('about-counting', () => {
           'What happens to what you type',
           'What to keep off this site',
           'How days are counted',
-          'ZIP codes',
         ])
         await expect(aboutDialog(page)).toContainText('It uses no AI.')
-        await expect(aboutDialog(page)).toContainText('A ZIP code is not an address.')
+        await expect(aboutDialog(page)).toContainText('Nothing is sent anywhere.')
       })
     })
   }
@@ -2133,21 +2128,9 @@ const FOOD_FINDER = 'https://www.cafoodbanks.org/find-food/'
 
 const guestPaths_CALIFORNIA = 'California · CalFresh'
 
-const COUNTY = 'San Mateo County'
-
-const COUNTY_PAGE = countyPage('ca-san-mateo')
+const STATE_CALFRESH = 'https://calfresh.dss.ca.gov/food/index.html'
 
 const guestPaths_ELSEWHERE = 'Somewhere else'
-
-/** The address of a county's own CalFresh page, read from the register. */
-function countyPage(id: string): string {
-  const record = register.find((candidate) => candidate.id === id)
-  if (record === undefined || record.kind !== 'county' || record.page === null)
-    throw new Error(`no county page for ${id}`)
-  const link = record.links.find((candidate) => candidate.id === record.page)
-  if (link === undefined) throw new Error(`no county page link for ${id}`)
-  return link.url
-}
 
 const guestPaths_heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
@@ -2177,18 +2160,10 @@ async function guestPaths_openStart(page: Page): Promise<void> {
 
 const printCalls = (page: Page) => page.evaluate(() => Number(Reflect.get(window, 'printCalls')))
 
-/** Nothing on this screen has to be typed: no textarea and no input except a radio button or a checkbox. The ZIP box of
- *  the California screen is the one other input, and it is optional, so it must be there and empty and the county list works without it. */
+/** Nothing on this screen has to be typed: no textarea and no input except a radio button or a checkbox. */
 async function expectNothingToType(page: Page): Promise<void> {
   await expect(page.locator('textarea')).toHaveCount(0)
-  await expect(page.locator('input:not([type="radio"]):not([type="checkbox"]):not(#zip-code)')).toHaveCount(0)
-  for (const box of await page.locator('#zip-code').all()) await expect(box).toHaveValue('')
-}
-
-/** The county list is a pick from a list, not typing, so a screen with it still takes no typed text. */
-async function chooseCounty(page: Page, county: string): Promise<void> {
-  await pickOption(selectControl(page, 'Choose my county instead'), county)
-  await expect(page.getByRole('heading', { level: 2, name: `CalFresh, ${county}` })).toBeVisible()
+  await expect(page.locator('input:not([type="radio"]):not([type="checkbox"])')).toHaveCount(0)
 }
 
 /** Start to the place chooser, then to the food screen for one place. Returns the number of screen transitions. */
@@ -2196,7 +2171,7 @@ async function openFood(page: Page, place: string): Promise<number> {
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(guestPaths_heading(page, ROUTES_HEADING)).toBeFocused()
   await expectNothingToType(page)
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await guestPaths_press(page, place)
   await expect(guestPaths_heading(page, FOOD_HEADING)).toBeFocused()
   await expectNothingToType(page)
@@ -2260,19 +2235,19 @@ test.describe('guest-paths', () => {
   test.describe('guest paths at 360px', () => {
     test.use({ viewport: { width: 360, height: 740 } })
 
-    test('G2 California shows a county its card, with links to its page, BenefitsCal and the food finder, and the date its sources were checked', async ({
+    test('G2 California shows the statewide CalFresh route with links to BenefitsCal, the state page and the food finder, and the checked date', async ({
       page,
       a11y,
     }) => {
       a11y.notApplicable('G2 repeats a screen that G10 checks')
       await guestPaths_openStart(page)
       await openFood(page, guestPaths_CALIFORNIA)
-      await chooseCounty(page, COUNTY)
-      await expect(href(page, COUNTY_PAGE).first()).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: guestPaths_CALIFORNIA })).toBeVisible()
+      await expect(href(page, STATE_CALFRESH).first()).toBeVisible()
       await expect(href(page, BENEFITSCAL).first()).toBeVisible()
       await expect(href(page, FOOD_FINDER)).toBeVisible()
       await expect(
-        page.locator('main').getByText(`Official sources checked ${longDate(checkedDate('ca-san-mateo'))}.`),
+        page.locator('main').getByText(`Official sources checked ${longDate(checkedDate('california'))}.`),
       ).toBeVisible()
     })
 
@@ -2361,11 +2336,10 @@ test.describe('guest-paths', () => {
       await page.setViewportSize({ width: 360, height: 740 })
       // G2
       await guestPaths_press(page, 'Choose a different place')
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+      await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
       await guestPaths_press(page, guestPaths_CALIFORNIA)
       await expect(guestPaths_heading(page, FOOD_HEADING)).toBeFocused()
-      await chooseCounty(page, COUNTY)
-      await expect(href(page, COUNTY_PAGE).first()).toBeVisible()
+      await expect(href(page, STATE_CALFRESH).first()).toBeVisible()
       await visit()
       await guestPaths_press(page, 'Choose a different place')
       await guestPaths_press(page, 'All topics')
@@ -2472,17 +2446,16 @@ test.describe('guest-paths', () => {
       await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
       await expect(guestPaths_heading(page, ROUTES_HEADING)).toBeFocused()
       await a11y.check('routes/filled')
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+      await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
       await guestPaths_press(page, guestPaths_ELSEWHERE)
       await expect(guestPaths_heading(page, FOOD_HEADING)).toBeFocused()
       await a11y.check('food/outside-link')
       await guestPaths_press(page, 'Choose a different place')
       await expect(guestPaths_heading(page, ROUTES_HEADING)).toBeFocused()
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+      await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
       await guestPaths_press(page, guestPaths_CALIFORNIA)
       await expect(guestPaths_heading(page, FOOD_HEADING)).toBeFocused()
       await a11y.check('food/empty')
-      await chooseCounty(page, COUNTY)
       await a11y.check('food/filled')
       await guestPaths_press(page, 'Choose a different place')
       await expect(guestPaths_heading(page, ROUTES_HEADING)).toBeFocused()
@@ -2543,10 +2516,6 @@ const experienceReview_press = (page: Page, label: string) =>
   page.getByRole('button', { name: label, exact: true }).click()
 
 const experienceReview_foot = (page: Page) => page.locator('footer')
-
-const zipBox = (page: Page) => page.getByLabel('ZIP code', { exact: true })
-
-const countyList = (page: Page) => selectControl(page, 'Choose my county instead')
 
 const letterPdf = (page: Page) => page.pdf({ format: 'Letter', preferCSSPageSize: true })
 
@@ -2726,23 +2695,22 @@ async function walkReview(page: Page, visit: (line: string) => Promise<void>): P
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(experienceReview_heading(page, 'Help with essentials.')).toBeFocused()
   await visit('V4')
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await experienceReview_press(page, experienceReview_ELSEWHERE)
   await expect(experienceReview_heading(page, 'Start food assistance.')).toBeFocused()
   await visit('V5')
   await experienceReview_press(page, 'Choose a different place')
   await expect(experienceReview_heading(page, 'Help with essentials.')).toBeFocused()
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await experienceReview_press(page, experienceReview_CALIFORNIA)
   await expect(experienceReview_heading(page, 'Start food assistance.')).toBeFocused()
-  await zipBox(page).pressSequentially('94401')
-  await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: experienceReview_CALIFORNIA })).toBeVisible()
   await visit('V6')
-  await zipBox(page).fill('')
-  await zipBox(page).pressSequentially('89019')
-  await pickOption(countyList(page), 'Inyo County')
-  await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Inyo County' })).toBeVisible()
+  await experienceReview_press(page, 'Print this route card')
+  await expect(experienceReview_heading(page, 'Food assistance route: California · CalFresh')).toBeFocused()
   await visit('V7')
+  await page.goBack()
+  await expect(experienceReview_heading(page, 'Start food assistance.')).toBeVisible()
   await experienceReview_press(page, 'Choose a different place')
   await expect(experienceReview_heading(page, 'Help with essentials.')).toBeFocused()
   await experienceReview_press(page, 'All topics')
@@ -2776,7 +2744,7 @@ async function walkReview(page: Page, visit: (line: string) => Promise<void>): P
   await visit('V2')
   // 5. An outside link opened from the example, and the new tab closed.
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await experienceReview_press(page, experienceReview_ELSEWHERE)
   await expect(experienceReview_heading(page, 'Start food assistance.')).toBeFocused()
   await experienceReview_handoff(page, experienceReview_DIRECTORY)

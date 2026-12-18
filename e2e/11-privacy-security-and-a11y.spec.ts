@@ -32,12 +32,10 @@ import {
 } from '../scripts/pen-host-checks.ts'
 import { CONTENT_SECURITY_POLICY } from '../scripts/policy.ts'
 import { SCREEN_IDS } from '../src/app/screen-ids.ts'
-import { zipTableSource } from '../src/content/california.ts'
 import { longDate } from '../src/content/dates.ts'
 import { linkNotWorking } from '../src/content/index.ts'
 import { californiaRecord as california } from '../src/content/records/california.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/content/register-dates.ts'
-import { register } from '../src/content/register.ts'
 import { shippedRegister } from '../src/content/shipped-register.ts'
 import type { OfficialLink } from '../src/content/types.ts'
 import { type A11y, expect, missingCallFailures, test } from './accessibility-fixture.ts'
@@ -103,16 +101,14 @@ import {
   payloadById,
   PAYLOADS,
 } from './support/payloads.ts'
-import { pdfPageTexts, squash as penInjection_squash, squash as privacyAudit_squash } from './support/pdf-text.ts'
+import { pdfPageTexts, squash as penInjection_squash } from './support/pdf-text.ts'
 import {
   checkView,
   domProblems,
   FORBIDDEN_POSITIONS,
   logRequests,
-  payloadForms,
   positionsOf,
   sentinelProblems,
-  surfaceProblems,
 } from './support/pen-checks.ts'
 import {
   backToStart,
@@ -596,16 +592,12 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await tabTo(page, /Food & financial help/)
       await enterTo(page, 'Help with essentials.', 'Choose my assistance route')
       await accessibility_checked(page, a11y, 'routes/empty')
-      await tabTo(page, /In California\? Search by ZIP or county/)
+      await tabTo(page, /In California\? See CalFresh ways to apply/)
       await page.keyboard.press('Enter')
       await tabTo(page, 'California · CalFresh')
       await enterTo(page, 'Start food assistance.', 'Start food assistance')
-      await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
+      await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh' })).toBeVisible()
       await accessibility_checked(page, a11y, 'food/empty')
-      // A step that needs a card types 94401 after the chooser (spec, Revised Plan, 2026-12-03).
-      await typeAt(page, 'ZIP code', '94401')
-      await page.keyboard.press('Enter')
-      await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeFocused()
       const link = 'Open BenefitsCal (opens the official site in a new tab)'
       await tabTo(page, link)
       const anchor = page.getByRole('link', { name: link, exact: true })
@@ -889,9 +881,7 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await visit(page, a11y, guard, 'routes/filled')
       await setClock(page, FOOD_DAY)
       await openCalifornia(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await press(page, 'Show the ways to apply')
-      await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeFocused()
+      await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh' })).toBeVisible()
       await expect(
         page
           .getByText('Before I open this link: print or copy my work. This page can lose it while I am away.')
@@ -1324,8 +1314,6 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await z0(page)
       await accessibility_openRoutes(page)
       await openCalifornia(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await press(page, 'Show the ways to apply')
       await press(page, 'Print this route card')
       await expect(page).toHaveTitle(titleOf('Sheet preview'))
       await printPoint(page)
@@ -1375,8 +1363,6 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await startOf(page)
       await accessibility_openRoutes(page)
       await openCalifornia(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await press(page, 'Show the ways to apply')
       const buttons = page.locator('main button', { hasText: /^Print or copy my work first$/ })
       const count = await buttons.count()
       expect(count).toBeGreaterThan(1)
@@ -1580,28 +1566,6 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
         await expect(auditDefects_tag(page)).toHaveCount(0)
         await expect(page.getByText(/^Fictional example, counted after/)).toHaveCount(0)
         a11y.notApplicable('the picture of a person with their own figures is checked by the accessibility suite')
-      })
-    })
-
-    // ----------------------------------------------------------------------------------------------------------------- D2
-
-    test.describe('D2 the ZIP error takes focus to the ZIP box', () => {
-      test('BD2-D2b four digits and Show the ways to apply: the box has focus, is invalid and describes the error', async ({
-        page,
-        a11y,
-      }) => {
-        await openAt(page, FOOD_DAY)
-        await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-        await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-        await press(page, 'California · CalFresh')
-        await expect(auditDefects_heading(page, 'Start food assistance.')).toBeVisible()
-        const zip = page.getByLabel('ZIP code', { exact: true })
-        await zip.pressSequentially('9440')
-        await press(page, 'Show the ways to apply')
-        await expect(zip).toBeFocused()
-        await expect(zip).toHaveAttribute('aria-invalid', 'true')
-        await expect(zip).toHaveAccessibleDescription(/Enter the 5 digits of your ZIP code\./)
-        await a11y.check('food/error')
       })
     })
 
@@ -2713,7 +2677,6 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
           ['412.77', 'NDEyLjc3', '41277'],
           ['538.61', 'NTM4LjYx', '53861'],
           ['SEED-TIME-U9', 'U0VFRC1USU1FLVU5'],
-          ['94401', 'OTQ0MDE='],
           ['318.24', 'MzE4LjI0', '31824'],
           ['142.65', 'MTQyLjY1', '14265'],
           ['227.18', 'MjI3LjE4', '22718'],
@@ -3166,8 +3129,6 @@ const CA_APPLY_HREF = new URL(CA_APPLY).href
 
 const CA_PLACE = 'California · CalFresh'
 
-const CA_ZIP = '94401'
-
 const privacyAudit_target = process.env['PRIVACY_AUDIT_URL'] === undefined ? 'export' : 'live'
 
 /** Screens of the closed list whose tickets are deferred: none left once ticket 20 builds card-guide and bank. */
@@ -3323,33 +3284,14 @@ const leaveAndReturn = (page: Page) =>
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
   })
 
-/** Start, the food chooser, California, the ZIP box typed, and the card it shows. */
-async function openCaliforniaWithZip(page: Page): Promise<void> {
+/** Start, the food chooser, and the statewide California CalFresh route. */
+async function openCaliforniaFood(page: Page): Promise<void> {
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(privacyAudit_heading(page, 'Help with essentials.')).toBeFocused()
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await press(page, CA_PLACE)
   await expect(privacyAudit_heading(page, 'Start food assistance.')).toBeFocused()
-  await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
-  await press(page, 'Show the ways to apply')
-  await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
-}
-
-/** Every place a typed ZIP could be, read from the page. Each value is text, so one search covers it. */
-async function placesOfTheZip(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(async () => {
-    let databases = '[]'
-    if ('databases' in indexedDB) databases = JSON.stringify(await indexedDB.databases())
-    return {
-      href: location.href,
-      state: JSON.stringify(history.state),
-      title: document.title,
-      cookie: document.cookie,
-      local: JSON.stringify(Object.entries(localStorage)),
-      session: JSON.stringify(Object.entries(sessionStorage)),
-      databases,
-    }
-  })
+  await expect(page.getByRole('heading', { level: 2, name: CA_PLACE, exact: true })).toBeVisible()
 }
 
 test.describe('privacy-audit @live-audit', () => {
@@ -3524,23 +3466,6 @@ test.describe('privacy-audit @live-audit', () => {
       await expect(privacyAudit_heading(page, START_HEADING)).toBeFocused()
       expect(await seedsOnPage(page)).toEqual([])
     })
-
-    test('D7 a typed ZIP code is dropped by the same leave rule', async ({ page }) => {
-      await page.goto('/')
-      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-      await press(page, CA_PLACE)
-      await expect(privacyAudit_heading(page, 'Start food assistance.')).toBeFocused()
-      await typeSeed(page.getByLabel('ZIP code', { exact: true }), CA_ZIP)
-      expect(await seedsOnPage(page)).toEqual([CA_ZIP])
-      await leaveAndReturn(page)
-      await expect(privacyAudit_heading(page, START_HEADING)).toBeFocused()
-      expect(await seedsOnPage(page)).toEqual([])
-      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-      await press(page, CA_PLACE)
-      await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
-    })
   })
 
   test('W3 a write that is undone within one tick is still seen', async ({ page }) => {
@@ -3579,84 +3504,6 @@ test.describe('privacy-audit @live-audit', () => {
         .toBe(true)
     }
     expect(seedFormsIn(audit.writes.join('\n')).length).toBeGreaterThan(0)
-  })
-
-  test.describe('a typed ZIP code', () => {
-    test('ZS1 is in no address, state, title, cookie, storage, message or request', async ({ page, guard }) => {
-      const audit = await watchAudit(page)
-      const messages: string[] = []
-      page.on('console', (message) => messages.push(message.text()))
-      await page.goto('/')
-      await expect(privacyAudit_heading(page, START_HEADING)).toBeVisible()
-      await openCaliforniaWithZip(page)
-      const places = await placesOfTheZip(page)
-      expect(places['href']).toBe(new URL(page.url()).origin + '/')
-      for (const [name, value] of Object.entries(places)) expect(value, name).not.toContain(CA_ZIP)
-      expect(places['local']).toBe('[]')
-      expect(places['session']).toBe('[]')
-      expect(messages.join('\n')).not.toContain(CA_ZIP)
-      for (const request of audit.requests) {
-        expect(request.url, request.url).not.toContain(CA_ZIP)
-        expect(new URL(request.url).search, request.url).toBe('')
-      }
-      expect(await guard.problems()).toEqual([])
-    })
-
-    test('ZS2 is on no sheet, no copy text and no PDF of the county card', async ({ page, browserName }) => {
-      await page.goto('/')
-      await openCaliforniaWithZip(page)
-      await press(page, 'Print this route card')
-      await expect(
-        privacyAudit_heading(page, 'Food assistance route: San Mateo County, California · CalFresh'),
-      ).toBeFocused()
-      expect((await page.locator('main').textContent()) ?? '').not.toContain(CA_ZIP)
-      expect((await page.locator('[data-sheet-strip]').locator('..').textContent()) ?? '').not.toContain(CA_ZIP)
-      // The county card has no copy-by-hand text: a route sheet has no section that is copied by hand.
-      await expect(page.getByRole('button', { name: 'Copy by hand instead', exact: true })).toHaveCount(0)
-      if (browserName === 'chromium') {
-        const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
-        const text = privacyAudit_squash(pdfPageTexts(pdf).join(' '))
-        expect(text.length).toBeGreaterThan(0)
-        expect(text).not.toContain(CA_ZIP)
-      }
-    })
-
-    test('ZS3 is gone after Clear my work, and it arms no leave-page prompt', async ({ page, guard }) => {
-      const dialogs: string[] = []
-      page.on('dialog', (dialog) => {
-        dialogs.push(dialog.type())
-        void dialog.accept()
-      })
-      await page.goto('/')
-      await expect(privacyAudit_heading(page, START_HEADING)).toBeVisible()
-      await openCaliforniaWithZip(page)
-      await page.reload()
-      await expect(privacyAudit_heading(page, START_HEADING)).toBeVisible()
-      expect(dialogs).toEqual([])
-      await openFromStart(page)
-      await typeCashAndCard(page)
-      await review(page)
-      await press(page, 'All topics')
-      await openCaliforniaWithZip(page)
-      await foot(page).getByRole('button', { name: 'Clear my work', exact: true }).click()
-      await press(page, 'Clear my work now')
-      await expect(privacyAudit_heading(page, 'No work is held on this page')).toBeFocused()
-      await press(page, 'Back to start')
-      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-      await press(page, CA_PLACE)
-      await expect(page.getByLabel('ZIP code', { exact: true })).toHaveValue('')
-      const places = await placesOfTheZip(page)
-      for (const [name, value] of Object.entries(places)) expect(value, name).not.toContain(CA_ZIP)
-      expect(await guard.problems()).toEqual([])
-    })
-
-    test('ZS4 is in no record of the register', () => {
-      // The page body is not searched for the ZIP, because a county's own text may hold five digits that equal it.
-      // No record holds it, so a hit anywhere else is the typed ZIP.
-      expect(JSON.stringify(register).includes(CA_ZIP)).toBe(false)
-      expect(JSON.stringify(california).includes(CA_ZIP)).toBe(false)
-    })
   })
 
   test('J1 the seeded journey over every built screen, then the steps that leave and reload', async ({
@@ -3769,7 +3616,7 @@ test.describe('privacy-audit @live-audit', () => {
 
     let handed: Awaited<ReturnType<typeof handoff>> | undefined
     await guard.step('open an outside link from seeded work', async () => {
-      await openCaliforniaWithZip(page)
+      await openCaliforniaFood(page)
       const link = page.locator('main').locator(`a[href="${CA_APPLY}"]`).first()
       await expect(link.locator('xpath=preceding-sibling::p[1]')).toHaveText(BEFORE_LINK)
       await expect(link.locator('xpath=preceding-sibling::button[1]')).toHaveText('Print or copy my work first')
@@ -4589,47 +4436,6 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       writeFileSync('artifacts/pen-test/typed-positions.json', JSON.stringify(record, null, 2))
     })
 
-    test('I17 all 29 payloads typed and pasted into California ZIP box keep digits only and inject nothing', async ({
-      page,
-      guard,
-    }) => {
-      test.setTimeout(90_000)
-      const log = logRequests(page)
-      await openAppStart(page)
-      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-      await press(page, 'California · CalFresh')
-      const zipBox = page.getByLabel('ZIP code', { exact: true })
-      for (const payload of PAYLOADS) {
-        for (const mode of ['type', 'insertText'] as const) {
-          await zipBox.fill('')
-          await zipBox.click()
-          if (mode === 'type') await page.keyboard.type(payload.text)
-          else await page.keyboard.insertText(payload.text)
-          const kept = await zipBox.inputValue()
-          expect(kept, `${payload.id} (${mode})`).toMatch(/^\d{0,5}$/)
-          await press(page, 'Show the ways to apply')
-          if (kept.length < 5) {
-            await expect(zipBox).toHaveAttribute('aria-invalid', 'true')
-            await expect(page.getByText('Enter the 5 digits of your ZIP code.', { exact: true })).toBeVisible()
-          } else {
-            await expect(zipBox).not.toHaveAttribute('aria-invalid', 'true')
-            await expect(page.locator('main')).toContainText(kept)
-          }
-          const bodyText = await page.evaluate(() => document.body.textContent ?? '')
-          if (payload.text.length >= 4 && payload.id !== 'P22' && payload.id !== 'P23' && payload.id !== 'P25') {
-            expect(bodyText, `${payload.id} (${mode})`).not.toContain(payload.text)
-          }
-          const forms = [...payloadForms(payload.text), ...(kept.length === 5 ? [kept] : [])]
-          expect(await domProblems(page)).toEqual([])
-          expect(await sentinelProblems(page)).toEqual([])
-          expect(await surfaceProblems(page, forms)).toEqual([])
-          expect(await log.problems(forms)).toEqual([])
-        }
-      }
-      await guard.check()
-    })
-
     test('I18 post-12-09 free-text surfaces (Wren #wren-question and Continue #code-words) escape CORE payloads cleanly', async ({
       page,
       guard,
@@ -5040,17 +4846,15 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
         await expect(securityAuditBatchA_heading(page, START_HEADING)).toBeVisible()
         await expect(page.locator('main')).not.toContainText('AnnualCreditReport')
 
-        // 2. California county card (ZIP 94401) print preview -> Clear my work -> Back must not reopen county card.
+        // 2. California route card print preview -> Clear my work -> Back must not reopen route card.
         await press(page, 'Try an example')
         await page.getByRole('button', { name: /Dana/i }).first().click()
         await press(page, 'Food & financial help')
-        await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+        await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
         await press(page, 'California · CalFresh')
-        await page.locator('#zip-code').fill('94401')
-        await page.locator('form button[type="submit"]').first().click()
-        await expect(page.getByRole('heading', { name: /San Mateo County/i })).toBeVisible()
-        await page.locator('[data-card-foot] button').first().click()
-        await expect(page.locator('main')).toContainText('San Mateo County')
+        await expect(page.getByRole('heading', { name: 'California · CalFresh' })).toBeVisible()
+        await press(page, 'Print this route card')
+        await expect(page.locator('main')).toContainText('Food assistance route: California · CalFresh')
 
         await page.getByRole('contentinfo').getByRole('button', { name: 'Clear my work', exact: true }).click()
         await press(page, 'Clear my work now')
@@ -5058,7 +4862,7 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
 
         await page.goBack()
         await expect(securityAuditBatchA_heading(page, START_HEADING)).toBeVisible()
-        await expect(page.locator('main')).not.toContainText('San Mateo')
+        await expect(page.locator('main')).not.toContainText('Food assistance route: California · CalFresh')
       })
 
       test('PS-03: footer shows Clear my work while unsaved Cash draft persists across navigation', async ({
@@ -5078,64 +4882,6 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
         await press(page, 'Clear my work now')
         await expect(securityAuditBatchA_heading(page, 'No work is held on this page')).toBeFocused()
         await expect(clearFoot).toHaveCount(0)
-      })
-
-      test('PS-13 & PS-18: print media hides ZIP form, chip and notices on California Food, and live status omits literal ZIP', async ({
-        page,
-        a11y,
-      }) => {
-        a11y.notApplicable('California food screen is checked by food-california.spec.ts')
-        await openAt(page, securityAuditBatchA_DAY_1)
-        await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-        await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-        await press(page, 'California · CalFresh')
-
-        // Single county ZIP 94401: form & chip hidden in print media.
-        await page.locator('#zip-code').fill('94401')
-        await page.locator('form button[type="submit"]').first().click()
-        await expect(page.getByRole('heading', { name: /San Mateo County/i })).toBeVisible()
-        await page.emulateMedia({ media: 'print' })
-        const printSingle = await page.evaluate(() => {
-          const zip = document.querySelector('#zip-code')
-          const chip =
-            [...document.querySelectorAll('main p')].find((p) => (p.textContent ?? '').includes('94401')) ?? null
-          return {
-            formVisible:
-              zip !== null && zip.getBoundingClientRect().height > 0 && getComputedStyle(zip).display !== 'none',
-            chipVisible:
-              chip !== null && chip.getBoundingClientRect().height > 0 && getComputedStyle(chip).display !== 'none',
-          }
-        })
-        expect(printSingle).toEqual({ formVisible: false, chipVisible: false })
-        await page.emulateMedia({ media: 'screen' })
-
-        // Multi-county ZIP 96161: notice hidden in print media & live <output> omits literal ZIP.
-        await page.locator('#zip-code').fill('96161')
-        await expect(page.locator('main output')).toHaveText(
-          'That ZIP code is in more than one county. Choose your county.',
-        )
-        await expect(page.locator('main output')).not.toContainText('96161')
-        await page.emulateMedia({ media: 'print' })
-        const severalVisible = await page.evaluate(() => {
-          const node =
-            [...document.querySelectorAll('main p')].find((p) => (p.textContent ?? '').includes('96161')) ?? null
-          return node !== null && node.getBoundingClientRect().height > 0 && getComputedStyle(node).display !== 'none'
-        })
-        expect(severalVisible).toBe(false)
-        await page.emulateMedia({ media: 'screen' })
-
-        // Unknown ZIP 90000: notice hidden in print media & live <output> omits literal ZIP.
-        await page.locator('#zip-code').fill('90000')
-        await expect(page.locator('main output')).toHaveText('That ZIP code is not in the California list.')
-        await expect(page.locator('main output')).not.toContainText('90000')
-        await page.emulateMedia({ media: 'print' })
-        const unknownVisible = await page.evaluate(() => {
-          const node =
-            [...document.querySelectorAll('main h2')].find((h) => (h.textContent ?? '').includes('90000')) ?? null
-          return node !== null && node.getBoundingClientRect().height > 0 && getComputedStyle(node).display !== 'none'
-        })
-        expect(unknownVisible).toBe(false)
-        await page.emulateMedia({ media: 'screen' })
       })
 
       test('PS-18: Wren keeps typed questions out of live announcements via aria-live="off"', async ({
@@ -5203,22 +4949,22 @@ const BANK_HEADING = 'Before you open one.'
 const RECORD_HEADING = 'Record what happened'
 
 const STALE_MAINT =
-  'The steps for this place were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
+  'The steps for this place were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official sources below.'
 
 const STALE_ENTRY =
-  'These links were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'These links were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 
 const STALE_GUIDE =
-  'The questions on this page were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'The questions on this page were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 
 const STALE_EXAMPLE =
-  'The terms in this example were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official source below.'
+  'The terms in this example were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official source below.'
 
 const STALE_HARDSHIP =
-  'These links and questions were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'These links and questions were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 
 const STALE_WORKSHEET =
-  'This worksheet was last checked on {date}. That is more than 30 days ago. Check the official sources below for anything that has changed.'
+  'This worksheet was last checked on {date}. That is more than 90 days ago. Check the official sources below for anything that has changed.'
 
 const GUIDE_WITHDRAWN_NOTICE = 'This guide is closed to new use on this site. The official sources are listed below.'
 
@@ -5231,10 +4977,6 @@ const warnFor = (template: string, id: string): string => template.replaceAll('{
 
 const W_MAINT_CAL = warnFor(STALE_MAINT, 'california')
 
-const W_MAINT_MATEO = warnFor(STALE_MAINT, 'ca-san-mateo')
-
-const W_MAINT_ALAMEDA = warnFor(STALE_MAINT, 'ca-alameda')
-
 const W_ENTRY_ELSEWHERE = warnFor(STALE_ENTRY, 'somewhere-else')
 
 const W_GUIDE = warnFor(STALE_GUIDE, 'card-guide')
@@ -5246,15 +4988,6 @@ const W_EXAMPLE_RP = warnFor(STALE_EXAMPLE, 'release-pay')
 const W_HARDSHIP = warnFor(STALE_HARDSHIP, 'hardship-request')
 
 const W_SHEET = warnFor(STALE_WORKSHEET, 'assistance-worksheet')
-
-const STALE_CAL_AND_MATEO =
-  [firstStaleDay('california'), firstStaleDay('ca-san-mateo')].toSorted().at(-1) ?? '2027-01-09'
-
-const CURRENT_CAL_AND_MATEO =
-  [lastCurrentDay('california'), lastCurrentDay('ca-san-mateo')].toSorted()[0] ?? '2027-01-02'
-
-const STALE_CAL_AND_ALAMEDA =
-  [firstStaleDay('california'), firstStaleDay('ca-alameda')].toSorted().at(-1) ?? '2027-01-09'
 
 const staleAndWithdrawn_squash = (text: string): string => text.replaceAll(/\s+/g, '')
 
@@ -5295,7 +5028,7 @@ async function openTopic(page: Page, index: 0 | 1 | 2 | 3 | 4): Promise<void> {
 async function openPlacesFold(page: Page): Promise<void> {
   const summary = page
     .locator('main summary')
-    .filter({ hasText: /In California\? Search by ZIP or county|Choose your state or area/ })
+    .filter({ hasText: /In California\? See CalFresh ways to apply|Choose your state or area/ })
   if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
 }
 
@@ -5449,28 +5182,25 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
   test.describe('stale-and-withdrawn', () => {
     test.use({ viewport: { width: 360, height: 740 } })
 
-    test('D1 day 30 shows no stale warning on any screen and no test-register marker', async ({ page, a11y }) => {
+    test('D1 day 90 shows no stale warning on any screen and no test-register marker', async ({ page, a11y }) => {
       a11y.notApplicable('D1 repeats screens that other suites check')
-      const earliestDay30 =
+      const earliestDay90 =
         shippedRegister
           .filter((record) => !record.withdrawn)
           .map((record) => lastCurrentDay(record.id))
-          .toSorted()[0] ?? '2026-12-25'
-      await staleAndWithdrawn_openStart(page, earliestDay30)
+          .toSorted()[0] ?? '2027-03-05'
+      await staleAndWithdrawn_openStart(page, earliestDay90)
       await expect(page.locator('meta[name="test-register"]')).toHaveCount(0)
 
       const checkClean = async () => {
-        await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
+        await expect(page.getByText(/more than 90 days ago/)).toHaveCount(0)
       }
 
       await staleAndWithdrawn_openRoutes(page)
       await checkClean()
 
       await openCaliforniaFromRoutes(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await expect(
-        page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true }),
-      ).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
       await checkClean()
 
       await press(page, 'Choose a different place')
@@ -5499,62 +5229,27 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await checkClean()
     })
 
-    test('D2 stale California and San Mateo card show warnings, sources as text, no links and worksheet offer', async ({
-      page,
-      a11y,
-    }) => {
-      await staleAndWithdrawn_openStart(page, STALE_CAL_AND_MATEO)
+    test('D2 stale California shows warning, sources as text, no links and worksheet offer', async ({ page, a11y }) => {
+      await staleAndWithdrawn_openStart(page, firstStaleDay('california'))
       await staleAndWithdrawn_openRoutes(page)
       await openCaliforniaFromRoutes(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await expect(
-        page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true }),
-      ).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
 
-      const expectedWarnings = [W_MAINT_MATEO, W_MAINT_CAL]
-      for (const text of new Set(expectedWarnings)) {
-        await expect(staleAndWithdrawn_main(page).getByText(text, { exact: true })).toHaveCount(
-          expectedWarnings.filter((candidate) => candidate === text).length,
-        )
-      }
+      await expect(staleAndWithdrawn_main(page).getByText(W_MAINT_CAL, { exact: true })).toHaveCount(1)
       await expect(page.getByRole('heading', { name: 'Apply on the official website' })).toHaveCount(0)
       await expect(page.getByRole('heading', { name: 'Paper and other ways to apply' })).toHaveCount(0)
       await expect(staleAndWithdrawn_main(page).locator('summary')).toHaveCount(0)
       await expect(staleAndWithdrawn_main(page).locator('a')).toHaveCount(0)
       await expect(page.getByRole('heading', { name: 'Food needed before benefits arrive' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Print the food checklist' })).toHaveCount(0)
-      await expectSourcesListed(page, [...linksOf('ca-san-mateo'), ...linksOf('california')])
+      await expectSourcesListed(page, linksOf('california'))
 
-      await expect(page.getByRole('button', { name: 'Show the ways to apply', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Not your county? Choose another', exact: true })).toBeVisible()
       await expect(
         page.getByRole('button', { name: 'Print the blank assistance worksheet', exact: true }),
       ).toBeVisible()
       await expect(page.getByRole('button', { name: 'Record what happened', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Choose a different place', exact: true })).toBeVisible()
-      await expectStopsMatchFocusable(page)
-      await a11y.check('food/stale')
-    })
-
-    test('D3 stale California with Alameda County chosen from list shows both warnings and no ZIP chip', async ({
-      page,
-      a11y,
-    }) => {
-      await staleAndWithdrawn_openStart(page, STALE_CAL_AND_ALAMEDA)
-      await staleAndWithdrawn_openRoutes(page)
-      await openCaliforniaFromRoutes(page)
-      await pickOption(selectControl(page, 'Choose my county instead'), 'Alameda County')
-      await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Alameda County', exact: true })).toBeVisible()
-      await expect(staleAndWithdrawn_main(page).getByText(/^ZIP \d/)).toHaveCount(0)
-      const expectedWarnings = [W_MAINT_ALAMEDA, W_MAINT_CAL]
-      for (const text of new Set(expectedWarnings)) {
-        await expect(staleAndWithdrawn_main(page).getByText(text, { exact: true })).toHaveCount(
-          expectedWarnings.filter((candidate) => candidate === text).length,
-        )
-      }
-      await expect(staleAndWithdrawn_main(page).locator('a')).toHaveCount(0)
-      await expectSourcesListed(page, [...linksOf('ca-alameda'), ...linksOf('california')])
       await expectStopsMatchFocusable(page)
       await a11y.check('food/stale')
     })
@@ -5665,24 +5360,22 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await a11y.check('sheet/stale')
     })
 
-    test('D9 freshness is re-read when the food screen opens again after crossing day 31 without a reload', async ({
+    test('D9 freshness is re-read when the food screen opens again after crossing day 91 without a reload', async ({
       page,
       a11y,
     }) => {
       a11y.notApplicable('D9 repeats screens that K3 and D2 check')
-      await staleAndWithdrawn_openStart(page, CURRENT_CAL_AND_MATEO)
+      await staleAndWithdrawn_openStart(page, lastCurrentDay('california'))
       await staleAndWithdrawn_openRoutes(page)
       await openCaliforniaFromRoutes(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
       await expect(page.getByRole('heading', { name: 'Apply on the official website' })).toBeVisible()
-      await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
+      await expect(page.getByText(/more than 90 days ago/)).toHaveCount(0)
 
-      await page.clock.setFixedTime(new Date(`${STALE_CAL_AND_MATEO}T12:00:00`))
+      await page.clock.setFixedTime(new Date(`${firstStaleDay('california')}T12:00:00`))
       await press(page, 'Choose a different place')
       await expect(staleAndWithdrawn_heading(page, ROUTES_HEADING)).toBeFocused()
       await openCaliforniaFromRoutes(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await expect(staleAndWithdrawn_main(page).getByText(W_MAINT_MATEO, { exact: true })).toHaveCount(1)
+      await expect(staleAndWithdrawn_main(page).getByText(W_MAINT_CAL, { exact: true })).toHaveCount(1)
       await expect(page.getByRole('heading', { name: 'Apply on the official website' })).toHaveCount(0)
     })
 
@@ -5721,10 +5414,7 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
       await backToStart(page)
       await staleAndWithdrawn_openRoutes(page)
       await openCaliforniaFromRoutes(page)
-      await page.getByLabel('ZIP code', { exact: true }).fill('94401')
-      await expect(
-        page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true }),
-      ).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
 
       const benefitsLink = staleAndWithdrawn_main(page).getByRole('link', {
         name: 'Open BenefitsCal (opens the official site in a new tab)',
@@ -5801,7 +5491,7 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
     }) => {
       a11y.notApplicable('L1 repeats screens that other suites check')
       const allowed = new Set(registerAddresses())
-      const checkScreenLinks = async (expectedCount: number, scopeUrls?: Set<string>, requireCensus = false) => {
+      const checkScreenLinks = async (expectedCount: number, scopeUrls?: Set<string>) => {
         const anchors = staleAndWithdrawn_main(page).locator('a[href^="http"]')
         const count = await anchors.count()
         expect(count).toBe(expectedCount)
@@ -5819,29 +5509,13 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
           if (scopeUrls !== undefined) expect(scopeUrls.has(href), `unexpected href ${href}`).toBe(true)
           expect(sourcesText).toContain(href)
         }
-        if (requireCensus) expect(sourcesText).toContain(zipTableSource.link.url)
       }
 
       await staleAndWithdrawn_openStart(page, '2026-12-02')
       await staleAndWithdrawn_openRoutes(page)
       await openCaliforniaFromRoutes(page)
-      await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
-      await expect(
-        page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true }),
-      ).toBeVisible()
-      await checkScreenLinks(
-        5,
-        new Set([...linksOf('ca-san-mateo'), ...linksOf('california')].map((link) => link.url)),
-        true,
-      )
-
-      await pickOption(selectControl(page, 'Choose my county instead'), 'Alameda County')
-      await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Alameda County', exact: true })).toBeVisible()
-      await checkScreenLinks(
-        5,
-        new Set([...linksOf('ca-alameda'), ...linksOf('california')].map((link) => link.url)),
-        true,
-      )
+      await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
+      await checkScreenLinks(7, new Set(linksOf('california').map((link) => link.url)))
 
       await press(page, 'Choose a different place')
       await openSomewhereElseFromRoutes(page)
@@ -5912,7 +5586,7 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
         await staleAndWithdrawn_openStart(page, '2026-12-02')
         await staleAndWithdrawn_openRoutes(page)
         await openSomewhereElseFromRoutes(page)
-        await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
+        await expect(page.getByText(/more than 90 days ago/)).toHaveCount(0)
         await expect(
           staleAndWithdrawn_main(page).getByRole('link', {
             name: 'Open the official state agency directory (opens the official site in a new tab)',
@@ -5956,12 +5630,12 @@ if (process.env['PRIVACY_AUDIT_URL'] === undefined) {
         await a11y.check('card-bill/withdrawn')
       })
 
-      test('V6 withdrawn wins over stale on day 31 for guide, card bill and chooser', async ({ page, a11y }) => {
+      test('V6 withdrawn wins over stale on day 91 for guide, card bill and chooser', async ({ page, a11y }) => {
         a11y.notApplicable('V6 repeats screens that V2, V4 and V5 check')
         const staleAllDay =
           [firstStaleDay('card-guide'), firstStaleDay('hardship-request'), firstStaleDay('california')]
             .toSorted()
-            .at(-1) ?? '2027-01-11'
+            .at(-1) ?? '2027-03-20'
         await staleAndWithdrawn_openStart(page, staleAllDay)
         await openGuideWithdrawn(page)
         await expect(staleAndWithdrawn_main(page).getByText(GUIDE_WITHDRAWN_NOTICE, { exact: true })).toHaveCount(1)

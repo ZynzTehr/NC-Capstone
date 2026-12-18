@@ -187,13 +187,13 @@ describe('cardGuideSheet and guide sections (P1 to P12)', () => {
     expect(JSON.stringify(sheet)).not.toContain(guide.defaultQuestion)
   })
 
-  test('P5 stale view on day 31 prints warnings and omits example terms and questions', () => {
+  test('P5 stale view on day 91 prints warnings and omits example terms and questions', () => {
     const guide = mustGuide(firstStaleDay('card-guide'))
     if (!('defaultQuestion' in guide)) throw new Error('expected guide')
     const sheet = cardGuideSheet(guide, 'balance', guide.defaultQuestion, INPUT)
     expect(sheet.sections[0]?.blocks[1]).toEqual({
       kind: 'paragraph',
-      text: `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 30 days ago. The official pages may have changed.`,
+      text: `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 90 days ago. The official pages may have changed.`,
     })
     for (const id of ['example-jpy8', 'example-release-pay']) {
       const sec = sheet.sections.find((candidate) => candidate.id === id)

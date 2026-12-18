@@ -473,7 +473,7 @@ describe('hardshipRequestSheet and hardshipSummaryBlocks (Q1 to Q18)', () => {
     }
   })
 
-  test('Q16 stale template on day 31 puts warning after checked line and keeps all text', () => {
+  test('Q16 stale template on day 91 puts warning after checked line and keeps all text', () => {
     const stale = hardshipRequestSheet(reneeDraftedSession, null, {
       siteUrl: 'site.invalid',
       printDate: firstStaleDay('hardship-request'),
@@ -487,7 +487,7 @@ describe('hardshipRequestSheet and hardshipSummaryBlocks (Q1 to Q18)', () => {
     })
     expect(blocks[1]).toEqual({
       kind: 'paragraph',
-      text: `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 30 days ago. The official pages may have changed.`,
+      text: `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 90 days ago. The official pages may have changed.`,
     })
     expect(blocks.slice(2)).toEqual(section(fresh, 'request').blocks.slice(1))
   })

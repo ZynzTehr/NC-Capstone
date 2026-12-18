@@ -1,12 +1,12 @@
 // src/features/food-help/can-show.test.ts
-// Rows C17 and C18 of ticket 07, rows U1 and U2 of ticket 40, and row MS1 of ticket 57 (U2 also pins the subject's new key).
+// Rows C17 and C18 of ticket 07, and row MS1 of ticket 57 (statewide California Option A per ADR 0005).
 import { describe, expect, test } from 'vite-plus/test'
 import { emptySession } from '../../domain'
 import { emptySubject, type Memory } from '../../app/memory'
 import { foodCanShow } from './can-show'
 
-const memoryFor = (place: string | null, county: string | null = null): Memory => ({
-  subject: { ...emptySubject, place, county },
+const memoryFor = (place: string | null): Memory => ({
+  subject: { ...emptySubject, place },
   session: emptySession,
 })
 
@@ -15,26 +15,18 @@ describe('foodCanShow', () => {
     expect(foodCanShow(memoryFor(null))).toBe(false)
     expect(foodCanShow(memoryFor('nope'))).toBe(false)
   })
-  test('C18 the place somewhere-else is true', () => {
+  test('C18 the places california and somewhere-else are true', () => {
+    expect(foodCanShow(memoryFor('california'))).toBe(true)
     expect(foodCanShow(memoryFor('somewhere-else'))).toBe(true)
   })
-  test('U1 california, with and without a county; an unknown county; a county as the place; no place', () => {
-    expect(foodCanShow(memoryFor('california'))).toBe(true)
-    expect(foodCanShow(memoryFor('california', 'ca-alameda'))).toBe(true)
-    expect(foodCanShow(memoryFor('california', 'nope'))).toBe(false)
-    expect(foodCanShow(memoryFor('ca-alameda'))).toBe(false)
-    expect(foodCanShow(memoryFor(null))).toBe(false)
-  })
-  test('MS1 and U2 the empty subject holds credit: null and every key it held, and a county id that is the id of a route record is not a county', () => {
+  test('MS1 the empty subject holds credit: null and every key it holds', () => {
     expect(emptySubject).toEqual({
       place: null,
-      county: null,
       costId: null,
       sheet: null,
       day: null,
       editCost: null,
       credit: null,
     })
-    expect(foodCanShow(memoryFor('california', 'california'))).toBe(false)
   })
 })

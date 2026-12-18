@@ -40,9 +40,9 @@ export const bankSectionHeading = 'Questions about bank accounts'
 export const toldLabel = 'What I was told, and when'
 export const printQuestions = 'Print these questions'
 export const staleGuideWarning =
-  'The questions on this page were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'The questions on this page were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 export const staleExampleWarning =
-  'The terms in this example were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official source below.'
+  'The terms in this example were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official source below.'
 export const exampleNotices: Record<Exclude<ReviewStatus, 'currentGuidance'>, string> = {
   historicalLead:
     'This example is an older lead and is not confirmed as current. Its terms are not shown here. Use the official source below.',

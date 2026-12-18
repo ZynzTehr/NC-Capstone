@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react'
 import type { FoodNowView } from '../../content/index'
 import { ExternalLink } from '../../design/primitives/external-link'
-import styles from './california-food.module.css'
+import styles from './food.module.css'
 
 export function FoodNow(props: { foodNow: FoodNowView }): ReactElement {
   const { foodNow } = props

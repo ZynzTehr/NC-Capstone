@@ -1800,10 +1800,9 @@ async function loadReneeConfirmed(page: Page): Promise<void> {
 
 async function openSanMateo(page: Page): Promise<void> {
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-  await moneyJourney_press(page, 'California county steps')
+  await moneyJourney_press(page, 'California CalFresh steps')
   await expect(moneyJourney_heading(page, 'Start food assistance.')).toBeFocused()
-  await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
-  await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh' })).toBeVisible()
 }
 
 async function tickBothRecords(page: Page): Promise<void> {
@@ -2322,7 +2321,7 @@ test.describe('money-journey', () => {
         if (pdf !== null) {
           test.info().annotations.push({ type: 'sum-of-approved-caps', description: 'cap-k3.pdf: 6' })
           recordPages(pdf, 'cap-k3.pdf')
-          expectPaper(pdf, { fictional: true, versions: 'Versions:californiav2' })
+          expectPaper(pdf, { fictional: true, versions: 'Versions:californiav3' })
         }
         await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
         const printedRow =
@@ -2346,7 +2345,7 @@ test.describe('money-journey', () => {
         if (pdf !== null) {
           test.info().annotations.push({ type: 'sum-of-approved-caps', description: 'cap-k5.pdf: 9' })
           recordPages(pdf, 'cap-k5.pdf')
-          expectPaper(pdf, { fictional: true, versions: 'Versions:card-guidev1,californiav2' })
+          expectPaper(pdf, { fictional: true, versions: 'Versions:card-guidev1,californiav3' })
         }
         await expectSheetFigures(page, pdf, CHECK_JOHN, { square: true })
       })
@@ -2424,7 +2423,7 @@ test.describe('money-journey', () => {
         if (pdf !== null) {
           test.info().annotations.push({ type: 'sum-of-approved-caps', description: 'cap-k8.pdf: 10' })
           recordPages(pdf, 'cap-k8.pdf')
-          expectPaper(pdf, { fictional: false, versions: 'Versions:hardship-requestv1,card-guidev1,californiav2' })
+          expectPaper(pdf, { fictional: false, versions: 'Versions:hardship-requestv1,card-guidev1,californiav3' })
         }
         await expectSheetFigures(page, pdf, checkConfirmed)
         await a11y.check('week-sheet/filled')

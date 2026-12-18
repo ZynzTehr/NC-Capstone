@@ -3,8 +3,6 @@ import { siteUrl } from '../../../app.config'
 import {
   assistanceWorksheet,
   cardGuide,
-  countyChoices,
-  countyView,
   creditReader,
   creditRoute,
   hardshipTemplate,
@@ -16,7 +14,6 @@ import {
   assistanceWorksheetSheet,
   blankWeekSheet,
   cardGuideSheet,
-  countyCardSheet,
   creditRouteSheet,
   describeUnhandled,
   foodChecklistSheet,
@@ -31,11 +28,6 @@ import {
 import type { Memory, SheetSubject, Subject } from '../../app/memory'
 import type { ScreenId } from '../../app/screen-ids'
 import { todayLocal } from '../../app/today'
-
-/** True for the id of a county record. */
-function isCountyId(ref: string): boolean {
-  return countyChoices().some((choice) => choice.id === ref)
-}
 
 /** The typed inputs a sheet needs that no subject and no session holds. Later tickets add optional fields, never a
  *  positional parameter to `buildSheet`. */
@@ -115,16 +107,6 @@ function build(subject: SheetSubject | null, session: Session, copy: boolean, he
   }
   if (subject.kind !== 'routeCard' && subject.kind !== 'foodNowChecklist') return null
   if (subject.ref === null) return null
-  // A county id builds that county's card from the county view and the statewide view. A card needs a county, so the
-  // statewide record builds no route card of its own.
-  if (subject.kind === 'routeCard') {
-    const county = countyView(subject.ref, input.printDate)
-    if (county !== null) {
-      const state = route('california', input.printDate)
-      return state === null ? null : countyCardSheet(county, state, input)
-    }
-    if (subject.ref === 'california') return null
-  }
   const view = route(subject.ref, input.printDate)
   if (view === null) return null
   return subject.kind === 'routeCard' ? routeCardSheet(view, input) : foodChecklistSheet(view, input)
@@ -180,15 +162,7 @@ export function wayBack(subject: SheetSubject | null): WayBack | null {
       return { label: 'Change what prints', to: 'week-sheet', subject: {} }
     case 'routeCard':
     case 'foodNowChecklist':
-      // The place the sheet was built for, whichever place was opened after it. A county card leads back to its county,
-      // and the checklist of California to the California screen with no county.
       if (subject.ref === null) return null
-      if (subject.kind === 'routeCard' && isCountyId(subject.ref)) {
-        return { label: 'Back to food assistance', to: 'food', subject: { place: 'california', county: subject.ref } }
-      }
-      if (subject.ref === 'california') {
-        return { label: 'Back to food assistance', to: 'food', subject: { place: 'california', county: null } }
-      }
       return { label: 'Back to food assistance', to: 'food', subject: { place: subject.ref } }
     case 'creditRoute':
       // The route is still in memory (the subject's `credit`), and the browser's Back returns to it at the step it was opened on.

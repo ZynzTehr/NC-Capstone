@@ -19,7 +19,7 @@
     "build": "vp build",
     "build:withdrawn": "node scripts/build-withdrawn-export.ts",
     "check:content": "node scripts/check-content.ts",
-    "recheck:california": "node scripts/recheck-california.ts",
+    "check:links": "node scripts/check-links.ts",
     "check:export": "node scripts/check-export.ts",
     "test:e2e": "playwright test --project=chromium",
     "serve-out": "node scripts/serve-out.ts",

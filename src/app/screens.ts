@@ -68,9 +68,8 @@ export const LazyErrorScreen = lazy(async () => ({
 const COPYABLE_SHEETS = new Set(['blankWeekSheet', 'weekSheet', 'creditRoute'])
 
 function lightFoodCanShow(memory: Memory): boolean {
-  const { place, county } = memory.subject
-  if (place === null || !ROUTE_IDS.includes(place)) return false
-  return county === null || /^ca-[a-z-]+$/.test(county)
+  const { place } = memory.subject
+  return place !== null && ROUTE_IDS.includes(place)
 }
 
 function lightSheetCanShow(memory: Memory): boolean {

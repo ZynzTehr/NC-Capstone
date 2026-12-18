@@ -1,0 +1,68 @@
+/* src/features/food-help/food.module.css */
+/* Shared styling for food assistance route pages and emergency food callout box. */
+.part {
+  margin: 0 0 0.5rem;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.others {
+  list-style: none;
+  margin: 0.5rem 0 1.25rem;
+  padding: 0;
+}
+
+.other {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--g-line-soft);
+}
+
+.otherLabel {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.foodNowBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.25rem 0;
+  padding: 1.125rem 1.25rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.375rem;
+  background: var(--paper-pure);
+}
+
+.foodNowText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.foodNowText h2 {
+  margin: 0 0 0.375rem;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+}
+
+.foodNowLink {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.address {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted-ink);
+  overflow-wrap: anywhere;
+}

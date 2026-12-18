@@ -339,11 +339,12 @@ describe('the choices and the rows', () => {
     const record = recordOf(withRecord(helpInput()))
     const row = recordRow(record, 1, PLAN, '2026-12-03', withdrawn('california'))
     expect(row.notice).toBe('This route is closed to new use on this site. The official sources are listed below.')
-    expect(row.sources).toHaveLength(8)
+    expect(row.sources).toHaveLength(9)
     expect(row.sources[0]?.id).toBe('state-calfresh')
     expect(row.sources.map((s) => s.id)).toEqual([
       'state-calfresh',
       'benefitscal',
+      'getcalfresh',
       'cdss-letter',
       'cf285',
       'county-list',

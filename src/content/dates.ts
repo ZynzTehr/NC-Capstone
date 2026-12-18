@@ -51,7 +51,7 @@ export function longDate(date: ContentDate): string {
   return `${MONTHS[found.month - 1] ?? ''} ${found.day} ${found.year}`
 }
 
-/** True when checked is more than 30 days before today. A date that is not a real date is stale. */
+/** True when checked is more than 90 days before today. A date that is not a real date is stale. */
 export function isStale(checked: ContentDate, today: ContentDate): boolean {
-  return !(daysFrom(checked, today) < 31)
+  return !(daysFrom(checked, today) < 91)
 }

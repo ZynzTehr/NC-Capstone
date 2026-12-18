@@ -1,19 +1,19 @@
-# NC-Capstone (working name: Paper Trail)
+# NC-Capstone (working name: Pocketstead)
 
 ## What this is
 
-A free, phone-friendly website for people in their first week home after release. It shows what money a person can actually use, finds the first dated gap before their next income, helps them prepare one request or start an official food-assistance route, and prints a sheet they can continue from on paper. It works without an account, a personal phone, AI or a participating organization. The requirements are in `docs/product/PRD.md` (Draft 7).
+A free, phone-friendly static website for people in their first week home after release. It shows what money a person can actually use, finds the first dated gap before their next income, helps them prepare a credit card hardship request or start an official food-assistance route, and prints a sheet they can continue from on paper. It works without an account, a personal phone, AI, or a participating organization. The original requirements are in `docs/product/PRD.md` (Draft 7), and the post-Demo-Day architectural consolidation is in `docs/adr/0005-post-capstone-consolidation.md`.
 
 ## Stack
 
-- Client and rendering: React and TypeScript built by Vite+ into static files. The whole app is one HTML document. Screens switch in memory and the address never changes, so nothing is requested after the first load except the opening landing page's own script chunks and its pictures, films and font, all from the site's own address. The landing page loads in front of the app from two lazy chunks after a small gate; it is not a screen and adds no history entry.
-- Backend and language/runtime: not needed. No server code, API route or server action.
-- Storage: not needed. Work lives in browser memory and a reload loses it.
-- Styling and assets: plain CSS with CSS Modules and custom properties for the look, Tailwind CSS 4 for layout scaffolding only (record 0003), system font stacks for the app itself (a serif stack for headings since ticket 55). Pictures and short films live only under `public/landing/`, served from the site's own address and listed in one manifest, with one self-hosted font file (Anton) for the landing page. No other image, video or font file exists.
-- Deployment: Vercel, auto-deployed on pushes to `main` through root `vercel.json` (`scripts/vercel-build.ts` verifies a clean tree, runs content freshness and export checks, and removes `out/vercel.json`). Pushes to other branches do not deploy. Manual CLI upload via `vp run deploy:site` remains available. Response headers live in `public/vercel.json` and root `vercel.json`. GitHub Actions runs lint, unit tests, export checks, sharded Chromium and WebKit E2E, and merged accessibility coverage on push and pull request, plus weekly content freshness and manual live-site privacy audits.
-- Toolchain: Vite+ (`vp`) for the build, Vitest, Oxlint and Oxfmt, with a committed lockfile, and Playwright with axe for the built site. The single check command is `pnpm check`, which runs `vp check src e2e scripts app.config.ts vite.config.ts playwright.config.ts && vp test run && vp build && node scripts/check-export.ts && playwright test --project=chromium`.
+- Client and rendering: React 19 and TypeScript built by Vite+ (`vp`) into static files (`out/`). The app is one HTML document with route-level `React.lazy` code splitting and in-memory screen switching, so the address never changes and no user data leaves the page.
+- Backend and language/runtime: none. No server code, API route, or server action.
+- Storage: memory-only by default (reload loses state). On a personal device only, an explicit opt-in AES-GCM passphrase-encrypted save (`src/features/private-save/`) may store one encrypted payload under a single audited `localStorage` key.
+- Styling and assets: plain CSS with CSS Modules, native `@font-face` (`font-display: fallback`) in `src/design/styles/fonts.css`, native CSS surfaces in `src/design/styles/surfaces.css`, and custom properties in `src/design/styles/tokens.css`. Tailwind CSS, GSAP, custom Vite byte-patching plugins, and the landing film were retired in ADR 0005. Runtime dependencies are `react`, `react-dom`, `qrcode`, and `jsqr`.
+- Deployment: Vercel, auto-deployed on pushes to `main` through root `vercel.json` (`scripts/vercel-build.ts` verifies a clean tree, runs content freshness and export checks, and removes `out/vercel.json`). Pushes to other branches do not deploy. Manual CLI upload via `vp run deploy:site` remains available. Response headers live in `public/vercel.json` and root `vercel.json`. GitHub Actions runs lint, unit tests, export checks, fast PR smoke tests (`@fast`), full sharded Chromium on `ubuntu-latest`, merged accessibility coverage, and WebKit on `macos-latest` (`ci.yml`), plus weekly 90-day freshness and link-health checks (`content-check.yml`) and manual live-site privacy audits (`live-audit.yml`).
+- Toolchain: Vite+ (`vp`) for build, Vitest, Oxlint, and Oxfmt, with a committed lockfile, and Playwright with axe against the built static export (`out/`). Fast local gate: `vp run check:fast`. Full release gate: `vp run check`.
 
-The facts behind each choice, with sources and the date checked, are in `docs/stack.md`.
+The facts behind earlier choices are in `docs/stack.md`; the post-Demo-Day architecture is recorded in `docs/adr/0005-post-capstone-consolidation.md`.
 
 ## Experience
 
@@ -43,19 +43,17 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Hardship request | A request to a credit card's original issuer for a temporary lower minimum |
 | Original, proposed, effective | What was owed, what was asked for, and what the person reports as confirmed |
 | Action record | Brief, independent facts about an outside action: started, reported submitted, evidence held, verification requested, response, issued, usable |
-| Route | An authored path to official assistance for one place, either a maintained guide or an entry-only link. The places are California and Somewhere else. A county is not a route |
-| Entry-only | A place or a county where the site offers the official starting link and nothing local |
-| County record | One of the 58 California counties, holding only the ways the county's own page states, each with its source. It is not a route, and a way the page does not state is absent. No county is entry-only now, though a county record can be |
-| ZIP table | The list of California ZIP areas and the counties each lies in, from the US Census Bureau's 2020 ZCTA to County Relationship File. It ships with the site, is read in the page and is not a content record |
+| Route | An authored path to official assistance for one place: statewide California CalFresh (BenefitsCal, CDSS phone line, CF 285, state office finder and county list, GetCalFresh guidance/chat, CA Association of Food Banks) or Somewhere else (entry-only national directory). Per-county records and the local ZIP table were retired under ADR 0005 |
+| Entry-only | A place where the site offers the official starting link and nothing local |
+| Private local save | Opt-in AES-GCM passphrase-encrypted local save on a personal device under one audited `localStorage` key (`src/features/private-save/`). Default and shared sessions stay strictly memory-only |
 | Calendar | The month grid of money left at the end of each day on the money picture, for All money only, with the first short day marked and a list form for screen readers |
 | Assets | The cash and card counted on the first day, with the day they were counted. It is a self-count, and the agency decides what it needs |
 | Week sheet | The printable summary of balances, needs, requests and next steps |
 | Return values | The printed inputs, and the resume code made from the same values, that a person re-enters to rebuild the forecast in a fresh browser |
 | Resume code | The person's return values as words from one fixed list of 1,024, six to a line (the last line can be shorter), the last word of each line checking it, with a mark for a fictional example. It is packed, not secret, and is never in an address, storage or a log |
-| Landing page | The skippable introduction in front of Start, shown at every load. It has three acts, a still version for reduced motion and a lighter one for slow devices. It is not a screen, holds no field and reads no work |
 | Credit route | An authored path of 3 or 4 official steps for one credit or identity worry, from one question's choices. It asks for nothing and stores nothing. A route whose sources the owner has not read ships withdrawn |
 | Sample report | The fictional credit report for Dana, in five parts, used to teach how to read one. It is never the person's |
-| Motion level | One of Full, Light or Still, on the page's root element as `data-motion`. The device's reduce-motion setting always wins and gives Still; otherwise the person's choice in the foot's Motion setting, and Automatic gives Full until a later stage adds hints from the browser and a frame-rate check. Held in memory only; never sent |
+| Motion level | One of Full, Light or Still, on the page's root element as `data-motion`. The device's reduce-motion setting always wins and gives Still; otherwise the person's choice in the foot's Motion setting. Held in memory only; never sent |
 
 ## Key decisions
 
@@ -102,10 +100,11 @@ The facts behind each choice, with sources and the date checked, are in `docs/st
 | Vercel Git auto-deploy on `main` with GitHub Actions CI | Pushing to `main` deploys through root `vercel.json` and `scripts/vercel-build.ts`, pushes to other branches do not deploy, `vp run deploy:site` remains the manual path, and GitHub Actions runs sharded CI (lint, unit tests, export checks, Chromium and WebKit E2E, merged a11y coverage) on push and PR plus weekly content freshness and manual live privacy audits | 2026-12-12 |
 | A credit and identity section: one question, official routes of 3 or 4 steps, a fictional sample report that teaches the parts of a report, and a list of words. No field, no stored answer, and an unfamiliar line is a question, never fraud. The old-debt and child support routes ship withdrawn until the owner reads their sources. Food stays a tab and becomes a quiet entry on Start | The owner picked direction B with A's sample report, and asked that the wording be read against primary sources before it ships (ticket 57) | 2026-12-06 |
 | The resume code is the paper's return values in words, shown on the money picture and printed on the week sheet, and read back by typing or pasting on Continue my work. There is no Copy button. A sheet with a request or a record starts with the code unticked, to keep its page cap. The square and the camera wait for the owner's word on the privacy rules | The owner picked direction A with direction B's words; the spec bans the clipboard (ticket 60) | 2026-12-07 |
-| Motion has three levels and the person can set it. The reduce-motion setting always wins and is read live; the setting is in memory and a reload resets it; Full is the only level that may fetch a moving picture; no money figure counts, rolls or slides between values, and a changed value only flashes its opacity; no dialog animates out | The owner asked to animate everything that has a purpose, and to reduce motion for weak devices and connections. Stage 1 reads the device's setting and the person's choice (ticket 62) | 2026-12-06 |
+| Motion has three levels and the person can set it. The reduce-motion setting always wins and is read live; the setting is in memory and a reload resets it; no money figure counts, rolls or slides between values, and a changed value only flashes its opacity; no dialog animates out | The owner asked to animate everything that has a purpose, and to reduce motion for weak devices and connections. Stage 1 reads the device's setting and the person's choice (ticket 62) | 2026-12-06 |
+| Post-Demo-Day architectural consolidation (ADR 0005): retired landing film, Tailwind, GSAP, custom Vite byte-hack plugins, and 58-county ZIP lookup; adopted native CSS `@font-face`/surfaces, `PaperPage` + `AppChrome`, route-level lazy loading, `src/{domain,content,sheets,design,app,features}` layout with feature isolation, 11 consolidated E2E suites + `check:fast`, statewide California Option A CalFresh + 90-day freshness + weekly `content-check.yml`, and opt-in AES-GCM local save on personal devices | Cuts maintenance and build complexity, keeps first load under 110 KB gzip, eliminates 58-county manual monthly upkeep, and unifies layout/tests/CI while preserving all privacy and financial invariants | 2026-12-17 |
 
 ## Conventions
 
-- File naming: lowercase with hyphens; unit tests beside the code as `*.test.ts`; browser tests in `e2e/` as `*.spec.ts`.
-- Folder structure: planning documents in `docs/product/`; the plan of record in `.scratch/first-build/` (spec and tickets); the application layout is set in the spec.
+- File naming: lowercase with hyphens; unit tests beside the code as `*.test.ts`; browser tests in `e2e/` as 11 topic-grouped `*.spec.ts` suites.
+- Folder structure: planning documents in `docs/product/`; archived first-build plan in `.scratch/first-build/`; ADRs in `docs/adr/`; application code in `src/{domain,content,sheets,design,app,features}/`.
 - Testing: expected values for the Dana and Renee fixtures are copied as literals from the PRD tables and are never edited to match the code.

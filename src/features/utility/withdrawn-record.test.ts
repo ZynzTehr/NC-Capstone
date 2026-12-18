@@ -42,13 +42,13 @@ function danaWithHelp() {
 }
 
 describe('saved action record for a withdrawn route: rows O1 to O3', () => {
-  test('O1 route view, recordRow, actionSummariesSection and routeCardSheet all hold withdrawnNotice and 8 sources', () => {
+  test('O1 route view, recordRow, actionSummariesSection and routeCardSheet all hold withdrawnNotice and 9 sources', () => {
     const { record } = danaWithHelp()
     expect(record.id).toBe('a5')
     const routeResult = route('california', '2026-12-02', withdrawnRegister)
     if (routeResult === null || !('notice' in routeResult)) throw new Error('expected withdrawn route')
     expect(routeResult.notice).toBe(WITHDRAWN_NOTICE)
-    expect(routeResult.sourceIndex).toHaveLength(8)
+    expect(routeResult.sourceIndex).toHaveLength(9)
     expect(routeResult.sourceIndex[0]?.id).toBe('state-calfresh')
 
     const row = recordRow(record, 1, PLAN, '2026-12-02', withdrawnRegister)

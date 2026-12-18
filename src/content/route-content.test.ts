@@ -2,19 +2,8 @@
 // Unit suite route-content: rows C1 to C13 and C16 of ticket 07, and rows RG1 to RG11 of ticket 40, which replace R1 to R10 of ticket 08.
 import { describe, expect, test } from 'vite-plus/test'
 import * as content from './index.ts'
-import {
-  californiaRecords,
-  checkContent,
-  countyView,
-  daysFrom,
-  isContentDate,
-  longDate,
-  register,
-  route,
-  routes,
-  validateRegister,
-} from './index.ts'
-import type { Channel, CountyRecord, Register, RouteRecord } from './index.ts'
+import { checkContent, daysFrom, isContentDate, longDate, register, route, routes, validateRegister } from './index.ts'
+import type { Channel, Register, RouteRecord } from './index.ts'
 import { addDays, checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 const ADDRESS_DIRECTORY = 'https://www.usa.gov/state-social-services'
@@ -59,68 +48,8 @@ const earliestChecked = sortedChecked[0] ?? ''
 const latestChecked = sortedChecked.at(-1) ?? ''
 /** The warning of a maintained guide that is stale, written for the record with that id. */
 const staleSteps = (id: string) =>
-  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
+  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 90 days ago, so they are not shown here. Use the official sources below.`
 
-const COUNTY_IDS = [
-  'ca-alameda',
-  'ca-alpine',
-  'ca-amador',
-  'ca-butte',
-  'ca-calaveras',
-  'ca-colusa',
-  'ca-contra-costa',
-  'ca-del-norte',
-  'ca-el-dorado',
-  'ca-fresno',
-  'ca-glenn',
-  'ca-humboldt',
-  'ca-imperial',
-  'ca-inyo',
-  'ca-kern',
-  'ca-kings',
-  'ca-lake',
-  'ca-lassen',
-  'ca-los-angeles',
-  'ca-madera',
-  'ca-marin',
-  'ca-mariposa',
-  'ca-mendocino',
-  'ca-merced',
-  'ca-modoc',
-  'ca-mono',
-  'ca-monterey',
-  'ca-napa',
-  'ca-nevada',
-  'ca-orange',
-  'ca-placer',
-  'ca-plumas',
-  'ca-riverside',
-  'ca-sacramento',
-  'ca-san-benito',
-  'ca-san-bernardino',
-  'ca-san-diego',
-  'ca-san-francisco',
-  'ca-san-joaquin',
-  'ca-san-luis-obispo',
-  'ca-san-mateo',
-  'ca-santa-barbara',
-  'ca-santa-clara',
-  'ca-santa-cruz',
-  'ca-shasta',
-  'ca-sierra',
-  'ca-siskiyou',
-  'ca-solano',
-  'ca-sonoma',
-  'ca-stanislaus',
-  'ca-sutter',
-  'ca-tehama',
-  'ca-trinity',
-  'ca-tulare',
-  'ca-tuolumne',
-  'ca-ventura',
-  'ca-yolo',
-  'ca-yuba',
-]
 /** The ids of the six credit records of ticket 57, appended after the CalFresh limits. */
 const CREDIT_IDS = [
   'credit-report',
@@ -154,24 +83,11 @@ const ADDRESSES_HUMAN_HELP = [
 const CHOOSER_LINE_ONE = 'Open the USAGov state agency directory. Local steps are not reviewed here.'
 const CHOOSER_LINE_TWO = 'This choice is for places outside California.'
 
-const textOf = (record: CountyRecord) => JSON.stringify(record)
-const countyRecords = (): CountyRecord[] =>
-  register.filter((record): record is CountyRecord => record.kind === 'county')
-/** Phone-shaped numbers, as ten digits, found in one text. */
-const numbersIn = (text: string): string[] =>
-  [...text.matchAll(/(?:1[-. ])?\(?(\d{3})\)?[-. ](\d{3})[-.](\d{4})/g)].map(
-    (found) => `${found[1]}${found[2]}${found[3]}`,
-  )
-const waysOf = (record: CountyRecord, names: ('phone' | 'mail' | 'fax')[]): string[] =>
-  names.flatMap((name) => record[name]?.lines ?? [])
-
 describe('the shipped register', () => {
   test('RG1 the ids, in order', () => {
     const ids = register.map((record) => record.id)
-    expect(COUNTY_IDS).toHaveLength(58)
     expect(ids).toEqual([
       'california',
-      ...COUNTY_IDS,
       'somewhere-else',
       'calfresh-limits',
       ...CREDIT_IDS,
@@ -182,7 +98,7 @@ describe('the shipped register', () => {
       'assistance-worksheet',
       'human-help',
     ])
-    expect(ids).toHaveLength(73)
+    expect(ids).toHaveLength(15)
     for (const record of register) {
       const entryOnly =
         record.id === 'somewhere-else' ||
@@ -192,10 +108,9 @@ describe('the shipped register', () => {
       expect(record.tier, record.id).toBe(entryOnly ? 'entryOnly' : 'maintainedGuide')
       expect(record.status, record.id).toBe(entryOnly ? 'directoryEntry' : 'currentGuidance')
     }
-    expect(californiaRecords).toHaveLength(59)
     const sources = register.flatMap((record) => ('primarySource' in record ? [record.primarySource] : []))
     expect(sources).toEqual([
-      ...californiaRecords.map((record) => ('primarySource' in record ? record.primarySource : '')),
+      'state-calfresh',
       'state-directory',
       'acin-i-40-26',
       'cfpb-free-reports',
@@ -218,13 +133,9 @@ describe('the shipped register', () => {
     expect(checkContent(latestChecked)).toEqual([])
   })
 
-  test('RG9 the addresses of the records that are not California and not a county', () => {
+  test('RG9 the addresses of the records that are not California', () => {
     const addresses = register.flatMap((record) =>
-      'links' in record &&
-      record.kind !== 'county' &&
-      record.kind !== 'creditRoute' &&
-      record.kind !== 'creditReader' &&
-      record.id !== 'california'
+      'links' in record && record.kind !== 'creditRoute' && record.kind !== 'creditReader' && record.id !== 'california'
         ? record.links.map((link) => link.url)
         : [],
     )
@@ -243,7 +154,7 @@ describe('the shipped register', () => {
     expect(validateRegister(register)).toEqual([])
   })
 
-  test('RG10 no text string of a record that is not California and not a county holds a digit', () => {
+  test('RG10 no text string of a record that is not California holds a digit', () => {
     const texts: string[] = []
     const skip = [
       'id',
@@ -268,12 +179,9 @@ describe('the shipped register', () => {
         for (const [childKey, child] of Object.entries(value)) collect(child, childKey)
       }
     }
-    // The CalFresh limits record names an official notice by its number, so it is read by its own tests. The credit records hold
-    // the sample's years and amounts and the CFPB's days, and are read by credit-content.test.ts (CC4, CC10).
     collect(
       register.filter(
         (record) =>
-          record.kind !== 'county' &&
           record.kind !== 'calfreshLimits' &&
           record.kind !== 'creditRoute' &&
           record.kind !== 'creditReader' &&
@@ -283,41 +191,6 @@ describe('the shipped register', () => {
     )
     expect(texts.length).toBeGreaterThan(5)
     for (const text of texts) expect(text.replaceAll(/jpy8|211/gi, ''), text).not.toMatch(/\d/)
-  })
-
-  test('RG6 no county repeats the phone, mail or fax value of another, except the state line', () => {
-    const STATE_LINE = '8778473663'
-    const counties = countyRecords()
-    expect(counties).toHaveLength(58)
-    for (const first of counties) {
-      const own = waysOf(first, ['phone', 'mail', 'fax'])
-      const ownNumbers = new Set(own.flatMap(numbersIn))
-      const ownFax = new Set(waysOf(first, ['fax']).flatMap(numbersIn))
-      for (const second of counties) {
-        if (second.id === first.id) continue
-        const other = textOf(second)
-        const otherNumbers = new Set(numbersIn(other))
-        for (const number of ownNumbers) {
-          if (!otherNumbers.has(number)) continue
-          const allowed =
-            number === STATE_LINE &&
-            ['ca-modoc', 'ca-san-luis-obispo'].includes(first.id) &&
-            ['ca-modoc', 'ca-san-luis-obispo'].includes(second.id)
-          expect(allowed, `${first.id} and ${second.id} share ${number}`).toBe(true)
-        }
-        for (const number of ownFax)
-          expect(otherNumbers.has(number), `${first.id} fax ${number} in ${second.id}`).toBe(false)
-        for (const line of waysOf(first, ['mail'])) {
-          expect(other.includes(JSON.stringify(line).slice(1, -1)), `${first.id} mail line is in ${second.id}`).toBe(
-            false,
-          )
-        }
-      }
-    }
-    const holders = counties
-      .filter((record) => numbersIn(textOf(record)).includes(STATE_LINE))
-      .map((record) => record.id)
-    expect(holders).toEqual(['ca-modoc', 'ca-san-luis-obispo'])
   })
 })
 
@@ -331,7 +204,7 @@ describe('routes and route', () => {
       program: 'CalFresh',
       tierHeading: 'Checked steps for applying',
       lines: [
-        "Enter your ZIP code or choose your county. You see the ways to apply that the county's own page states.",
+        'Official statewide California CalFresh ways to apply: BenefitsCal online, the state phone line, paper form CF 285, and the state county office finder.',
       ],
     })
     expect(list[1]).toEqual({
@@ -376,16 +249,11 @@ describe('routes and route', () => {
     expect(text).toContain(CHOOSER_LINE_TWO.toLowerCase())
   })
 
-  test('U7 California and a county are current on day 30 and a fallback on day 31', () => {
+  test('U7 California is current on day 90 and a fallback on day 91', () => {
     expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
-    expect(countyView('ca-alameda', lastCurrentDay('ca-alameda'))).toMatchObject({ view: 'county' })
     expect(route('california', firstStaleDay('california'))).toMatchObject({
       view: 'staleFallback',
       warning: staleSteps('california'),
-    })
-    expect(countyView('ca-alameda', firstStaleDay('ca-alameda'))).toMatchObject({
-      view: 'staleFallback',
-      warning: staleSteps('ca-alameda'),
     })
   })
 
@@ -401,7 +269,7 @@ describe('routes and route', () => {
     expect(result.sourceIndex.map((link) => link.id)).toEqual(['state-directory', 'emergency-food'])
   })
 
-  test('C6 day 30 is current and day 31 warns but keeps the text', () => {
+  test('C6 day 90 is current and day 91 warns but keeps the text', () => {
     expect(route('somewhere-else', lastCurrentDay('somewhere-else'))).toMatchObject({
       view: 'entryOnly',
       warning: null,
@@ -409,7 +277,7 @@ describe('routes and route', () => {
     const stale = route('somewhere-else', firstStaleDay('somewhere-else'))
     expect(stale).toMatchObject({
       view: 'entryOnly',
-      warning: `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 30 days ago. The official pages may have changed.`,
+      warning: `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 90 days ago. The official pages may have changed.`,
     })
     if (stale === null || !('channels' in stale)) throw new Error('expected channels')
     expect(stale.intro).toHaveLength(2)
@@ -420,15 +288,15 @@ describe('routes and route', () => {
     expect(route('nope', '2026-12-02')).toBeNull()
   })
 
-  test('C8 a maintained guide is current on day 30 and a fallback on day 31', () => {
-    expect(route('test-place', '2026-12-25', testRegister)).toMatchObject({ view: 'maintained' })
-    const current = route('test-place', '2026-12-25', testRegister)
+  test('C8 a maintained guide is current on day 90 and a fallback on day 91', () => {
+    expect(route('test-place', '2027-02-23', testRegister)).toMatchObject({ view: 'maintained' })
+    const current = route('test-place', '2027-02-23', testRegister)
     expect(current !== null && 'channels' in current ? current.channels : []).toHaveLength(1)
-    const stale = route('test-place', '2026-12-26', testRegister)
+    const stale = route('test-place', '2027-02-24', testRegister)
     expect(stale).toMatchObject({
       view: 'staleFallback',
       warning:
-        'The steps for this place were last checked on November 25 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+        'The steps for this place were last checked on November 25 2026. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
     })
     expect(stale).toHaveProperty('sourceIndex')
     for (const key of ['channels', 'intro', 'foodNow']) expect(stale).not.toHaveProperty(key)
@@ -516,7 +384,7 @@ describe('checkContent', () => {
         checkContent(today).filter((problem) => problem.kind === 'stale' && problem.id === id)
       expect(staleOf(lastCurrentDay(id)), id).toEqual([])
       expect(staleOf(firstStaleDay(id)), id).toEqual(
-        record.withdrawn ? [] : [{ kind: 'stale', id, checked: checkedDate(id), daysOld: 31 }],
+        record.withdrawn ? [] : [{ kind: 'stale', id, checked: checkedDate(id), daysOld: 91 }],
       )
     }
     expect(checkContent(latestChecked)).toEqual([])

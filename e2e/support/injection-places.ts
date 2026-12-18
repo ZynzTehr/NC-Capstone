@@ -290,24 +290,4 @@ export const PLACES: readonly Place[] = [
       },
     ],
   },
-  {
-    id: 'T9',
-    screen: 'food',
-    field: 'ZIP code',
-    limit: 5,
-    async start(page) {
-      await openAppStart(page)
-      await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
-      await press(page, 'California · CalFresh')
-      await expect(page.getByRole('heading', { level: 1, name: 'Start food assistance.' })).toBeFocused()
-    },
-    async type(page, text) {
-      const zipBox = page.getByLabel('ZIP code', { exact: true })
-      await zipBox.fill('')
-      await zipBox.pressSequentially(text)
-      await press(page, 'Show the ways to apply')
-    },
-    views: [{ name: 'food-california', shows: false, open: async () => undefined }],
-  },
 ]

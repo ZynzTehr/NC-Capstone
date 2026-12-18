@@ -111,24 +111,18 @@ describe('the walk', () => {
   test('B15 the walk reaches the California strings and records', () => {
     const strings = collectStrings(content)
     const wanted = [
-      "For other ways, check the county's CalFresh page:",
-      "For other ways, find your county's office on the state's county list:",
-      "This county's own phone, mail, fax and office details are not in our checked list.",
-      "This county's page does not say how to send proof. Ask the county how it takes proof.",
-      'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.',
-      'California CalFresh line',
-      'The county decides eligibility and timing.',
-      'Opening a link is not applying.',
-      'If the county asks for proof',
-      'Show the options',
-      'Enter your ZIP code to see the official ways to apply.',
-      'Stays on this device. Nothing is kept or sent.',
-      'Which county do you live in?',
-      'ZIP code {zip} is not in the California list.',
-      'This page covers California only. Choose your county from the list above to see the ways to apply. Living somewhere else? Use Choose a different place.',
-      'Not your county? Choose another',
-      'You chose this county',
-      '(510) 272-3663, to apply by phone or request a mail-in application',
+      'The state says BenefitsCal is available in all 58 California counties.',
+      'For general CalFresh questions and chat help, GetCalFresh.org is also listed under Official sources.',
+      'Mailing addresses vary by county. Check the state county list before mailing papers.',
+      'Fax numbers vary by county. Check the state county list before sending a fax.',
+      'Local office locations and hours vary by county. Check the state office finder before traveling.',
+      'The agency decides eligibility and timing. This site does not.',
+      'Opening a link is not filing. You review, answer and submit on the official site yourself.',
+      'California CalFresh: how to apply',
+      'GetCalFresh: program guidance and chat help',
+      'CF 285, Application for CalFresh Benefits',
+      'Food needed before benefits arrive',
+      'The California Association of Food Banks lists food banks to reach out to. It is a nonprofit, not a state agency. Food, a visit or acceptance is not promised.',
     ]
     for (const text of wanted) {
       expect(strings).toContain(text)

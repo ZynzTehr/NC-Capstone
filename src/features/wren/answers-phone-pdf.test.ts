@@ -224,17 +224,16 @@ describe('PA5 the words of the four do not take other entries questions (review 
       expect(entryOf(typed, 'about'), typed).toBe('W58')
     }
   })
-  test('Find food keeps its ZIP code questions for W55', () => {
+  test('Find food keeps its CalFresh application questions for W55', () => {
     for (const typed of [
-      'what code do i need',
-      'what is the code for',
-      'where do i type the code',
-      'enter my code',
-      'what code',
+      'how do i apply for calfresh',
+      'benefitscal',
+      'getcalfresh',
+      'cf 285',
+      'where is my county office',
     ]) {
       expect(entryOf(typed, 'food'), typed).toBe('W55')
     }
-    expect(entryOf('what is my zip code', 'food')).toBe('W55')
   })
   test('is my code saved still gets W02, the privacy answer, on every screen', () => {
     for (const screen of ['start', 'continue', 'picture', 'week-sheet', 'food', 'about'] as const) {

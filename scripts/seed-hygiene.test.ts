@@ -9,8 +9,6 @@ export function seedProblems(seed: Seed): string[] {
   if (seed.kind === 'amount') {
     if (!/^\d+\.\d{2}$/.test(seed.typed)) problems.push(`${seed.typed} is not dollars and two digits of cents`)
     if (seed.typed.replace('.', '').length < 5) problems.push(`${seed.typed} has fewer than five digits as cents`)
-  } else if (seed.kind === 'zip') {
-    if (!/^\d{5}$/.test(seed.typed)) problems.push(`${seed.typed} is not five digits`)
   } else if (!seed.typed.startsWith('SEED-')) {
     problems.push(`${seed.typed} does not start with SEED-`)
   }

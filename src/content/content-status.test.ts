@@ -6,7 +6,6 @@ import {
   calfreshLimitsView,
   cardGuide,
   checkContent,
-  countyView,
   creditReader,
   creditRoute,
   hardshipTemplate,
@@ -17,8 +16,7 @@ import {
   routes,
   validateRegister,
 } from './index.ts'
-import type { CardExampleRecord, ContentDate, ContentRecord, CountyRecord, Register, RouteRecord } from './index.ts'
-import { caAlpine } from './records/counties/alpine.ts'
+import type { CardExampleRecord, ContentDate, ContentRecord, Register, RouteRecord } from './index.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 import { shippedRegister } from './shipped-register.ts'
 import { WITHDRAWN_IDS, withdrawnRegister } from './test-registers/withdrawn.ts'
@@ -35,14 +33,14 @@ const ALL_STALE_DAY =
     .at(-1) ?? '2027-01-09'
 
 const STALE_MAINT =
-  'The steps for this place were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
+  'The steps for this place were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official sources below.'
 const STALE_ENTRY =
-  'These links were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'These links were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 const WITHDRAWN_NOTICE = 'This route is closed to new use on this site. The official sources are listed below.'
 const STALE_GUIDE =
-  'The questions on this page were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'The questions on this page were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 const STALE_EXAMPLE =
-  'The terms in this example were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official source below.'
+  'The terms in this example were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official source below.'
 const EXAMPLE_HISTORICAL =
   'This example is an older lead and is not confirmed as current. Its terms are not shown here. Use the official source below.'
 const EXAMPLE_UNKNOWN =
@@ -51,11 +49,11 @@ const EXAMPLE_CONFLICT =
   'The sources for this example disagree. Its terms are not shown here until that is cleared up. Use the official source below.'
 const GUIDE_WITHDRAWN_NOTICE = 'This guide is closed to new use on this site. The official sources are listed below.'
 const STALE_HARDSHIP =
-  'These links and questions were last checked on {date}. That is more than 30 days ago. The official pages may have changed.'
+  'These links and questions were last checked on {date}. That is more than 90 days ago. The official pages may have changed.'
 const WITHDRAWN_HARDSHIP_NOTICE =
   'This request wording is closed to new use on this site. The official sources are listed below.'
 const STALE_WORKSHEET =
-  'This worksheet was last checked on {date}. That is more than 30 days ago. Check the official sources below for anything that has changed.'
+  'This worksheet was last checked on {date}. That is more than 90 days ago. Check the official sources below for anything that has changed.'
 
 const warnFor = (template: string, id: string): string => template.replaceAll('{date}', longDate(checkedDate(id)))
 const W_ENTRY_ELSEWHERE = warnFor(STALE_ENTRY, 'somewhere-else')
@@ -67,64 +65,6 @@ const W_SHEET = warnFor(STALE_WORKSHEET, 'assistance-worksheet')
 
 const SHIPPED_IDS: readonly string[] = [
   'assistance-worksheet',
-  'ca-alameda',
-  'ca-alpine',
-  'ca-amador',
-  'ca-butte',
-  'ca-calaveras',
-  'ca-colusa',
-  'ca-contra-costa',
-  'ca-del-norte',
-  'ca-el-dorado',
-  'ca-fresno',
-  'ca-glenn',
-  'ca-humboldt',
-  'ca-imperial',
-  'ca-inyo',
-  'ca-kern',
-  'ca-kings',
-  'ca-lake',
-  'ca-lassen',
-  'ca-los-angeles',
-  'ca-madera',
-  'ca-marin',
-  'ca-mariposa',
-  'ca-mendocino',
-  'ca-merced',
-  'ca-modoc',
-  'ca-mono',
-  'ca-monterey',
-  'ca-napa',
-  'ca-nevada',
-  'ca-orange',
-  'ca-placer',
-  'ca-plumas',
-  'ca-riverside',
-  'ca-sacramento',
-  'ca-san-benito',
-  'ca-san-bernardino',
-  'ca-san-diego',
-  'ca-san-francisco',
-  'ca-san-joaquin',
-  'ca-san-luis-obispo',
-  'ca-san-mateo',
-  'ca-santa-barbara',
-  'ca-santa-clara',
-  'ca-santa-cruz',
-  'ca-shasta',
-  'ca-sierra',
-  'ca-siskiyou',
-  'ca-solano',
-  'ca-sonoma',
-  'ca-stanislaus',
-  'ca-sutter',
-  'ca-tehama',
-  'ca-trinity',
-  'ca-tulare',
-  'ca-tuolumne',
-  'ca-ventura',
-  'ca-yolo',
-  'ca-yuba',
   'calfresh-limits',
   'california',
   'card-guide',
@@ -141,42 +81,12 @@ const SHIPPED_IDS: readonly string[] = [
   'somewhere-else',
 ]
 
-const entryOnlyFixture: CountyRecord = {
-  ...caAlpine,
-  id: 'ca-fixture-entry-only',
-  checked: '2026-12-03',
-  tier: 'entryOnly',
-  status: 'directoryEntry',
-  page: null,
-  phone: null,
-  mail: null,
-  fax: null,
-  inPerson: null,
-  proofReturn: null,
-  readNote: null,
-  applicability: { ...caAlpine.applicability, channels: [] },
-  links: [
-    {
-      id: 'state-county-list',
-      label: 'California Department of Social Services: contact your county',
-      url: 'https://www.cdss.ca.gov/county-offices',
-    },
-  ],
-  primarySource: 'state-county-list',
-}
-
 function replaceRecord(
   id: string,
   change: (record: ContentRecord) => ContentRecord,
   from: Register = shippedRegister,
 ): Register {
   return from.map((record) => (record.id === id ? change(record) : record))
-}
-
-function countyRecord(id: string): CountyRecord {
-  const found = shippedRegister.find((record): record is CountyRecord => record.kind === 'county' && record.id === id)
-  if (found === undefined) throw new Error(`missing county ${id}`)
-  return found
 }
 
 function routeRecord(id: string): RouteRecord {
@@ -199,8 +109,6 @@ function viewOfRecord(id: string, today: ContentDate): unknown {
   switch (found.kind) {
     case 'route':
       return route(id, today)
-    case 'county':
-      return countyView(id, today)
     case 'calfreshLimits':
       return calfreshLimitsView(today)
     case 'creditRoute':
@@ -226,16 +134,16 @@ function viewOfRecord(id: string, today: ContentDate): unknown {
 }
 
 describe('one freshness rule: rows S1 and S2', () => {
-  test('S1 day 30 is current and day 31 is stale across month ends, year ends and leap years', () => {
+  test('S1 day 90 is current and day 91 is stale across month ends, year ends and leap years', () => {
     const cases: [ContentDate, ContentDate, boolean][] = [
-      ['2026-11-25', '2026-12-25', false],
-      ['2026-11-25', '2026-12-26', true],
-      ['2026-12-25', '2027-01-24', false],
-      ['2026-12-25', '2027-01-25', true],
-      ['2028-01-30', '2028-02-29', false],
-      ['2028-01-30', '2028-03-01', true],
-      ['2027-01-30', '2027-03-01', false],
-      ['2027-01-30', '2027-03-02', true],
+      ['2026-11-25', '2027-02-23', false],
+      ['2026-11-25', '2027-02-24', true],
+      ['2026-12-25', '2027-03-25', false],
+      ['2026-12-25', '2027-03-26', true],
+      ['2028-01-30', '2028-04-29', false],
+      ['2028-01-30', '2028-04-30', true],
+      ['2027-01-30', '2027-04-30', false],
+      ['2027-01-30', '2027-05-01', true],
     ]
     for (const [checked, today, expected] of cases) {
       expect(isStale(checked, today), `${checked} -> ${today}`).toBe(expected)
@@ -249,17 +157,11 @@ describe('one freshness rule: rows S1 and S2', () => {
   })
 })
 
-describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', () => {
-  test('E1 day 30 is current across every record kind', () => {
+describe('day 90 vs day 91 across record kinds: rows E1, E2, E2b, M1 and M2', () => {
+  test('E1 day 90 is current across every record kind', () => {
     expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
     expect(route('somewhere-else', lastCurrentDay('somewhere-else'))).toMatchObject({
       view: 'entryOnly',
-      warning: null,
-    })
-    expect(countyView('ca-san-mateo', lastCurrentDay('ca-san-mateo'))).toMatchObject({ view: 'county', warning: null })
-    expect(countyView('ca-fixture-entry-only', '2027-01-02', [entryOnlyFixture])).toMatchObject({
-      view: 'county',
-      rows: [],
       warning: null,
     })
     expect(assistanceWorksheet(lastCurrentDay('assistance-worksheet'))).toMatchObject({ warning: null })
@@ -271,76 +173,69 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
     for (const example of guide.examples) expect(example).toMatchObject({ view: 'detail' })
   })
 
-  test('E2 day 31 warns for each record kind and keeps text while newer records stay current', () => {
-    const day30Sheet = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
-    const day30Hardship = hardshipTemplate(lastCurrentDay('hardship-request'))
-    const day30Guide = cardGuide(lastCurrentDay('card-guide'))
+  test('E2 day 91 warns for each record kind and keeps text while newer records stay current', () => {
+    const day90Sheet = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
+    const day90Hardship = hardshipTemplate(lastCurrentDay('hardship-request'))
+    const day90Guide = cardGuide(lastCurrentDay('card-guide'))
     if (
-      day30Sheet === null ||
-      day30Hardship === null ||
-      !('reasons' in day30Hardship) ||
-      day30Guide === null ||
-      !('asks' in day30Guide)
+      day90Sheet === null ||
+      day90Hardship === null ||
+      !('reasons' in day90Hardship) ||
+      day90Guide === null ||
+      !('asks' in day90Guide)
     ) {
-      throw new Error('expected day 30 views')
+      throw new Error('expected day 90 views')
     }
 
     expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
-    expect(countyView('ca-san-mateo', lastCurrentDay('ca-san-mateo'))).toMatchObject({ view: 'county' })
 
-    const elsewhere30 = route('somewhere-else', lastCurrentDay('somewhere-else'))
-    const elsewhere31 = route('somewhere-else', firstStaleDay('somewhere-else'))
-    expect(elsewhere30).toMatchObject({ view: 'entryOnly', warning: null })
-    expect(elsewhere31).toMatchObject({ view: 'entryOnly', warning: W_ENTRY_ELSEWHERE })
-    if (elsewhere30 === null || !('channels' in elsewhere30) || elsewhere31 === null || !('channels' in elsewhere31)) {
+    const elsewhere90 = route('somewhere-else', lastCurrentDay('somewhere-else'))
+    const elsewhere91 = route('somewhere-else', firstStaleDay('somewhere-else'))
+    expect(elsewhere90).toMatchObject({ view: 'entryOnly', warning: null })
+    expect(elsewhere91).toMatchObject({ view: 'entryOnly', warning: W_ENTRY_ELSEWHERE })
+    if (elsewhere90 === null || !('channels' in elsewhere90) || elsewhere91 === null || !('channels' in elsewhere91)) {
       throw new Error('expected entryOnly channels')
     }
-    expect(elsewhere31.intro).toHaveLength(2)
-    expect(elsewhere31.intro).toEqual(elsewhere30.intro)
-    expect(elsewhere31.channels).toHaveLength(1)
-    expect(elsewhere31.channels).toEqual(elsewhere30.channels)
+    expect(elsewhere91.intro).toHaveLength(2)
+    expect(elsewhere91.intro).toEqual(elsewhere90.intro)
+    expect(elsewhere91.channels).toHaveLength(1)
+    expect(elsewhere91.channels).toEqual(elsewhere90.channels)
 
-    const sheet31 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
-    expect(sheet31).toMatchObject({ warning: W_SHEET })
-    expect(sheet31?.sections).toEqual(day30Sheet.sections)
+    const sheet91 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
+    expect(sheet91).toMatchObject({ warning: W_SHEET })
+    expect(sheet91?.sections).toEqual(day90Sheet.sections)
 
-    const hardship31 = hardshipTemplate(firstStaleDay('hardship-request'))
-    expect(hardship31).toMatchObject({
+    const hardship91 = hardshipTemplate(firstStaleDay('hardship-request'))
+    expect(hardship91).toMatchObject({
       view: 'ready',
       warning: W_HARDSHIP,
-      head: day30Hardship.head,
-      title: day30Hardship.title,
-      intro: day30Hardship.intro,
-      defaultWording: day30Hardship.defaultWording,
-      reasons: day30Hardship.reasons,
-      questions: day30Hardship.questions,
-      otherBill: day30Hardship.otherBill,
-      help: day30Hardship.help,
-      cardLink: day30Hardship.cardLink,
-      helpLinks: day30Hardship.helpLinks,
-      sourceIndex: day30Hardship.sourceIndex,
+      head: day90Hardship.head,
+      title: day90Hardship.title,
+      intro: day90Hardship.intro,
+      defaultWording: day90Hardship.defaultWording,
+      reasons: day90Hardship.reasons,
+      questions: day90Hardship.questions,
+      otherBill: day90Hardship.otherBill,
+      help: day90Hardship.help,
+      cardLink: day90Hardship.cardLink,
+      helpLinks: day90Hardship.helpLinks,
+      sourceIndex: day90Hardship.sourceIndex,
     })
 
-    const guide31 = cardGuide(firstStaleDay('card-guide'))
-    expect(guide31).toMatchObject({ view: 'guide', warning: W_GUIDE })
-    if (guide31 === null || !('asks' in guide31)) throw new Error('expected stale guide')
-    expect(guide31.asks).toEqual(day30Guide.asks)
-    expect(guide31.examples[0]).toMatchObject({ view: 'staleFallback', warning: W_EXAMPLE_JPY8 })
-    expect(guide31.examples[1]).toMatchObject({ view: 'staleFallback', warning: W_EXAMPLE_RP })
-    for (const example of guide31.examples) {
+    const guide91 = cardGuide(firstStaleDay('card-guide'))
+    expect(guide91).toMatchObject({ view: 'guide', warning: W_GUIDE })
+    if (guide91 === null || !('asks' in guide91)) throw new Error('expected stale guide')
+    expect(guide91.asks).toEqual(day90Guide.asks)
+    expect(guide91.examples[0]).toMatchObject({ view: 'staleFallback', warning: W_EXAMPLE_JPY8 })
+    expect(guide91.examples[1]).toMatchObject({ view: 'staleFallback', warning: W_EXAMPLE_RP })
+    for (const example of guide91.examples) {
       expect(example).not.toHaveProperty('provisions')
       expect(example).not.toHaveProperty('questions')
     }
   })
 
-  test('E2b California, San Mateo and entry-only county fixture switch cleanly on day 30 vs day 31', () => {
+  test('E2b California statewide record switches cleanly on day 90 vs day 91', () => {
     expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
-    expect(countyView('ca-san-mateo', lastCurrentDay('ca-san-mateo'))).toMatchObject({ view: 'county' })
-    expect(countyView('ca-fixture-entry-only', '2027-01-02', [entryOnlyFixture])).toMatchObject({
-      view: 'county',
-      rows: [],
-      warning: null,
-    })
 
     const staleCal = route('california', firstStaleDay('california'))
     expect(staleCal).toMatchObject({
@@ -348,63 +243,39 @@ describe('day 30 vs day 31 across record kinds: rows E1, E2, E2b, M1 and M2', ()
       warning: warnFor(STALE_MAINT, 'california'),
     })
     if (staleCal === null || !('sourceIndex' in staleCal)) throw new Error('expected stale california')
-    expect(staleCal.sourceIndex).toHaveLength(8)
+    expect(staleCal.sourceIndex).toHaveLength(9)
     expect(staleCal.sourceIndex[0]?.id).toBe('state-calfresh')
     for (const key of ['channels', 'intro', 'proofReturn', 'beforeTrip', 'foodNow']) {
       expect(staleCal).not.toHaveProperty(key)
     }
-
-    const staleMateo = countyView('ca-san-mateo', firstStaleDay('ca-san-mateo'))
-    expect(staleMateo).toMatchObject({
-      view: 'staleFallback',
-      warning: warnFor(STALE_MAINT, 'ca-san-mateo'),
-    })
-    if (staleMateo === null || !('sourceIndex' in staleMateo)) throw new Error('expected stale san mateo')
-    expect(staleMateo.sourceIndex[0]?.id).toBe('page')
-    for (const key of ['rows', 'proof', 'more', 'agency', 'readNote']) {
-      expect(staleMateo).not.toHaveProperty(key)
-    }
-
-    expect(countyView('ca-fixture-entry-only', '2027-01-03', [entryOnlyFixture])).toMatchObject({
-      view: 'county',
-      rows: [],
-      warning: STALE_ENTRY.replaceAll('{date}', 'December 3 2026'),
-    })
   })
 
-  test('M1 every shipped record id is pinned and switches from current on day 30 to stale on day 31', () => {
-    expect(SHIPPED_IDS).toHaveLength(73)
+  test('M1 every shipped record id is pinned and switches from current on day 90 to stale on day 91', () => {
+    expect(SHIPPED_IDS).toHaveLength(15)
     expect(shippedRegister.map((record) => record.id).toSorted()).toEqual(SHIPPED_IDS)
     for (const record of shippedRegister) {
       const current = viewOfRecord(record.id, lastCurrentDay(record.id))
       const stale = viewOfRecord(record.id, firstStaleDay(record.id))
       if (record.withdrawn) {
-        expect(current, `${record.id} day 30`).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN_NOTICE })
-        expect(stale, `${record.id} day 31`).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN_NOTICE })
+        expect(current, `${record.id} day 90`).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN_NOTICE })
+        expect(stale, `${record.id} day 91`).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN_NOTICE })
         continue
       }
       switch (record.kind) {
         case 'route':
           if (record.tier === 'maintainedGuide') {
-            expect(current, `${record.id} day 30`).toMatchObject({ view: 'maintained' })
-            expect(stale, `${record.id} day 31`).toMatchObject({
+            expect(current, `${record.id} day 90`).toMatchObject({ view: 'maintained' })
+            expect(stale, `${record.id} day 91`).toMatchObject({
               view: 'staleFallback',
               warning: warnFor(STALE_MAINT, record.id),
             })
           } else {
-            expect(current, `${record.id} day 30`).toMatchObject({ view: 'entryOnly', warning: null })
-            expect(stale, `${record.id} day 31`).toMatchObject({
+            expect(current, `${record.id} day 90`).toMatchObject({ view: 'entryOnly', warning: null })
+            expect(stale, `${record.id} day 91`).toMatchObject({
               view: 'entryOnly',
               warning: warnFor(STALE_ENTRY, record.id),
             })
           }
-          break
-        case 'county':
-          expect(current, `${record.id} day 30`).toMatchObject({ view: 'county', warning: null })
-          expect(stale, `${record.id} day 31`).toMatchObject({
-            view: 'staleFallback',
-            warning: warnFor(STALE_MAINT, record.id),
-          })
           break
         case 'calfreshLimits':
           expect(current, `${record.id} day 30`).toMatchObject({ kind: 'current' })
@@ -481,33 +352,18 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
     expect(routes(ALL_STALE_DAY, withdrawnRegister).map((choice) => choice.id)).toEqual(['somewhere-else'])
   })
 
-  test('W3 withdrawn California returns withdrawn view with notice and 8 sources at every date', () => {
+  test('W3 withdrawn California returns withdrawn view with notice and 9 sources at every date', () => {
     for (const today of ['2026-12-03', lastCurrentDay('california'), firstStaleDay('california')]) {
       const res = route('california', today, withdrawnRegister)
       expect(res).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN_NOTICE })
       if (res === null || !('notice' in res)) throw new Error('expected withdrawn')
       expect(res.head.status).toBe('currentGuidance')
-      expect(res.sourceIndex).toHaveLength(8)
+      expect(res.sourceIndex).toHaveLength(9)
       expect(res.sourceIndex[0]?.id).toBe('state-calfresh')
       for (const key of ['channels', 'intro', 'proofReturn', 'beforeTrip', 'foodNow', 'warning']) {
         expect(res).not.toHaveProperty(key)
       }
     }
-  })
-
-  test('W3b Alameda stays active in withdrawnRegister, and a withdrawn county returns withdrawn over stale', () => {
-    expect(countyView('ca-alameda', '2026-12-03', withdrawnRegister)).toMatchObject({ view: 'county' })
-    expect(countyView('ca-alameda', lastCurrentDay('ca-alameda'), withdrawnRegister)).toMatchObject({ view: 'county' })
-    expect(countyView('ca-alameda', firstStaleDay('ca-alameda'), withdrawnRegister)).toMatchObject({
-      view: 'staleFallback',
-    })
-
-    const alameda = countyRecord('ca-alameda')
-    const withdrawnCounty = countyView('ca-alameda', firstStaleDay('ca-alameda'), [{ ...alameda, withdrawn: true }])
-    expect(withdrawnCounty).toMatchObject({ view: 'withdrawn', notice: WITHDRAWN_NOTICE })
-    if (withdrawnCounty === null || !('notice' in withdrawnCounty)) throw new Error('expected withdrawn county')
-    expect(withdrawnCounty.sourceIndex[0]?.id).toBe('page')
-    expect(withdrawnCounty).not.toHaveProperty('warning')
   })
 
   test('W4 withdrawn worksheet, hardship and card guide win over stale', () => {
@@ -541,7 +397,6 @@ describe('withdrawn records: rows E3, W1 to W7, W3b and W4b', () => {
       view: 'entryOnly',
       warning: null,
     })
-    expect(countyView('ca-alameda', '2026-12-03', withdrawnRegister)).toMatchObject({ view: 'county' })
     const guideOpen = replaceRecord('card-guide', (record) => ({ ...record, withdrawn: false }), withdrawnRegister)
     const guide = cardGuide('2026-12-03', guideOpen)
     if (guide === null || !('examples' in guide)) throw new Error('expected guide')

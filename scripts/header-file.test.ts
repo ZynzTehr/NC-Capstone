@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { headersForPath, readHeaderFile, readHeaderRules } from './header-file.ts'
 import {
   ASSET_CACHE_CONTROL,
+  GUIDE_CACHE_CONTROL,
   CONTENT_SECURITY_POLICY,
   CONTENT_TYPE_OPTIONS,
   CROSS_ORIGIN_EMBEDDER_POLICY,
@@ -59,6 +60,10 @@ describe('the header file', () => {
           source: '/assets/(.*)',
           headers: [{ key: 'Cache-Control', value: ASSET_CACHE_CONTROL }],
         },
+        {
+          source: '/guide/(.*)',
+          headers: [{ key: 'Cache-Control', value: GUIDE_CACHE_CONTROL }],
+        },
       ],
     })
     expect(readHeaderRules(text)).toEqual(EXPECTED_HEADER_RULES)
@@ -72,7 +77,7 @@ describe('the header file', () => {
     expect(headersForPath(rules, '/index.html')['Cache-Control']).toBe('no-store')
     expect(headersForPath(rules, '/404.html')['Cache-Control']).toBe('no-store')
     expect(headersForPath(rules, '/assets/index-abc.js')['Cache-Control']).toBe('public, max-age=31536000, immutable')
-    expect(headersForPath(rules, '/guide/pocket.webp')['Cache-Control']).toBeUndefined()
+    expect(headersForPath(rules, '/guide/pocket.webp')['Cache-Control']).toBe(GUIDE_CACHE_CONTROL)
     expect(headersForPath(rules, '/guide/pocket.webp')['X-Content-Type-Options']).toBe('nosniff')
   })
   test('H3 an unsupported shape throws', () => {

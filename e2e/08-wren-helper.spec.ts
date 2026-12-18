@@ -1016,6 +1016,9 @@ test.describe('wren', () => {
       await expect(card(page)).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(card(page)).toHaveCount(0)
+      await page.evaluate(
+        () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      )
       const settled = await page.evaluate(() => Number(Reflect.get(window, '__frames')))
       await page.waitForTimeout(400)
       expect(await page.evaluate(() => Number(Reflect.get(window, '__frames')))).toBe(settled)
@@ -1098,14 +1101,14 @@ test.describe('wren', () => {
       expect(await showMe(page).count()).toBe(0)
     })
 
-    test('CX6 no place chosen, on Start, asking about the zip code gets the answer and says the screen cannot open', async ({
+    test('CX6 no place chosen, on Start, asking about BenefitsCal gets W55 and says the screen cannot open', async ({
       page,
       a11y,
     }) => {
       a11y.notApplicable('CX6 reads the answer; CX1 checks the hop')
       await openStart(page)
       await openWren(page)
-      await askWren(page, 'zip code')
+      await askWren(page, 'benefitscal')
       await expect(log(page)).toContainText(entryById('W55')?.answer[0] ?? 'missing')
       await expect(log(page)).toContainText('That screen cannot open from here right now.')
       expect(
@@ -1293,7 +1296,7 @@ test.describe('wren', () => {
         reach: async (page) => {
           await z0(page)
           await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-          await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+          await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
           await press(page, 'California · CalFresh')
         },
       },
@@ -1471,7 +1474,7 @@ async function openFoodCalifornia(page: Page): Promise<void> {
   await z0(page)
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(heading(page, wrenScreens_ROUTES_HEADING)).toBeFocused()
-  await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+  await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
   await press(page, 'California · CalFresh')
   await expect(heading(page, FOOD_HEADING)).toBeFocused()
 }
@@ -1586,7 +1589,7 @@ const STAGES: Stage[] = [
     screen: 'food',
     reach: openFoodCalifornia,
     chip: 'W55',
-    targets: [...SPREAD_EVERY, 'food-zip'],
+    targets: [...SPREAD_EVERY, 'food-apply'],
     tab: false,
   },
   {
@@ -1823,19 +1826,19 @@ test.describe('wren-screens', () => {
       await expect(target(page, 'clear-button')).toBeInViewport()
     })
 
-    test('CX1 a hop to Food, once a place is chosen, rings the ZIP box', async ({ page, a11y }) => {
+    test('CX1 a hop to Food, once a place is chosen, rings the official apply slip', async ({ page, a11y }) => {
       a11y.notApplicable('CX1 reads the hop; CX6 checks the closed screen')
       await openFoodCalifornia(page)
       await press(page, 'Choose a different place')
       await expect(heading(page, wrenScreens_ROUTES_HEADING)).toBeFocused()
-      // The place stays chosen, so Food can open from the chooser, and the hop rings the ZIP box.
+      // The place stays chosen, so Food can open from the chooser, and the hop rings the official website slip.
       await openWren(page)
-      await askWren(page, 'zip code')
+      await askWren(page, 'benefitscal')
       await panel(page)
         .getByRole('button', { name: 'Take me to Start food assistance and show me', exact: true })
         .click()
-      await expect(card(page)).toContainText('Type your ZIP code here.')
-      await expect(target(page, 'food-zip')).toBeInViewport()
+      await expect(card(page)).toContainText('Start with the official website here.')
+      await expect(target(page, 'food-apply')).toBeInViewport()
     })
   })
 

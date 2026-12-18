@@ -55,7 +55,7 @@ export function Routes(): ReactElement {
           open={checkOpen}
           onClose={() => setCheckOpen(false)}
           onOpenWren={() => wrenHolder.setOpen(true)}
-          onOpenCounty={() => navigate('food', { place: 'california', county: null })}
+          onOpenCalifornia={() => navigate('food', { place: 'california' })}
         />
       }
     >
@@ -139,7 +139,7 @@ export function Routes(): ReactElement {
 
           <details className={styles.cardFold}>
             <summary {...helpAttr('routes-places')}>
-              <span>{hasCalifornia ? 'In California? Search by ZIP or county' : 'Choose your state or area'}</span>
+              <span>{hasCalifornia ? 'In California? See CalFresh ways to apply' : 'Choose your state or area'}</span>
               <GuideIcon name="caret" size={18} />
             </summary>
             <div className={spread.foldBody}>
@@ -150,16 +150,14 @@ export function Routes(): ReactElement {
                     key={choice.id}
                     type="button"
                     className={spread.outline}
-                    onClick={() => navigate('food', { place: choice.id, county: null })}
+                    onClick={() => navigate('food', { place: choice.id })}
                   >
                     {choice.program === null ? choice.place : `${choice.place} · ${choice.program}`}
                     <GuideIcon name="next" size={16} />
                   </button>
                 ))}
               </div>
-              <p className={spread.muted}>
-                Your ZIP or county choice stays in this tab and is never shared automatically.
-              </p>
+              <p className={spread.muted}>Your place choice stays in this tab and is never shared automatically.</p>
             </div>
           </details>
 
@@ -195,9 +193,9 @@ export function Routes(): ReactElement {
               <button
                 type="button"
                 className={spread.outline}
-                onClick={() => navigate('food', { place: 'california', county: null })}
+                onClick={() => navigate('food', { place: 'california' })}
               >
-                <span>California county lookup</span>
+                <span>California CalFresh steps</span>
               </button>
             ) : null}
           </div>
@@ -281,13 +279,9 @@ export function Routes(): ReactElement {
           <GuideIcon name="heartHand" size={18} />
           <span>People who can help (211)</span>
         </button>
-        {hasCalifornia ? (
-          <button
-            type="button"
-            className={spread.linkBtn}
-            onClick={() => navigate('food', { place: 'california', county: null })}
-          >
-            California county steps
+        {hasCalifornia && tab !== 'benefits' ? (
+          <button type="button" className={spread.linkBtn} onClick={() => navigate('food', { place: 'california' })}>
+            California CalFresh steps
           </button>
         ) : null}
       </div>

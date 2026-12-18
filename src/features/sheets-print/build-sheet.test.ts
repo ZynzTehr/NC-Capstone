@@ -47,56 +47,43 @@ describe('sheetCanShow', () => {
     expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: null }))).toBe(false)
   })
   test('the blank sheet and a current route sheet are true', () => {
-    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    vi.setSystemTime(new Date('2026-12-17T12:00:00'))
     expect(sheetCanShow(memoryFor({ kind: 'blankWeekSheet', ref: null }))).toBe(true)
-    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'ca-san-mateo' }))).toBe(true)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'california' }))).toBe(true)
     expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'somewhere-else' }))).toBe(true)
   })
-  test('U4 a route card needs a county, and a checklist needs a place', () => {
-    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
-    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'california' }))).toBe(false)
-    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'ca-alameda' }))).toBe(true)
+  test('U4 a route card and checklist each need a shipped route place', () => {
+    vi.setSystemTime(new Date('2026-12-17T12:00:00'))
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'california' }))).toBe(true)
     expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'california' }))).toBe(true)
     expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'somewhere-else' }))).toBe(true)
-    expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'ca-alameda' }))).toBe(false)
     expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'somewhere-else' }))).toBe(true)
   })
-  test('a stale checklist subject is false and a stale county route card is true', () => {
+  test('a stale checklist subject is false and a stale route card is true', () => {
     vi.setSystemTime(new Date(`${firstStaleDay('california')}T12:00:00`))
     expect(sheetCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'california' }))).toBe(false)
-    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'ca-san-mateo' }))).toBe(true)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'california' }))).toBe(true)
   })
   test('a builder that throws is true, so the error boundary handles it', () => {
     vi.spyOn(Date.prototype, 'getFullYear').mockImplementation(() => {
       throw new Error('planted by test')
     })
-    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'ca-san-mateo' }))).toBe(true)
+    expect(sheetCanShow(memoryFor({ kind: 'routeCard', ref: 'california' }))).toBe(true)
   })
-  test('U3 a route card for a county id builds the county card sheet', () => {
-    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
-    const sheet = buildSheet({ kind: 'routeCard', ref: 'ca-san-mateo' }, emptySession)
-    expect(sheet.title).toBe('Food assistance route: San Mateo County, California · CalFresh')
-    expect(sheet.sections.map((section) => section.id)).toEqual([
-      'status',
-      'ways',
-      'proof',
-      'foodNow',
-      'sources',
-      'notes',
-    ])
-    expect(sheet.footer.versions).toEqual([
-      { id: 'ca-san-mateo', version: 1 },
-      { id: 'california', version: 2 },
-    ])
+  test('U3 a route card for california builds the statewide CalFresh route card sheet', () => {
+    vi.setSystemTime(new Date('2026-12-17T12:00:00'))
+    const sheet = buildSheet({ kind: 'routeCard', ref: 'california' }, emptySession)
+    expect(sheet.title).toBe('Food assistance route: California · CalFresh')
+    expect(sheet.footer.versions).toEqual([{ id: 'california', version: 3 }])
     expect(toPlainText(sheet)).toBe('')
   })
 })
 
 describe('copyCanShow', () => {
   test('is true only for a sheet with a copy-by-hand section', () => {
-    vi.setSystemTime(new Date('2026-12-03T12:00:00'))
+    vi.setSystemTime(new Date('2026-12-17T12:00:00'))
     expect(copyCanShow(memoryFor({ kind: 'blankWeekSheet', ref: null }))).toBe(true)
-    expect(copyCanShow(memoryFor({ kind: 'routeCard', ref: 'ca-san-mateo' }))).toBe(false)
+    expect(copyCanShow(memoryFor({ kind: 'routeCard', ref: 'california' }))).toBe(false)
     expect(copyCanShow(memoryFor({ kind: 'foodNowChecklist', ref: 'california' }))).toBe(false)
     expect(copyCanShow(memoryFor(null))).toBe(false)
   })
@@ -123,16 +110,7 @@ describe('a filled week sheet subject', () => {
 
 describe('wayBack', () => {
   const options = { sections: ['returnBlock' as const], applicationFacts: [] }
-  const FOOD_COUNTY = {
-    label: 'Back to food assistance',
-    to: 'food',
-    subject: { place: 'california', county: 'ca-san-mateo' },
-  }
-  const FOOD_CALIFORNIA = {
-    label: 'Back to food assistance',
-    to: 'food',
-    subject: { place: 'california', county: null },
-  }
+  const FOOD_CALIFORNIA = { label: 'Back to food assistance', to: 'food', subject: { place: 'california' } }
   const FOOD_ELSEWHERE = { label: 'Back to food assistance', to: 'food', subject: { place: 'somewhere-else' } }
 
   test('EU16 a week sheet leads to its choices', () => {
@@ -143,8 +121,8 @@ describe('wayBack', () => {
     })
   })
 
-  test('U5 a route sheet leads to its own page: a county card to its county, a checklist for california to no county', () => {
-    expect(wayBack({ kind: 'routeCard', ref: 'ca-san-mateo' })).toEqual(FOOD_COUNTY)
+  test('U5 a route sheet leads back to its place', () => {
+    expect(wayBack({ kind: 'routeCard', ref: 'california' })).toEqual(FOOD_CALIFORNIA)
     expect(wayBack({ kind: 'foodNowChecklist', ref: 'california' })).toEqual(FOOD_CALIFORNIA)
     expect(wayBack({ kind: 'routeCard', ref: 'somewhere-else' })).toEqual(FOOD_ELSEWHERE)
     expect(wayBack({ kind: 'foodNowChecklist', ref: 'somewhere-else' })).toEqual(FOOD_ELSEWHERE)
@@ -152,11 +130,11 @@ describe('wayBack', () => {
     expect(wayBack({ kind: 'foodNowChecklist', ref: null })).toBeNull()
   })
 
-  test('U6 the way back is read from the sheet it belongs to, not from a county opened after it', () => {
-    const first = wayBack({ kind: 'routeCard', ref: 'ca-san-mateo' })
-    wayBack({ kind: 'routeCard', ref: 'ca-alameda' })
-    expect(first).toEqual(FOOD_COUNTY)
-    expect(first?.subject).toEqual({ place: 'california', county: 'ca-san-mateo' })
+  test('U6 the way back is read from the sheet it belongs to', () => {
+    const first = wayBack({ kind: 'routeCard', ref: 'california' })
+    wayBack({ kind: 'routeCard', ref: 'somewhere-else' })
+    expect(first).toEqual(FOOD_CALIFORNIA)
+    expect(first?.subject).toEqual({ place: 'california' })
   })
 
   test('EU16 no sheet, a route sheet with no place and the blank week sheet have no way back', () => {
@@ -169,14 +147,14 @@ describe('wayBack', () => {
   test('EU16 a kind the preview cannot build yet has no way back', () => {
     for (const kind of ['assistanceWorksheet', 'hardshipRequest', 'cardGuide'] as const) {
       expect(wayBack({ kind, ref: null })).toBeNull()
-      expect(wayBack({ kind, ref: 'ca-san-mateo' })).toBeNull()
+      expect(wayBack({ kind, ref: 'california' })).toBeNull()
     }
   })
 
   test('EU16 neither label holds a banned phrase', () => {
     const labels = [
       wayBack({ kind: 'weekSheet', ref: null, options }),
-      wayBack({ kind: 'routeCard', ref: 'ca-san-mateo' }),
+      wayBack({ kind: 'routeCard', ref: 'california' }),
     ].map((back) => back?.label)
     expect(labels).toEqual(['Change what prints', 'Back to food assistance'])
     for (const label of labels) expect(findBannedPhrases(label ?? '')).toEqual([])
@@ -406,7 +384,7 @@ describe('the static assistance worksheet, rows S1 to S3 of ticket 21', () => {
     vi.setSystemTime(new Date('2026-12-02T12:00:00'))
     const fromNull = buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession)
     expect(fromNull.kind).toBe('assistanceWorksheet')
-    for (const ref of ['ca-san-mateo', 'california', 'somewhere-else'] as const) {
+    for (const ref of ['california', 'somewhere-else'] as const) {
       expect(buildSheet({ kind: 'assistanceWorksheet', ref }, emptySession), ref).toEqual(fromNull)
     }
     expect(buildSheet({ kind: 'assistanceWorksheet', ref: null }, emptySession, true)).toEqual(fromNull)

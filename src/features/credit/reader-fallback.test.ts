@@ -11,7 +11,7 @@ import { Glossary } from './glossary'
 import { Reader, ReaderFallback } from './reader'
 
 const STALE_WARNING =
-  'The sample report and the words were last checked on November 1 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
+  'The sample report and the words were last checked on September 1 2026. That is more than 90 days ago, so they are not shown here. Use the official sources below.'
 
 type Fallback = Exclude<CreditReaderView, { view: 'ready' }>
 
@@ -42,7 +42,7 @@ describe('RD4 a stale reader draws its warning and its official sources in place
     ['the six words (step 4)', Glossary],
   ] as const) {
     test(name, () => {
-      const view = fallbackOf(readerWith({ checked: '2026-11-01' }))
+      const view = fallbackOf(readerWith({ checked: '2026-09-01' }))
       const element = part({ view })
       // Step 3 and step 4 each hand the stale view to the one fallback: no sample, no list of words.
       expect(isValidElement(element) && element.type === ReaderFallback).toBe(true)

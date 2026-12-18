@@ -387,7 +387,7 @@ test('RS10 a stale route shows its heading, the warning and the official sources
   await expect(heading(page, 'See my credit report')).toBeFocused()
   await expect(
     page.getByText(
-      'The steps for this route were last checked on December 6 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+      'The steps for this route were last checked on December 6 2026. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
       { exact: true },
     ),
   ).toBeVisible()

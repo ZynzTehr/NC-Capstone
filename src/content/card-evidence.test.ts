@@ -172,26 +172,26 @@ describe('card-evidence: E1 to E7', () => {
     expect(cardGuide.length).toBe(1)
   })
 
-  test('E7 day 30 is current and day 31 is stale', () => {
-    const day30 = asGuide(cardGuide(lastCurrentDay('card-guide')))
-    expect(day30.warning).toBeNull()
-    expect(day30.examples.map((example) => ('provisions' in example ? 'detail' : 'other'))).toEqual([
+  test('E7 day 90 is current and day 91 is stale', () => {
+    const day90 = asGuide(cardGuide(lastCurrentDay('card-guide')))
+    expect(day90.warning).toBeNull()
+    expect(day90.examples.map((example) => ('provisions' in example ? 'detail' : 'other'))).toEqual([
       'detail',
       'detail',
     ])
 
-    const day31 = asGuide(cardGuide(firstStaleDay('card-guide')))
-    expect(day31.warning).toBe(
-      `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 30 days ago. The official pages may have changed.`,
+    const day91 = asGuide(cardGuide(firstStaleDay('card-guide')))
+    expect(day91.warning).toBe(
+      `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 90 days ago. The official pages may have changed.`,
     )
-    expect(day31.asks).toEqual(day30.asks)
-    expect(day31.askNotes).toEqual(day30.askNotes)
-    expect(day31.pending).toEqual(day30.pending)
-    expect(day31.bank).toEqual(day30.bank)
-    for (const example of day31.examples) {
+    expect(day91.asks).toEqual(day90.asks)
+    expect(day91.askNotes).toEqual(day90.askNotes)
+    expect(day91.pending).toEqual(day90.pending)
+    expect(day91.bank).toEqual(day90.bank)
+    for (const example of day91.examples) {
       expect(example).toMatchObject({
         view: 'staleFallback',
-        warning: `The terms in this example were last checked on ${longDate(checkedDate(example.head.id))}. That is more than 30 days ago, so they are not shown here. Use the official source below.`,
+        warning: `The terms in this example were last checked on ${longDate(checkedDate(example.head.id))}. That is more than 90 days ago, so they are not shown here. Use the official source below.`,
       })
       expect(example).toHaveProperty('source')
       expect(example).not.toHaveProperty('provisions')
@@ -586,18 +586,18 @@ describe('card-evidence: V1 to V4', () => {
   })
 
   test('V4 checkContent on the shipped register', () => {
-    expect(register).toHaveLength(73)
+    expect(register).toHaveLength(15)
     const latestChecked =
       register
         .map((record) => record.checked)
         .toSorted()
-        .at(-1) ?? '2026-12-11'
+        .at(-1) ?? '2026-12-17'
     expect(checkContent(latestChecked)).toEqual([])
     const cardIds = ['card-guide', 'jpy8', 'release-pay'] as const
     for (const id of cardIds) {
       expect(checkContent(lastCurrentDay(id)).filter((problem) => problem.id === id)).toEqual([])
       expect(checkContent(firstStaleDay(id)).filter((problem) => problem.id === id)).toEqual([
-        { kind: 'stale', id, checked: checkedDate(id), daysOld: 31 },
+        { kind: 'stale', id, checked: checkedDate(id), daysOld: 91 },
       ])
     }
     expect(checkContent('2026-11-20')).toEqual(register.map((record) => ({ kind: 'checkedAfterToday', id: record.id })))

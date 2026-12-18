@@ -358,12 +358,12 @@ describe('pen-test export checks (ticket 37, rows B1 to B8)', () => {
     }
   })
 
-  test('B4 flags an email address while ignoring a short handle and allowing audited public register/license emails', () => {
+  test('B4 flags any email address in built output while ignoring a short handle', () => {
     const found = bundleProblems('out/assets/a.js', 'contact someone@example.com')
     expect(found).toHaveLength(1)
     expect(found[0]).not.toContain('someone@example.com')
     expect(bundleProblems('out/assets/a.js', 'handle a@b')).toEqual([])
-    expect(bundleProblems('out/assets/a.js', 'email DPC.HHSA@sdcounty.ca.gov')).toEqual([])
+    expect(bundleProblems('out/assets/a.js', 'email DPC.HHSA@sdcounty.ca.gov')).toHaveLength(1)
     expect(bundleProblems('out/assets/a.js', '@author: Jack Doyle, jack@greensock.com')).toHaveLength(1)
   })
 

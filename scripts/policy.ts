@@ -40,6 +40,7 @@ export const CROSS_ORIGIN_RESOURCE_POLICY = 'same-origin'
 export const ROBOTS_TAG = 'noindex'
 export const PAGE_CACHE_CONTROL = 'no-store'
 export const ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+export const GUIDE_CACHE_CONTROL = 'public, max-age=86400'
 
 export const GLOBAL_SECURITY_HEADERS: readonly { key: string; value: string }[] = [
   { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },
@@ -60,6 +61,7 @@ export const EXPECTED_HEADER_RULES: readonly { source: string; headers: readonly
     { source: '/index.html', headers: [{ key: 'Cache-Control', value: PAGE_CACHE_CONTROL }] },
     { source: '/404.html', headers: [{ key: 'Cache-Control', value: PAGE_CACHE_CONTROL }] },
     { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: ASSET_CACHE_CONTROL }] },
+    { source: '/guide/(.*)', headers: [{ key: 'Cache-Control', value: GUIDE_CACHE_CONTROL }] },
   ]
 
 export const DEMONSTRATION_LINE = 'Demonstration build, fictional examples, not yet reviewed for public use'

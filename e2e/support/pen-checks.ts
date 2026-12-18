@@ -110,8 +110,8 @@ export async function domProblems(page: Page): Promise<string[]> {
           if (!isRelativeLocal && !isSameOriginAsset) problems.push('dom: non-local <link> href')
         } else if (forbidden.has(tag)) {
           // React renders decorative icons (<svg aria-hidden="true" focusable="false"> with graphic primitives only),
-          // the resume QR square (<svg data-qr-square> holding only <title>, <rect>, <path>), and the two client-only
-          // forms (ZIP search #zip-code and Wren dialog #wren-question) carrying no action, method or target.
+          // the resume QR square (<svg data-qr-square> holding only <title>, <rect>, <path>), and the client-only
+          // Wren dialog form (#wren-question) carrying no action, method or target.
           const isDecorativeSvg =
             tag === 'svg' &&
             el.getAttribute('aria-hidden') === 'true' &&
@@ -127,16 +127,12 @@ export async function domProblems(page: Page): Promise<string[]> {
             el.getAttribute('alt') === '' &&
             /^\/guide\/[a-z0-9-]+\.(?:webp|png|svg)$/.test(el.getAttribute('src') ?? '')
           const isStaticSvg = isDecorativeSvg || isQrSvg
-          const isZipForm = tag === 'form' && el.hasAttribute('novalidate') && el.querySelector('#zip-code') !== null
           const isWrenForm =
             tag === 'form' &&
             el.closest('dialog[aria-labelledby="wren-heading"]') !== null &&
             el.querySelector('#wren-question') !== null
           const isClientForm =
-            (isZipForm || isWrenForm) &&
-            !el.hasAttribute('action') &&
-            !el.hasAttribute('method') &&
-            !el.hasAttribute('target')
+            isWrenForm && !el.hasAttribute('action') && !el.hasAttribute('method') && !el.hasAttribute('target')
           if (!isStaticSvg && !isClientForm && !isGuideImg) problems.push(`dom: forbidden <${tag}>`)
         }
         for (const attr of el.attributes) {

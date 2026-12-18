@@ -7,10 +7,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 import { findBannedPhrases } from '../src/content/banned-phrases.ts'
-import { releaseCardHeading, releaseCardLine, tierHeadingMaintained, unknownLine } from '../src/content/strings.ts'
+import { releaseCardHeading, releaseCardLine, tierHeadingMaintained } from '../src/content/strings.ts'
 import { foodHelpHintWords } from '../src/content/food-help-hint.ts'
 import { creditRouteWords } from '../src/content/credit-strings.ts'
-import { zipFieldHint } from '../src/content/strings.ts'
 import { errorSummary, MESSAGE_GENERIC } from '../src/features/spending-plan/entry-form.ts'
 import { recordWords } from '../src/design/primitives/forms/record-words.ts'
 import { updateWords } from '../src/features/spending-plan/update-words.ts'
@@ -124,14 +123,11 @@ describe('the word tables, word for word', () => {
       'To print fewer pages, untick Costs and the calendar.',
     )
   })
-  test('F23 to F26 the Food screen', () => {
+  test('F23 to F25 the Food screen', () => {
     expect(tierHeadingMaintained).toBe('Checked steps for applying')
     expect(releaseCardHeading).toBe('Your release card is separate from food assistance')
     expect(releaseCardLine).toBe(
       'This list is only for food assistance. For card fees, check your own card and its agreement.',
-    )
-    expect(unknownLine).toBe(
-      'This page covers California only. Choose your county from the list above to see the ways to apply. Living somewhere else? Use Choose a different place.',
     )
   })
   test('F14 the CalFresh line is two sentences, with the same figure, source and date', () => {
@@ -180,7 +176,6 @@ describe('the word tables, word for word', () => {
     expect(codeWords.intro).toBe(
       'Type or paste the words from my sheet, one word in each box, or choose Scan a code to read the square. Capital letters do not matter. Nothing is kept on this device.',
     )
-    expect(zipFieldHint).toBe('Stays on this device. Nothing is kept or sent.')
     expect(creditRouteWords.listNote).toBe('Only the steps for your answer are shown. Nothing here is kept.')
   })
   test('every new or changed string has no banned phrase', () => {
@@ -201,9 +196,7 @@ describe('the word tables, word for word', () => {
       tierHeadingMaintained,
       releaseCardHeading,
       releaseCardLine,
-      unknownLine,
       foodHelpHintWords.incomeUnder,
-      zipFieldHint,
       creditRouteWords.listNote,
       ...ROWS.map((row) => row.now),
       ...['W05', 'W34', 'W39', 'W47', 'W50', 'W73', 'W74'].flatMap((id) => [...entry(id).answer, entry(id).chip]),

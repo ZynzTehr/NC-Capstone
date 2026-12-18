@@ -10,7 +10,7 @@ import { useLatestSession, useSessionRead } from './session-context'
 import { createUpdateHolder, type UpdateDraftHolder } from './update-slot'
 import { createWrenHolder, type WrenHolder } from './wren-holder'
 
-/** Which sheet the preview screen shows. `ref` is a route record id or a county record id for a route sheet and null for
+/** Which sheet the preview screen shows. `ref` is a route record id for a route sheet and null for
  *  a week sheet. `ref` is also `'balance'` or `'bank'` for a card guide part. `options` is read only when `kind` is
  *  'weekSheet': the parts the person chose to print. The value is always this object and never a bare kind. */
 export type SheetSubject = { kind: SheetKind; ref: string | null; options?: WeekSheetOptions }
@@ -18,7 +18,6 @@ export type SheetSubject = { kind: SheetKind; ref: string | null; options?: Week
 /** What a screen is about. Held in memory only, never in the entry state and never in the address. */
 export type Subject = {
   place: string | null // a route record id, for `food`
-  county: string | null // a county record id, for `food` with place `california`. Set only when a preview leads back to a card
   costId: string | null // a cost id, for card-bill
   sheet: SheetSubject | null // for `sheet`
   day: string | null // the day selected on the money picture, a local date. Memory only, never in an entry state
@@ -29,7 +28,6 @@ export type Subject = {
 export const PAY_NAMED = 'pay'
 export const emptySubject: Subject = {
   place: null,
-  county: null,
   costId: null,
   sheet: null,
   day: null,
@@ -120,7 +118,7 @@ export function MemoryProvider(props: { children: ReactNode }): ReactElement {
     const wren = createWrenHolder()
     return { entry, continueDraft, update, cardBill, question, wren }
   })
-  // An accepted Clear my work, a hidden document and a restored page forget the entire subject (sheet, place, county,
+  // An accepted Clear my work, a hidden document and a restored page forget the entire subject (sheet, place,
   // costId, credit, day, editCost) and bump dropCount so earlier Back/Forward entries resolve to Start (PS-02, CE8).
   const drop = useCallback(() => {
     dropWork(holders)

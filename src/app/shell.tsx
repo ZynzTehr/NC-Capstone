@@ -162,11 +162,8 @@ function ShellBody(): ReactElement {
 
   const navigate = useCallback<Navigate>(
     (to, subject) => {
-      // A county card belongs to the food screen it was shown on. Leaving that screen for any other forgets it, so a
-      // Back to the food screen shows no card unless a preview's own way back names one.
       // The day the money picture shows and the cost Enter opens are held only for the trip they were set for.
-      const base: Partial<Subject> = to === 'food' ? {} : { county: null }
-      base.editCost = null
+      const base: Partial<Subject> = { editCost: null }
       if (to !== 'picture') base.day = null
       const merged = mergeSubject({ ...base, ...subject })
       const def = screens[to]

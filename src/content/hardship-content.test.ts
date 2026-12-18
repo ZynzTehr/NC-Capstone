@@ -135,16 +135,16 @@ describe('hardship-request content record (M1 to M14)', () => {
     expect(view.reasons.map((reason) => reason.id)).toEqual([...REASON_IDS])
   })
 
-  test('M5 day 30 is current and day 31 adds the warning while keeping all text', () => {
-    const day30 = hardshipTemplate(lastCurrentDay('hardship-request'))
-    const day31 = hardshipTemplate(firstStaleDay('hardship-request'))
-    if (day30 === null || !('reasons' in day30)) throw new Error('expected ready view on day 30')
-    if (day31 === null || !('reasons' in day31)) throw new Error('expected ready view on day 31')
-    expect(day30.warning).toBeNull()
-    expect(day31.warning).toBe(
-      `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 30 days ago. The official pages may have changed.`,
+  test('M5 day 90 is current and day 91 adds the warning while keeping all text', () => {
+    const day90 = hardshipTemplate(lastCurrentDay('hardship-request'))
+    const day91 = hardshipTemplate(firstStaleDay('hardship-request'))
+    if (day90 === null || !('reasons' in day90)) throw new Error('expected ready view on day 90')
+    if (day91 === null || !('reasons' in day91)) throw new Error('expected ready view on day 91')
+    expect(day90.warning).toBeNull()
+    expect(day91.warning).toBe(
+      `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 90 days ago. The official pages may have changed.`,
     )
-    expect({ ...day31, warning: null }).toEqual(day30)
+    expect({ ...day91, warning: null }).toEqual(day90)
   })
 
   test('M6 withdrawn record returns the withdrawn view and missing record returns null', () => {
@@ -207,7 +207,7 @@ describe('hardship-request content record (M1 to M14)', () => {
       'Nothing is left over at the end of this plan. A cost I have not listed would leave me short.',
     )
     expect(staleHardshipWarning).toBe(
-      'These links and questions were last checked on {date}. That is more than 30 days ago. The official pages may have changed.',
+      'These links and questions were last checked on {date}. That is more than 90 days ago. The official pages may have changed.',
     )
     expect(withdrawnHardshipNotice).toBe(
       'This request wording is closed to new use on this site. The official sources are listed below.',
@@ -264,15 +264,15 @@ describe('hardship-request content record (M1 to M14)', () => {
     expect(hardshipWordingMaxLines).toBe(12)
   })
 
-  test('M13 checkContent reports hardship-request stale on day 31 and checkedAfterToday on 2026-11-20', () => {
+  test('M13 checkContent reports hardship-request stale on day 91 and checkedAfterToday on 2026-11-20', () => {
     expect(
       checkContent(lastCurrentDay('hardship-request')).filter((problem) => problem.id === 'hardship-request'),
     ).toEqual([])
     expect(
       checkContent(firstStaleDay('hardship-request')).filter((problem) => problem.id === 'hardship-request'),
-    ).toEqual([{ kind: 'stale', id: 'hardship-request', checked: checkedDate('hardship-request'), daysOld: 31 }])
+    ).toEqual([{ kind: 'stale', id: 'hardship-request', checked: checkedDate('hardship-request'), daysOld: 91 }])
     const early = checkContent('2026-11-20')
-    expect(early).toHaveLength(73)
+    expect(early).toHaveLength(15)
     expect(early).toContainEqual({ kind: 'checkedAfterToday', id: 'hardship-request' })
   })
 

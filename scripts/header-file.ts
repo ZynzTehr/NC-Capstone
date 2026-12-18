@@ -2,7 +2,7 @@
 export type HeaderPair = { key: string; value: string }
 export type HeaderRule = { source: string; headers: HeaderPair[] }
 
-const ALLOWED_SOURCES = new Set(['/(.*)', '/', '/index.html', '/404.html', '/assets/(.*)'])
+const ALLOWED_SOURCES = new Set(['/(.*)', '/', '/index.html', '/404.html', '/assets/(.*)', '/guide/(.*)'])
 
 function hasKeys(value: object, expected: string[]): boolean {
   const keys = Object.keys(value)
@@ -66,6 +66,7 @@ export function readHeaderFile(text: string): HeaderPair[] {
 function ruleMatches(source: string, path: string): boolean {
   if (source === '/(.*)') return true
   if (source === '/assets/(.*)') return path.startsWith('/assets/')
+  if (source === '/guide/(.*)') return path.startsWith('/guide/')
   return path === source
 }
 

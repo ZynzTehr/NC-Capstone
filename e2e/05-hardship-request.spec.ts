@@ -362,7 +362,7 @@ test('J10 another bill opens other mode with five general questions and no links
   await a11y.check('card-bill/filled')
 })
 
-test('J12 stale clock on day 31 shows bold warning and keeps all text', async ({ page, a11y }) => {
+test('J12 stale clock on day 91 shows bold warning and keeps all text', async ({ page, a11y }) => {
   const staleDay = firstStaleDay('hardship-request')
   await openStart(page, `${staleDay}T12:00:00`)
   await openCardBill(page)
@@ -375,7 +375,7 @@ test('J12 stale clock on day 31 shows bold warning and keeps all text', async ({
   })
   await saveBillForm(page)
   const warning = page.getByText(
-    `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 30 days ago. The official pages may have changed.`,
+    `These links and questions were last checked on ${longDate(checkedDate('hardship-request'))}. That is more than 90 days ago. The official pages may have changed.`,
     { exact: true },
   )
   await expect(warning).toBeVisible()

@@ -5,7 +5,6 @@ import { findBannedPhrases } from './banned-phrases.ts'
 import * as content from './index.ts'
 import {
   assistanceWorksheet,
-  californiaRecords,
   longDate,
   printWorksheet,
   register,
@@ -69,17 +68,17 @@ describe('assistanceWorksheet', () => {
     ])
   })
 
-  test('W2 day 30 is current and day 31 warns while keeping every section', () => {
-    const day30 = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
-    const day31 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
-    expect(day30).not.toBeNull()
-    expect(day31).not.toBeNull()
-    if (day30 === null || day31 === null) return
-    expect(day30.warning).toBeNull()
-    expect(day31.warning).toBe(
-      `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 30 days ago. Check the official sources below for anything that has changed.`,
+  test('W2 day 90 is current and day 91 warns while keeping every section', () => {
+    const day90 = assistanceWorksheet(lastCurrentDay('assistance-worksheet'))
+    const day91 = assistanceWorksheet(firstStaleDay('assistance-worksheet'))
+    expect(day90).not.toBeNull()
+    expect(day91).not.toBeNull()
+    if (day90 === null || day91 === null) return
+    expect(day90.warning).toBeNull()
+    expect(day91.warning).toBe(
+      `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 90 days ago. Check the official sources below for anything that has changed.`,
     )
-    expect(day31.sections).toEqual(day30.sections)
+    expect(day91.sections).toEqual(day90.sections)
   })
 
   test('W3 a date before checked is current', () => {
@@ -92,7 +91,7 @@ describe('assistanceWorksheet', () => {
     expect(validateRegister()).toEqual([])
     const ids = register.map((record) => record.id)
     expect(ids).toEqual([
-      ...californiaRecords.map((record) => record.id),
+      'california',
       'somewhere-else',
       'calfresh-limits',
       'credit-report',
@@ -108,7 +107,7 @@ describe('assistanceWorksheet', () => {
       'assistance-worksheet',
       'human-help',
     ])
-    expect(ids).toHaveLength(73)
+    expect(ids).toHaveLength(15)
     const found = register.find((record) => record.id === 'assistance-worksheet')
     expect(found).toMatchObject({
       kind: 'worksheet',

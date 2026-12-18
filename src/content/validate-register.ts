@@ -5,8 +5,6 @@ import type {
   CalfreshLimitsRecord,
   CardExampleRecord,
   CardGuideRecord,
-  CountyRecord,
-  CountyWay,
   CreditReaderRecord,
   CreditRouteRecord,
   HardshipRecord,
@@ -49,37 +47,9 @@ function hasEmptyText(record: RouteRecord): boolean {
   return record.channels.length === 0 || lines.some(blank)
 }
 
-function hasEmptyCountyText(record: CountyRecord): boolean {
-  const lines: string[] = [
-    record.name,
-    record.place,
-    record.program,
-    record.agency,
-    ...record.links.map((link) => link.label),
-  ]
-  for (const way of [record.phone, record.mail, record.fax, record.inPerson, record.proofReturn]) {
-    if (way === null) continue
-    if (way.lines.length === 0 && way.links.length === 0) lines.push('')
-    lines.push(...way.lines)
-    if (way.caution !== null) lines.push(way.caution)
-  }
-  if (record.readNote !== null) lines.push(record.readNote)
-  return lines.some(blank)
-}
-
 /** The link ids a route record names, outside its links list. */
 function routeNamedLinks(record: RouteRecord): string[] {
   return [...record.channels.map((channel) => channel.link), ...(record.proofReturn?.links ?? []), record.foodNow.link]
-}
-
-/** The link ids a county record names: its page, and the source and moved links of each way. */
-function countyNamedLinks(record: CountyRecord): string[] {
-  const named: string[] = record.page === null ? [] : [record.page]
-  const ways: (CountyWay | null)[] = [record.phone, record.mail, record.fax, record.inPerson, record.proofReturn]
-  for (const way of ways) {
-    if (way !== null) named.push(way.source, ...way.links)
-  }
-  return named
 }
 
 /** The rules every record has: rule 1 fields. */
@@ -313,18 +283,6 @@ export function validateRegister(from: Register = register): Problem[] {
           problems.push({ kind: 'firstChannelNotOnline', id })
         }
         if (hasEmptyText(record)) problems.push({ kind: 'emptyText', id })
-        break
-      }
-      case 'county': {
-        checkMeta(record, countyNamedLinks(record), problems)
-        if (record.page === null) {
-          // countyView needs the county's page, or for an entry-only county the state's county list.
-          const needed = record.tier === 'maintainedGuide' ? 'page' : 'state-county-list'
-          if (record.tier === 'maintainedGuide' || !record.links.some((link) => link.id === needed)) {
-            problems.push({ kind: 'linkMissing', id, linkId: needed })
-          }
-        }
-        if (hasEmptyCountyText(record)) problems.push({ kind: 'emptyText', id })
         break
       }
       case 'calfreshLimits': {

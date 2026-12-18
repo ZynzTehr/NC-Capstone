@@ -1,0 +1,105 @@
+name: Content Check
+
+on:
+  schedule:
+    # Mondays at 16:00 UTC (08:00 PST / 09:00 PDT)
+    - cron: '0 16 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  content-check:
+    name: Content freshness and link health
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: America/Los_Angeles
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-project
+        with:
+          install: 'false'
+          cache-save: ${{ github.event_name == 'schedule' }}
+
+      - name: Check 90-day freshness and link health
+        id: check
+        run: |
+          set -uo pipefail
+          mkdir -p artifacts
+          node scripts/check-content.ts --due > artifacts/due.txt
+          cat artifacts/due.txt
+          has_due=0
+          if grep -q '  DUE$' artifacts/due.txt; then
+            has_due=1
+          fi
+
+          stale_code=0
+          node scripts/check-content.ts > artifacts/freshness.txt 2>&1 || stale_code=$?
+          cat artifacts/freshness.txt
+
+          links_code=0
+          node scripts/check-links.ts > artifacts/links.txt 2>&1 || links_code=$?
+          cat artifacts/links.txt
+
+          needs_attention=0
+          if [ "$has_due" -ne 0 ] || [ "$stale_code" -ne 0 ] || [ "$links_code" -ne 0 ]; then
+            needs_attention=1
+          fi
+          {
+            echo "needs_attention=$needs_attention"
+            echo "has_due=$has_due"
+            echo "stale_code=$stale_code"
+            echo "links_code=$links_code"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open or update content review issue
+        if: steps.check.outputs.needs_attention == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="Weekly content check: review due or broken links"
+          {
+            echo "Automated weekly content freshness (90-day window) and official URL check found items needing human review."
+            echo ""
+            echo "### Due schedule"
+            echo '```'
+            cat artifacts/due.txt
+            echo '```'
+            echo ""
+            echo "### Freshness status"
+            echo '```'
+            cat artifacts/freshness.txt
+            echo '```'
+            echo ""
+            echo "### Official URL check"
+            echo '```'
+            cat artifacts/links.txt
+            echo '```'
+          } > artifacts/issue-body.md
+
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file artifacts/issue-body.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file artifacts/issue-body.md
+          fi
+
+      - name: Fail job when links are broken or content is stale
+        if: steps.check.outputs.stale_code != '0' || steps.check.outputs.links_code != '0'
+        run: |
+          echo "Content freshness or official link health check failed; see logs and issue." >&2
+          exit 1

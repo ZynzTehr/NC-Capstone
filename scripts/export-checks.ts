@@ -308,16 +308,13 @@ export function exportFileProblems(files: string[]): string[] {
   return problems
 }
 
-/** Audited public addresses that legitimately appear in built bundles: San Diego and Solano Counties' official
- *  CalFresh verification emails (src/packages/content/records/counties/). Every other email shape still fails B4. */
-const ALLOWED_COUNTY_EMAILS = new Set(['dpc.hhsa@sdcounty.ca.gov', 'eefax@solanocounty.gov'])
-
 const BUNDLE_RULES: readonly { id: string; pattern: RegExp; jsOnly?: boolean }[] = [
   { id: 'B2 source map reference', pattern: /sourceMappingURL/ },
   {
     id: 'B3 local path or private folder',
     pattern: /(\/Users\/|\/home\/|\/private\/|\/var\/folders|C:\\|node_modules|\.scratch|MyNewAgent|docs\/agents)/,
   },
+  { id: 'B4 email address in built output', pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/ },
   {
     id: 'B5 secret shape',
     pattern:
@@ -330,7 +327,7 @@ const BUNDLE_RULES: readonly { id: string; pattern: RegExp; jsOnly?: boolean }[]
   { id: 'B7 dynamic code sink', pattern: /(\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\()/, jsOnly: true },
 ]
 
-/** Scans a built .js, .css or .html text for source maps, local paths, unexpected emails, secrets, local hosts and
+/** Scans a built .js, .css or .html text for source maps, local paths, emails, secrets, local hosts and
  *  dynamic code sinks (ticket 37, rows B2 to B7). Names only the file and rule, never the matched text. */
 export function bundleProblems(file: string, text: string): string[] {
   const problems: string[] = []
@@ -338,14 +335,6 @@ export function bundleProblems(file: string, text: string): string[] {
   for (const rule of BUNDLE_RULES) {
     if (rule.jsOnly && !isJs) continue
     if (rule.pattern.test(text)) problems.push(`${file}: ${rule.id}`)
-  }
-  const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-  for (const match of text.matchAll(emailPattern)) {
-    const email = match[0].toLowerCase()
-    if (!ALLOWED_COUNTY_EMAILS.has(email)) {
-      problems.push(`${file}: B4 email address in built output`)
-      break
-    }
   }
   return problems
 }

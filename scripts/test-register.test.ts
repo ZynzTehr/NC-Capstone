@@ -4,7 +4,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vite-plus/test'
 import { registerAddresses } from '../e2e/support/register-addresses.ts'
-import { zipTableSource } from '../src/content/california.ts'
 import { shippedRegister } from '../src/content/shipped-register.ts'
 
 function walk(dir: string): string[] {
@@ -19,21 +18,17 @@ function stripComments(source: string): string {
   return source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/(^| )\/\/.*$/gm, '$1')
 }
 
-describe('one 30-day rule and second export wiring: rows S3, T3, T4 and L1b', () => {
-  test('S3 only dates.ts holds the standalone number 31 under src/content/ and no file holds STALE_AFTER_DAYS', () => {
+describe('one 90-day rule and second export wiring: rows S3, T3, T4 and L1b', () => {
+  test('S3 only dates.ts holds the standalone number 91 under src/content/ and no file holds STALE_AFTER_DAYS', () => {
     const files = walk('src/content').filter(
-      (path) =>
-        path.endsWith('.ts') &&
-        !path.endsWith('.test.ts') &&
-        !path.includes('/test-registers/') &&
-        !path.includes('/records/counties/'),
+      (path) => path.endsWith('.ts') && !path.endsWith('.test.ts') && !path.includes('/test-registers/'),
     )
     expect(files.length).toBeGreaterThan(10)
     const hits: { path: string; count: number }[] = []
     const staleAfter: string[] = []
     for (const path of files) {
       const stripped = stripComments(readFileSync(path, 'utf8'))
-      const found = [...stripped.matchAll(/(?<![\w'"-])31(?![\w'"-])/g)]
+      const found = [...stripped.matchAll(/(?<![\w'"-])91(?![\w'"-])/g)]
       if (found.length > 0) hits.push({ path, count: found.length })
       if (stripped.includes('STALE_AFTER_DAYS')) staleAfter.push(path)
     }
@@ -60,10 +55,9 @@ describe('one 30-day rule and second export wiring: rows S3, T3, T4 and L1b', ()
     expect(check).toContain('vp build && node scripts/build-withdrawn-export.ts && node scripts/check-export.ts')
   })
 
-  test('L1b registerAddresses holds every record link url and the ZIP table Census link once', () => {
+  test('L1b registerAddresses holds every record link url once', () => {
     const actual = registerAddresses()
     const recordUrls = shippedRegister.flatMap((record) => ('links' in record ? record.links.map((l) => l.url) : []))
-    expect(actual).toEqual([...recordUrls, zipTableSource.link.url])
-    expect(actual.filter((url) => url === zipTableSource.link.url)).toHaveLength(1)
+    expect(actual).toEqual(recordUrls)
   })
 })

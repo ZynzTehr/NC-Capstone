@@ -1,5 +1,5 @@
 // e2e/seeds.ts
-export type Seed = { kind: 'amount' | 'text' | 'zip'; typed: string }
+export type Seed = { kind: 'amount' | 'text'; typed: string }
 
 /** Values no page would contain. Every amount and free-text value a browser test types is listed here. */
 export const seeds: Seed[] = [
@@ -26,7 +26,6 @@ export const seeds: Seed[] = [
   { kind: 'amount', typed: '412.77' },
   { kind: 'amount', typed: '538.61' },
   { kind: 'text', typed: 'SEED-TIME-U9' },
-  { kind: 'zip', typed: '94401' },
   { kind: 'amount', typed: '318.24' },
   { kind: 'amount', typed: '142.65' },
   { kind: 'amount', typed: '227.18' },

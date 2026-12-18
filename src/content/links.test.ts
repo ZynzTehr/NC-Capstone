@@ -1,15 +1,15 @@
 // src/content/links.test.ts
-// Unit suite links: rows CV13 and CV14 of ticket 39.
+// Unit suite links: rows CV13 and CV14 (90-day freshness window and statewide California links per ADR 0005).
 import { describe, expect, test } from 'vite-plus/test'
 import { californiaRecord } from './records/california.ts'
-import { caAlameda } from './records/counties/alameda.ts'
+import { somewhereElse } from './records/somewhere-else.ts'
 import { isStale, linkOf, longDate, route, sourceIndexOf } from './index.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
 
 describe('isStale', () => {
-  test('CV13 day 30 is current, day 31 is stale, a date that is not real is stale, a date ahead is current', () => {
-    expect(isStale('2026-11-25', '2026-12-25')).toBe(false)
-    expect(isStale('2026-11-25', '2026-12-26')).toBe(true)
+  test('CV13 day 90 is current, day 91 is stale, a date that is not real is stale, a date ahead is current', () => {
+    expect(isStale('2026-11-25', '2027-02-23')).toBe(false)
+    expect(isStale('2026-11-25', '2027-02-24')).toBe(true)
     expect(isStale('2026-02-30', '2026-12-02')).toBe(true)
     expect(isStale('2026-11-25', '2026-11-20')).toBe(false)
   })
@@ -21,7 +21,7 @@ describe('isStale', () => {
     })
     expect(route('somewhere-else', firstStaleDay('somewhere-else'))).toMatchObject({
       view: 'entryOnly',
-      warning: `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 30 days ago. The official pages may have changed.`,
+      warning: `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 90 days ago. The official pages may have changed.`,
     })
   })
 })
@@ -40,6 +40,7 @@ describe('linkOf and sourceIndexOf', () => {
     expect(sourceIndexOf(californiaRecord).map((link) => link.id)).toEqual([
       'state-calfresh',
       'benefitscal',
+      'getcalfresh',
       'cdss-letter',
       'cf285',
       'county-list',
@@ -47,8 +48,8 @@ describe('linkOf and sourceIndexOf', () => {
       'food-banks',
       'food-source',
     ])
-    expect(sourceIndexOf(caAlameda).map((link) => link.id)).toEqual(['page', 'source-a', 'source-b', 'offices'])
-    const second = { ...caAlameda, primarySource: 'offices' }
-    expect(sourceIndexOf(second).map((link) => link.id)).toEqual(['offices', 'page', 'source-a', 'source-b'])
+    expect(sourceIndexOf(somewhereElse).map((link) => link.id)).toEqual(['state-directory', 'emergency-food'])
+    const swapped = { ...somewhereElse, primarySource: 'emergency-food' }
+    expect(sourceIndexOf(swapped).map((link) => link.id)).toEqual(['emergency-food', 'state-directory'])
   })
 })

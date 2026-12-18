@@ -1,5 +1,7 @@
 # California re-check
 
+> **Archived on 2026-12-17 (ADR 0005):** The 58-county per-county CalFresh records and 30-day manual recheck routine were retired by [docs/adr/0005-post-capstone-consolidation.md](adr/0005-post-capstone-consolidation.md). California food assistance now uses statewide official starting points (`src/content/records/california.ts`) with a 90-day freshness window and weekly automated checks via `.github/workflows/content-check.yml` (`vp run check:content` and `vp run check:links`). The document below is kept as the historical record of the first build.
+
 How the 59 California records (the statewide record and the 58 counties) are re-read every 30 days.
 
 ## Why

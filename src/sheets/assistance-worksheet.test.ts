@@ -226,7 +226,7 @@ describe('assistanceWorksheetSheet', () => {
 
     expect(stale.sections[0]?.blocks[0]).toEqual({
       kind: 'paragraph',
-      text: `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 30 days ago. Check the official sources below for anything that has changed.`,
+      text: `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 90 days ago. Check the official sources below for anything that has changed.`,
     })
     expect(stale.sections[0]?.blocks.slice(1)).toEqual(current.sections[0]?.blocks)
     expect(stale.sections.slice(1)).toEqual(current.sections.slice(1))

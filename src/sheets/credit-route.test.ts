@@ -132,7 +132,7 @@ describe('PR2 the report route also has the parts of a report and a table for li
   })
   test('a stale reader leaves the parts and the table of its words off, and the rest stands', () => {
     const staleReader = register.map((record) =>
-      record.id === 'credit-reader' ? { ...record, checked: '2026-11-01' } : record,
+      record.id === 'credit-reader' ? { ...record, checked: '2026-09-01' } : record,
     )
     const reader: CreditReaderView | null = creditReader(TODAY, staleReader)
     const view = creditRoute('credit-report', TODAY, register)
@@ -144,10 +144,10 @@ describe('PR2 the report route also has the parts of a report and a table for li
 })
 
 describe('PR3 a route that is stale or withdrawn has no sheet', () => {
-  test('stale on day 31, and withdrawn', () => {
-    const stale = creditRoute('credit-report', '2027-01-06')
+  test('stale on day 91, and withdrawn', () => {
+    const stale = creditRoute('credit-report', '2027-03-07')
     expect(stale !== null && 'warning' in stale).toBe(true)
-    if (stale !== null) expect(creditRouteSheet(stale, creditReader('2027-01-06'), input)).toBeNull()
+    if (stale !== null) expect(creditRouteSheet(stale, creditReader('2027-03-07'), input)).toBeNull()
     const closed = register.map((record) => (record.id === 'credit-report' ? { ...record, withdrawn: true } : record))
     const withdrawn = creditRoute('credit-report', TODAY, closed)
     expect(withdrawn !== null && 'notice' in withdrawn).toBe(true)

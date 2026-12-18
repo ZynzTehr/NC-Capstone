@@ -96,10 +96,10 @@ export const creditPrintWords = {
 /** The label over a part's "look for" lines (D7). */
 export const creditReaderWords = { lookFor: 'Look for' }
 
-/** E1 and E2: the warnings of a route and of the reader that are more than 30 days past their checked date. {date} is longDate(checked). */
+/** E1 and E2: the warnings of a route and of the reader that are more than 90 days past their checked date. {date} is longDate(checked). */
 export const creditStaleWarnings = {
   route:
-    'The steps for this route were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+    'The steps for this route were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
   reader:
-    'The sample report and the words were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+    'The sample report and the words were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
 }

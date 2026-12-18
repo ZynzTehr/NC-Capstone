@@ -339,7 +339,7 @@ describe('assembled build, the sheet', () => {
       `12. Card bill request for line 11, Credit card minimum: Status: [CONFIRMED]; Proposed payment: $15; Confirmed payment, and paid or not: $15 (not paid); Confirmed from day: Day 9, Wed Dec 9; Confirmed through day: Day 9, Wed Dec 9; Confirmed on: I don't know; Reported fee or catch-up amount, and day: None; Questions still unanswered: ${ALL_TOPICS}`,
       '13. California, Online: ',
       '14. Card balance return: ',
-      'Source versions: california, version 2',
+      'Source versions: california, version 3',
       `Check: ${END}${MINUS}$15 short. First short day: Day 13, Sun Dec 13, ${MINUS}$5 short.`,
       'After re-entering these values, compare the Check line with what the website shows.',
     ]
@@ -370,9 +370,9 @@ describe('assembled build, the sheet', () => {
     expect(model.footer.versions).toEqual([
       { id: 'hardship-request', version: 1 },
       { id: 'card-guide', version: 1 },
-      { id: 'california', version: 2 },
+      { id: 'california', version: 3 },
     ])
-    const expectedRow = 'hardship-request, version 1; card-guide, version 1; california, version 2'
+    const expectedRow = 'hardship-request, version 1; card-guide, version 1; california, version 3'
     const rows = returnLines(session, model.footer.versions, { actionIds: ['a4', 'a5'] })
     expect(rows?.find((row) => row.label === 'Source versions')?.value).toBe(expectedRow)
     const sheetRow = rowText(sectionOf(model, 'returnBlock'), 'Source versions')
@@ -515,7 +515,7 @@ describe('assembled build, the sheet', () => {
     expect(model.footer.versions).toEqual([
       { id: 'hardship-request', version: 1 },
       { id: 'card-guide', version: 1 },
-      { id: 'california', version: 2 },
+      { id: 'california', version: 3 },
     ])
     expect(footerRoom(model.footer)).toBe('three')
   })

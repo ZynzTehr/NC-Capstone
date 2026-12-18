@@ -40,7 +40,7 @@ describe('what an answer does about its target', () => {
       to: 'week-sheet',
       target: 'sheet-sections',
     })
-    expect(pointFor('W55', 'start', facts([], ['food']))).toEqual({ kind: 'hop', to: 'food', target: 'food-zip' })
+    expect(pointFor('W55', 'start', facts([], ['food']))).toEqual({ kind: 'hop', to: 'food', target: 'food-apply' })
     expect(pointFor('W52', 'start', facts([], ['clear']))).toEqual({ kind: 'hop', to: 'clear', target: 'clear-button' })
   })
   test('CX9 a thing a person does not find on arriving is never offered as a hop', () => {

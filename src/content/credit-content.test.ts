@@ -294,10 +294,10 @@ const TABLE: Record<string, readonly string[]> = {
   ],
   'R5.3b': ["Each step in this section names the agency that runs it, and links to that agency's own site."],
   E1: [
-    'The steps for this route were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+    'The steps for this route were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
   ],
   E2: [
-    'The sample report and the words were last checked on {date}. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+    'The sample report and the words were last checked on {date}. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
   ],
   E4: ['This report is fictional. Nothing on it is yours.'],
   P1: ['My credit and identity route'],
@@ -503,9 +503,9 @@ const PRIMARY_ADDRESS: Record<string, string> = {
 const kinds = (list: Register): string[] => validateRegister(list).map((problem) => problem.kind)
 
 describe('the records', () => {
-  test('CC1 the six ids follow calfresh-limits, 73 ids in all, and the register is valid', () => {
+  test('CC1 the six ids follow calfresh-limits, 15 ids in all, and the register is valid', () => {
     const ids = register.map((record) => record.id)
-    expect(ids).toHaveLength(73)
+    expect(ids).toHaveLength(15)
     const start = ids.indexOf('calfresh-limits')
     expect(ids.slice(start, start + 1 + CREDIT_IDS.length)).toEqual(['calfresh-limits', ...CREDIT_IDS])
     expect(validateRegister(register)).toEqual([])
@@ -778,19 +778,19 @@ describe('the records', () => {
     expect(kinds(missingLink)).toEqual(['linkMissing'])
   })
 
-  test('CC12 on day 30 no credit record is stale; on day 31 each one that is not withdrawn is', () => {
+  test('CC12 on day 90 no credit record is stale; on day 91 each one that is not withdrawn is', () => {
     const creditProblems = (today: string) => checkContent(today).filter((problem) => CREDIT_IDS.includes(problem.id))
-    expect(creditProblems('2027-01-05')).toEqual([])
+    expect(creditProblems('2027-03-06')).toEqual([])
     const expectedStale = CREDIT_IDS.filter((id) => !(GATED.includes(id) && !confirmed))
-    expect(creditProblems('2027-01-06')).toEqual(
-      expectedStale.map((id) => ({ kind: 'stale', id, checked: CHECKED, daysOld: 31 })),
+    expect(creditProblems('2027-03-07')).toEqual(
+      expectedStale.map((id) => ({ kind: 'stale', id, checked: CHECKED, daysOld: 91 })),
     )
-    expect(checkContent('2027-01-06', live).filter((problem) => CREDIT_IDS.includes(problem.id))).toHaveLength(6)
+    expect(checkContent('2027-03-07', live).filter((problem) => CREDIT_IDS.includes(problem.id))).toHaveLength(6)
     const withdrawn = register.map((record) =>
       CREDIT_IDS.includes(record.id) ? { ...record, withdrawn: true } : record,
     )
     expect(
-      checkContent('2027-01-06', withdrawn as Register).filter((problem) => CREDIT_IDS.includes(problem.id)),
+      checkContent('2027-03-07', withdrawn as Register).filter((problem) => CREDIT_IDS.includes(problem.id)),
     ).toEqual([])
   })
 })
@@ -833,20 +833,20 @@ describe('the views', () => {
       'credit-identity',
       'credit-protect',
     ])
-    expect(creditChoices('2027-03-01', live)).toHaveLength(5)
+    expect(creditChoices('2027-04-01', live)).toHaveLength(5)
   })
 
-  test('CV3 a route on day 30 is ready, with four steps and the checked line', () => {
-    const view = readyOf(creditRoute('credit-report', '2027-01-05'))
+  test('CV3 a route on day 90 is ready, with four steps and the checked line', () => {
+    const view = readyOf(creditRoute('credit-report', '2027-03-06'))
     expect(view.steps).toHaveLength(4)
     expect(view.head.checkedLine).toBe('Official sources checked December 6 2026.')
     expect(view.head.title).toBe('See my credit report')
   })
 
-  test('CV4 a route on day 31 shows the warning and the sources, the primary source first', () => {
-    const view = staleOf(creditRoute('credit-report', '2027-01-06'))
+  test('CV4 a route on day 91 shows the warning and the sources, the primary source first', () => {
+    const view = staleOf(creditRoute('credit-report', '2027-03-07'))
     expect(view.warning).toBe(
-      'The steps for this route were last checked on December 6 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.',
+      'The steps for this route were last checked on December 6 2026. That is more than 90 days ago, so they are not shown here. Use the official sources below.',
     )
     expect(view.sourceIndex.map((link) => link.id)).toEqual([
       'cfpb-free-reports',
@@ -862,11 +862,11 @@ describe('the views', () => {
   })
 
   test('CV6 and CV10 a stale reader makes steps 3 and 4 hold its warning while steps 1 and 2 are ready', () => {
-    const oldReader = planted({ 'credit-reader': { checked: '2026-11-01' } })
+    const oldReader = planted({ 'credit-reader': { checked: '2026-09-01' } })
     const view = readyOf(creditRoute('credit-report', '2026-12-07', oldReader))
     expect(view.steps.map((step) => step.kind)).toEqual(['text', 'text', 'reader', 'words'])
     const warning =
-      'The sample report and the words were last checked on November 1 2026. That is more than 30 days ago, so they are not shown here. Use the official sources below.'
+      'The sample report and the words were last checked on September 1 2026. That is more than 90 days ago, so they are not shown here. Use the official sources below.'
     for (const step of view.steps.slice(2)) {
       if (step.kind === 'text') throw new Error('a text step')
       expect(step.reader).toEqual({
@@ -925,7 +925,7 @@ describe('the views', () => {
     expect(noIdentity.steps[3]?.prompt).toBeNull()
     expect(noIdentity.steps[3]?.sideways).toEqual([])
     expect(noIdentity.related.map((go) => go.route)).toEqual(['credit-report'])
-    const stale = planted({ 'credit-report': { checked: '2026-10-01' } })
+    const stale = planted({ 'credit-report': { checked: '2026-09-01' } })
     const target = readyOf(creditRoute('credit-identity', '2026-12-07', stale))
     expect(target.steps[0]?.sideways.map((go) => go.route)).toEqual(['credit-report'])
     expect(shapeOf(creditRoute('credit-report', '2026-12-07', stale))).toBe('stale')
@@ -999,9 +999,9 @@ describe('the chrome and the banned phrases', () => {
   test('CB2 the chrome holds only the five placeholders, and a view fills each one it uses', () => {
     const marks = new Set(chrome.flatMap((group) => wordsOf(group)).flatMap((text) => text.match(/\{[a-z]+\}/g) ?? []))
     expect([...marks].toSorted()).toEqual(['{date}', '{heading}', '{n}', '{total}', '{what}'])
-    const stale = staleOf(creditRoute('credit-report', '2027-01-06'))
+    const stale = staleOf(creditRoute('credit-report', '2027-03-07'))
     expect(stale.warning).not.toMatch(/[{}]/)
-    const reader = creditReader('2027-01-06')
+    const reader = creditReader('2027-03-07')
     if (reader === null || !('warning' in reader)) throw new Error('not stale')
     expect(reader.warning).not.toMatch(/[{}]/)
   })

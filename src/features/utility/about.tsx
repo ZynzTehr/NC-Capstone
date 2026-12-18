@@ -64,13 +64,6 @@ const SECTIONS: { heading: string; lines: readonly Line[]; licences?: true }[] =
     heading: 'How days are counted',
     lines: [COUNTING_BEFORE, PAY_RULE, payRuleWords.others, COUNTING_AFTER],
   },
-  {
-    heading: 'ZIP codes',
-    lines: [
-      'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',
-      "The list is built from the US Census Bureau's 2020 ZCTA to County Relationship File. A ZIP code is not an address. The one you type stays on this device.",
-    ],
-  },
 ]
 
 /** About and limits, a dialog over the screen the person is on (ticket 56, stage D). It is the browser's own modal dialog,

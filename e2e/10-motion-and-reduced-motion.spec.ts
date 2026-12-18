@@ -541,8 +541,23 @@ test.describe('motion', () => {
       a11y.notApplicable('MB19 reads the animations; PL6 and MB7 check the picture')
       await motion_openStart(page)
       await chooseMotion(page, 'Full')
-      await motion_loadDana(page)
-      expect(await animationCount(page), 'the picture at Full has its animations').toBeGreaterThan(0)
+      await press(page, 'Try an example')
+      const loadBtn = page.getByRole('button', { name: "Load John's example", exact: true })
+      await expect(loadBtn).toBeVisible()
+      const mountedAnims = await loadBtn.evaluate(async (btn) => {
+        if (btn instanceof HTMLElement) btn.click()
+        const deadline = performance.now() + 2000
+        while (performance.now() < deadline) {
+          await new Promise((done) => requestAnimationFrame(done))
+          if (document.querySelector('[data-screen-loading]') !== null) continue
+          if (document.querySelector('main h1') === null) continue
+          await new Promise((done) => requestAnimationFrame(done))
+          return document.getAnimations().length
+        }
+        return document.getAnimations().length
+      })
+      await expectPicture(page)
+      expect(mountedAnims, 'the picture at Full has its animations').toBeGreaterThan(0)
       for (const label of ['Light', 'Full', 'Still', 'Full'] as const) {
         await openMotion(page)
         await motionChoice(page, label).check()
@@ -1019,7 +1034,7 @@ test.describe('motion-polished', () => {
         a11y.notApplicable('G3 reads navigation transitions; the food screens have their own suites')
         for (const place of ['California · CalFresh', 'Somewhere else']) {
           await openRoutes(page)
-          await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+          await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
           await press(page, place)
           await expect(motionPolished_heading(page, 'Start food assistance.')).toBeFocused()
           await page.goBack()
@@ -1084,7 +1099,7 @@ test.describe('motion-polished', () => {
       expect(await movingOf(page)).toEqual([])
       await page.goto('/')
       await openRoutes(page)
-      await page.locator('main summary', { hasText: 'In California? Search by ZIP or county' }).click()
+      await page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' }).click()
       await press(page, 'Somewhere else')
       await expect(motionPolished_heading(page, 'Start food assistance.')).toBeFocused()
       expect(await movingOf(page)).toEqual([])
@@ -1104,15 +1119,32 @@ test.describe('motion-polished', () => {
       a11y.notApplicable('MB15 reads the animations of the dialog; K2 checks About')
       await motionPolished_openStart(page)
       await page.mouse.move(1, 1)
-      await openAbout(page)
-      const dialog = (await movingOf(page, 'dialog[open]')).filter((one) => one.name === 'dialog-in')
-      expect(dialog).toHaveLength(1)
-      expect(dialog[0]?.duration).toBe(200)
-      const rises = await page.evaluate(() => {
-        const frames = document.querySelector('dialog[open]')?.getAnimations()[0]?.effect
-        return frames instanceof KeyframeEffect ? frames.getKeyframes().map((frame) => String(frame['transform'])) : []
+      const captured = await aboutButton(page).evaluate(async (button) => {
+        if (button instanceof HTMLElement) button.click()
+        const deadline = performance.now() + 2000
+        while (performance.now() < deadline) {
+          await new Promise((done) => requestAnimationFrame(done))
+          const dialog = document.querySelector('dialog[open]')
+          if (dialog === null) continue
+          const found = dialog
+            .getAnimations()
+            .filter((animation) => animation instanceof CSSAnimation && animation.animationName === 'dialog-in')
+          if (found.length === 0) continue
+          const first = found[0]
+          const timing = first?.effect?.getTiming()
+          const frames = first?.effect instanceof KeyframeEffect ? first.effect.getKeyframes() : []
+          return {
+            count: found.length,
+            duration: Number(timing?.duration),
+            transforms: frames.map((frame) => String(frame['transform'])),
+          }
+        }
+        return { count: 0, duration: Number.NaN, transforms: [] as string[] }
       })
-      expect(rises.join(' ')).toMatch(/translateY\(6px\)/u)
+      await expect(aboutDialog(page)).toBeVisible()
+      expect(captured.count).toBe(1)
+      expect(captured.duration).toBe(200)
+      expect(captured.transforms.join(' ')).toMatch(/translateY\(6px\)/u)
       await closeAbout(page)
     })
 

@@ -26,8 +26,8 @@ import { useMemory } from '../../app/memory'
 import { useNavigate } from '../../app/shell'
 import { todayLocal } from '../../app/today'
 import { recordWords } from '../../design/primitives/forms/record-words'
-import { CaliforniaFood } from './california-food'
-import styles from './california-food.module.css'
+import { helpAttr } from '../../design/primitives/targets'
+import styles from './food.module.css'
 import { FoodNow } from './food-now'
 
 function Top(props: { result: RouteView }): ReactElement {
@@ -62,7 +62,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
         <p key={line}>{line}</p>
       ))}
       {first === undefined ? null : (
-        <section className={spread.goldSlip}>
+        <section className={spread.goldSlip} {...helpAttr('food-apply')}>
           <h3 className={styles.part}>{maintained ? applyOnlineHeading : entryOnlyHeading}</h3>
           {first.lines.map((line) => (
             <p key={line}>{line}</p>
@@ -117,7 +117,6 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
 export function Food(): ReactElement {
   const navigate = useNavigate()
   const place = useMemory().subject.place
-  if (place === 'california') return <CaliforniaFood />
   const result = place === null ? null : route(place, todayLocal())
   return (
     <GuideSpread

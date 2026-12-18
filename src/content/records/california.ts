@@ -1,11 +1,11 @@
 // src/content/records/california.ts
-// The statewide record. Source: statewide.json of the California research, checked 2026-12-03.
+// Statewide California CalFresh routes (ADR 0005 Decision 3: Option A statewide starting points).
 import type { RouteRecord } from '../types.ts'
 
 export const californiaRecord: RouteRecord = {
   kind: 'route',
   id: 'california',
-  version: 2,
+  version: 3,
   owner: 'project owner',
   primarySource: 'state-calfresh',
   links: [
@@ -15,6 +15,11 @@ export const californiaRecord: RouteRecord = {
       url: 'https://calfresh.dss.ca.gov/food/index.html',
     },
     { id: 'benefitscal', label: 'BenefitsCal', url: 'https://benefitscal.com' },
+    {
+      id: 'getcalfresh',
+      label: 'GetCalFresh: program guidance and chat help',
+      url: 'https://www.getcalfresh.org',
+    },
     {
       id: 'cdss-letter',
       label: 'California Department of Social Services: BenefitsCal in all 58 counties, letter of May 14 2024',
@@ -46,7 +51,7 @@ export const californiaRecord: RouteRecord = {
       url: 'https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition',
     },
   ],
-  checked: '2026-12-09', // read 2026-12-09 by Claude in Chrome on the owner's instruction, not by the owner
+  checked: '2026-12-17',
   status: 'currentGuidance',
   applicability: {
     state: 'California',
@@ -60,15 +65,20 @@ export const californiaRecord: RouteRecord = {
   place: 'California',
   program: 'CalFresh',
   chooserLines: [
-    "Enter your ZIP code or choose your county. You see the ways to apply that the county's own page states.",
+    'Official statewide California CalFresh ways to apply: BenefitsCal online, the state phone line, paper form CF 285, and the state county office finder.',
   ],
-  intro: ['Enter your ZIP code to see the official ways to apply.'],
+  intro: [
+    'These are California’s statewide ways to start CalFresh. Each county processes its own applications, and the state county office finder lists local addresses, phone lines, and hours.',
+  ],
   channels: [
     {
       id: 'online',
       kind: 'online',
       label: 'Online',
-      lines: ['The state says BenefitsCal is available in all 58 California counties.'],
+      lines: [
+        'The state says BenefitsCal is available in all 58 California counties.',
+        'For general CalFresh questions and chat help, GetCalFresh.org is also listed under Official sources.',
+      ],
       action: 'Open BenefitsCal',
       link: 'benefitscal',
     },
@@ -84,7 +94,7 @@ export const californiaRecord: RouteRecord = {
       id: 'mail',
       kind: 'mail',
       label: 'By mail',
-      lines: ["Your county's page gives the mailing address. The state gives none that covers every county."],
+      lines: ['Mailing addresses vary by county. Check the state county list before mailing papers.'],
       action: 'Open the state county list',
       link: 'county-list',
     },
@@ -92,7 +102,7 @@ export const californiaRecord: RouteRecord = {
       id: 'fax',
       kind: 'fax',
       label: 'By fax',
-      lines: ["Your county's page gives the fax number. The state gives none that covers every county."],
+      lines: ['Fax numbers vary by county. Check the state county list before sending a fax.'],
       action: 'Open the state county list',
       link: 'county-list',
     },
@@ -100,9 +110,9 @@ export const californiaRecord: RouteRecord = {
       id: 'in-person',
       kind: 'inPerson',
       label: 'In person',
-      lines: ["Your county's page says where to go."],
-      action: 'Open the state county list',
-      link: 'county-list',
+      lines: ['Local office locations and hours vary by county. Check the state office finder before traveling.'],
+      action: 'Open the state office finder',
+      link: 'office-finder',
     },
     {
       id: 'paper-form',

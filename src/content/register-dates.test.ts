@@ -1,7 +1,7 @@
 // src/content/register-dates.test.ts
-// Unit suite register-dates: rows D1 to D9 of ticket 32. This file writes dates on purpose.
+// Unit suite register-dates: rows D1 to D9 (90-day freshness window per ADR 0005). This file writes dates on purpose.
 import { describe, expect, test } from 'vite-plus/test'
-import { countyView, daysFrom, hardshipTemplate, register, route } from './index.ts'
+import { daysFrom, hardshipTemplate, register, route } from './index.ts'
 import type { Register } from './index.ts'
 import { californiaRecord } from './records/california.ts'
 import { addDays, checkedDate, firstStaleDay, lastCurrentDay } from './register-dates.ts'
@@ -12,14 +12,14 @@ const twoRecords: Register = [
 ]
 
 describe('addDays', () => {
-  test('D1 thirty days and thirty one days after 2026-12-09', () => {
-    expect(addDays('2026-12-09', 30)).toBe('2027-01-08')
-    expect(addDays('2026-12-09', 31)).toBe('2027-01-09')
+  test('D1 ninety days and ninety one days after 2026-12-09', () => {
+    expect(addDays('2026-12-09', 90)).toBe('2027-03-09')
+    expect(addDays('2026-12-09', 91)).toBe('2027-03-10')
   })
 
   test('D2 the dates Part A removes from the tests', () => {
-    expect(addDays('2026-11-25', 30)).toBe('2026-12-25')
-    expect(addDays('2026-11-25', 31)).toBe('2026-12-26')
+    expect(addDays('2026-11-25', 90)).toBe('2027-02-23')
+    expect(addDays('2026-11-25', 91)).toBe('2027-02-24')
   })
 
   test('D3 a year end, a leap day and a negative number of days', () => {
@@ -36,7 +36,7 @@ describe('addDays', () => {
 
 describe('checkedDate', () => {
   test('D5 the checked field of the shipped record', () => {
-    for (const id of ['california', 'ca-alameda', 'hardship-request']) {
+    for (const id of ['california', 'somewhere-else', 'hardship-request']) {
       const record = register.find((candidate) => candidate.id === id)
       expect(record, id).toBeDefined()
       expect(checkedDate(id)).toBe(record?.checked)
@@ -50,25 +50,23 @@ describe('checkedDate', () => {
 
 describe('lastCurrentDay and firstStaleDay', () => {
   test('D7 a two-record register', () => {
-    expect(lastCurrentDay('first', twoRecords)).toBe('2027-01-08')
-    expect(firstStaleDay('first', twoRecords)).toBe('2027-01-09')
-    expect(lastCurrentDay('second', twoRecords)).toBe('2027-01-09')
-    expect(firstStaleDay('second', twoRecords)).toBe('2027-01-10')
+    expect(lastCurrentDay('first', twoRecords)).toBe('2027-03-09')
+    expect(firstStaleDay('first', twoRecords)).toBe('2027-03-10')
+    expect(lastCurrentDay('second', twoRecords)).toBe('2027-03-10')
+    expect(firstStaleDay('second', twoRecords)).toBe('2027-03-11')
   })
 
-  test('D8 every shipped record is 30 days old on its last current day and 31 on its first stale day', () => {
+  test('D8 every shipped record is 90 days old on its last current day and 91 on its first stale day', () => {
     expect(register.length).toBeGreaterThan(0)
     for (const record of register) {
-      expect(daysFrom(record.checked, lastCurrentDay(record.id)), record.id).toBe(30)
-      expect(daysFrom(record.checked, firstStaleDay(record.id)), record.id).toBe(31)
+      expect(daysFrom(record.checked, lastCurrentDay(record.id)), record.id).toBe(90)
+      expect(daysFrom(record.checked, firstStaleDay(record.id)), record.id).toBe(91)
     }
   })
 
   test('D9 the views change on the day the helper names', () => {
     expect(route('california', lastCurrentDay('california'))).toMatchObject({ view: 'maintained' })
     expect(route('california', firstStaleDay('california'))).toMatchObject({ view: 'staleFallback' })
-    expect(countyView('ca-alameda', lastCurrentDay('ca-alameda'))).toMatchObject({ view: 'county' })
-    expect(countyView('ca-alameda', firstStaleDay('ca-alameda'))).toMatchObject({ view: 'staleFallback' })
     expect(route('somewhere-else', lastCurrentDay('somewhere-else'))).toMatchObject({
       view: 'entryOnly',
       warning: null,

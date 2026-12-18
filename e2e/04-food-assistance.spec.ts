@@ -10,7 +10,6 @@ import { DEMONSTRATION_LINE } from '../scripts/policy.ts'
 import { findBannedPhrases } from '../src/content/banned-phrases.ts'
 import { longDate } from '../src/content/dates.ts'
 import { checkedDate, firstStaleDay, lastCurrentDay } from '../src/content/register-dates.ts'
-import { withdrawnNotice } from '../src/content/strings.ts'
 import { expect, test } from './accessibility-fixture.ts'
 import type { Page } from './privacy-guard.ts'
 import { ENTER_HEADING, expectPicture, START_HEADING } from './support/a11y-states.ts'
@@ -64,1387 +63,209 @@ const PRINT_OR_COPY = 'Before I open this link: print or copy my work. This page
 
 const AFTER_PRINT = 'If nothing printed, your work is still here.'
 
-const foodCalifornia_TODAY = '2026-12-03'
-
-const PURPOSE = 'Enter your ZIP code to see the official ways to apply.'
-
-const ZIP_HINT = 'Stays on this device. Nothing is kept or sent.'
-
-const FOOD_LINE =
-  'The California Association of Food Banks lists food banks to reach out to. It is a nonprofit, not a state agency. Food, a visit or acceptance is not promised.'
-
-const foodCalifornia_S3 = 'The state says BenefitsCal is available in all 58 California counties.'
-
-const foodCalifornia_S5 = '1-877-847-3663'
-
-const foodCalifornia_S6 = 'The state lists this line under How to Apply, By Phone.'
-
-const foodCalifornia_S10 = 'CF 285, Application for CalFresh Benefits, from the state:'
-
-const foodCalifornia_S12 = "For other ways, check the county's CalFresh page:"
-
-const S15 = "This county's page does not say how to send proof. Ask the county how it takes proof."
-
-const S16 =
-  'Our check of this county used a copy of its page, not the live page. Confirm before you travel or send papers.'
-
-const S19 = 'The county decides eligibility and timing.'
-
-const S20 = 'Opening a link is not applying.'
-
-const staleSteps = (id: string) =>
-  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 30 days ago, so they are not shown here. Use the official sources below.`
-
-const checkedLineOf = (id: string) => `Official sources checked ${longDate(checkedDate(id))}.`
-
-const LAST_CURRENT_BOTH = [lastCurrentDay('california'), lastCurrentDay('ca-alameda')].toSorted()[0] ?? ''
-
-const FIRST_STALE_BOTH = [firstStaleDay('california'), firstStaleDay('ca-alameda')].toSorted().at(-1) ?? ''
-
-async function expectBothWarnings(page: Page): Promise<void> {
-  const warnings = [staleSteps('ca-alameda'), staleSteps('california')]
-  for (const warning of new Set(warnings)) {
-    await expect(foodCalifornia_main(page).getByText(warning, { exact: true })).toHaveCount(
-      warnings.filter((text) => text === warning).length,
-    )
-  }
-}
-
-const LIMITS =
-  'This card is not an official form. Submitted does not mean accepted. The agency decides eligibility and timing.'
-
-const CHECK_ROWS = [
-  'The location, and how I will get there',
-  'The days and hours it is open, and any holiday closures',
-  'Who can use it, and how to get in',
-  'What I need to bring or show, if anything',
-]
-
-const CHECK_LIMITS =
-  'Public food services are separate from this site. No stock, appointment, delivery or acceptance is guaranteed.'
-
 const BENEFITSCAL = 'https://benefitscal.com'
+
+const GETCALFRESH = 'https://www.getcalfresh.org'
+
+const STATE_CALFRESH = 'https://calfresh.dss.ca.gov/food/index.html'
+
+const OFFICE_FINDER = 'https://calfresh.dss.ca.gov/food/officelocator/'
 
 const CF285 = 'https://cdss.ca.gov/Portals/9/FMUForms/A-D/CF285.pdf'
 
 const foodCalifornia_FOOD_FINDER = 'https://www.cafoodbanks.org/find-food/'
 
-const COUNTY_LIST = 'https://www.cdss.ca.gov/county-offices'
+const CALIFORNIA_TITLE = 'Food assistance route: California · CalFresh'
 
-const foodCalifornia_DIRECTORY = 'https://www.usa.gov/state-social-services'
-
-const EMERGENCY = 'https://www.usa.gov/emergency-food-assistance'
-
-const CENSUS_LABEL = 'US Census Bureau: 2020 ZCTA to County Relationship File'
-
-const CENSUS = 'https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt'
-
-const SAN_MATEO_PAGE = 'https://www.smcgov.org/hsa/apply-calfresh'
-
-const SAN_MATEO_OFFICES = 'https://www.smcgov.org/hsa/office-locations'
-
-const SAN_MATEO_SOURCES = [
-  'https://www.smcgov.org/hsa/apply-calfresh',
-  'https://www.smcgov.org/hsa/apply-mail-phone-or-fax',
-  'https://www.smcgov.org/hsa/office-locations',
-  'https://www.smcgov.org/hsa/submit-verifications',
-]
-
-const RIVERSIDE_OFFICES =
-  'https://rivcodpss.org/dpss-office-locations-calworks-calfresh-child-care-general-assistance-medi-cal-welfare-work'
-
-const SAN_MATEO_ROWS = [
-  '1-800-223-8383, to apply by phone or request a paper application; Monday - Friday 8:00 am - 5:00 pm',
-  'County of San Mateo Human Services Agency, PO BOX 25030, San Mateo, CA 94402',
-  '(650) 654-8885',
-  'Daly City 271 92nd St; East Palo Alto 2415 University Avenue, 3rd Floor; Redwood City 2500 Middlefield Rd; San Mateo 1500 Fashion Island Blvd',
-]
-
-const SAN_MATEO_PROOF =
-  'Online through BenefitsCal or Covered California; by mail in the return envelope provided; upload to the county dropbox; drop off at a Regional Office; fax (650) 654-8885'
-
-const SAN_MATEO_TITLE = 'Food assistance route: San Mateo County, California · CalFresh'
+const CHECKLIST_TITLE = 'Before I go for food: checklist'
 
 const foodCalifornia_heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
-const foodCalifornia_card = (page: Page, county: string) =>
-  page.getByRole('heading', { level: 2, name: `CalFresh, ${county}`, exact: true })
-
-const foodCalifornia_zipBox = (page: Page) => page.getByLabel('ZIP code', { exact: true })
-
-const foodCalifornia_countyList = (page: Page) => selectControl(page, 'Choose my county instead')
-
-const status = (page: Page) => page.getByRole('status')
-
-const foodCalifornia_entryState = (page: Page) => page.evaluate(() => history.state as unknown)
+const foodCalifornia_main = (page: Page) => page.locator('main')
 
 const foodCalifornia_sheetOf = (page: Page) => page.locator('[data-sheet-strip]').locator('..')
 
-const foodCalifornia_main = (page: Page) => page.locator('main')
+const checkedLineOf = (id: string) => `Official sources checked ${longDate(checkedDate(id))}.`
 
-const proofSummary = (page: Page) => foodCalifornia_main(page).locator('summary', { hasText: 'Show the options' })
+const staleSteps = (id: string) =>
+  `The steps for this place were last checked on ${longDate(checkedDate(id))}. That is more than 90 days ago, so they are not shown here. Use the official sources below.`
 
-const proofFold = (page: Page) =>
-  page.locator('main details', { has: page.locator('summary', { hasText: 'Show the options' }) })
-
-const linkText = (text: string) => `${text} ${NEW_TAB}`
-
-async function foodCalifornia_stubPrint(page: Page): Promise<void> {
+async function foodCalifornia_openStart(page: Page, day = '2026-12-03'): Promise<void> {
+  await page.clock.setFixedTime(new Date(`${day}T12:00:00`))
   await page.addInitScript(() => {
     Reflect.set(window, 'printCalls', 0)
     window.print = () => {
       Reflect.set(window, 'printCalls', Number(Reflect.get(window, 'printCalls')) + 1)
     }
   })
-}
-
-async function foodCalifornia_pressTab(page: Page): Promise<void> {
-  const webkit = page.context().browser()?.browserType().name() === 'webkit'
-  await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab')
-}
-
-async function foodCalifornia_tabTo(page: Page, label: string): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    await foodCalifornia_pressTab(page)
-    const text = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())
-    if (text === label) return
-  }
-  throw new Error(`Tab never reached ${label}`)
-}
-
-async function tabToId(page: Page, id: string): Promise<void> {
-  for (let step = 0; step < 80; step += 1) {
-    await foodCalifornia_pressTab(page)
-    if ((await page.evaluate(() => document.activeElement?.id ?? '')) === id) return
-  }
-  throw new Error(`Tab never reached #${id}`)
-}
-
-async function foodCalifornia_openStart(page: Page, day = foodCalifornia_TODAY): Promise<void> {
-  await page.clock.setFixedTime(new Date(`${day}T12:00:00`))
-  await foodCalifornia_stubPrint(page)
   await page.goto('/')
   await expect(foodCalifornia_heading(page, START_HEADING)).toBeVisible()
 }
 
-async function clickFoodTopic(page: Page): Promise<void> {
+async function openCalifornia(page: Page, day = '2026-12-03'): Promise<void> {
+  await foodCalifornia_openStart(page, day)
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
-}
-
-async function foodCalifornia_openPlacesFold(page: Page): Promise<void> {
-  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
-  if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
-}
-
-async function foodCalifornia_openChooser(page: Page, day = foodCalifornia_TODAY): Promise<void> {
-  await foodCalifornia_openStart(page, day)
-  await clickFoodTopic(page)
-}
-
-async function openCaliforniaFromChooser(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+  await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
   await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-}
-
-async function openElsewhereFromChooser(page: Page): Promise<void> {
-  await foodCalifornia_openPlacesFold(page)
-  await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
-  await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-}
-
-async function foodCalifornia_openCalifornia(page: Page, day = foodCalifornia_TODAY): Promise<void> {
-  await foodCalifornia_openChooser(page, day)
-  await openCaliforniaFromChooser(page)
-}
-
-async function foodCalifornia_openElsewhere(page: Page, day = foodCalifornia_TODAY): Promise<void> {
-  await foodCalifornia_openChooser(page, day)
-  await openElsewhereFromChooser(page)
-}
-
-async function chooseCounty(page: Page, county: string): Promise<void> {
-  await pickOption(foodCalifornia_countyList(page), county)
-  await expect(foodCalifornia_card(page, county)).toBeVisible()
-}
-
-async function clearCounty(page: Page): Promise<void> {
-  await pickOption(foodCalifornia_countyList(page), 'Choose a county')
-}
-
-async function typeZip(page: Page, zip: string): Promise<void> {
-  await foodCalifornia_zipBox(page).fill('')
-  await foodCalifornia_zipBox(page).pressSequentially(zip)
-}
-
-async function foodCalifornia_openCard(page: Page, county: string, day = foodCalifornia_TODAY): Promise<void> {
-  await foodCalifornia_openCalifornia(page, day)
-  await chooseCounty(page, county)
-}
-
-async function checkLinks(page: Page, expected: [string, string][]): Promise<void> {
-  const links = foodCalifornia_main(page).locator('a')
-  await expect(links).toHaveCount(expected.length)
-  for (const [index, [text, address]] of expected.entries()) {
-    const link = links.nth(index)
-    await expect(link).toHaveText(linkText(text))
-    await expect(link).toHaveAttribute('href', address)
-    await expect(link).toHaveAttribute('target', '_blank')
-    expect(((await link.getAttribute('rel')) ?? '').split(/\s+/).toSorted()).toEqual(['noopener', 'noreferrer'])
-    await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer')
-  }
-  await expect(foodCalifornia_main(page).getByText(foodCalifornia_NOT_WORKING, { exact: true })).toHaveCount(1)
-}
-
-async function expectSourceIndex(page: Page, entries: string[]): Promise<void> {
-  const sources = foodCalifornia_main(page).locator('h2', { hasText: 'Official sources' }).locator('..')
-  await expect(sources.locator('li')).toHaveCount(entries.length)
-  for (const address of entries) await expect(sources).toContainText(address)
-  await expect(sources.getByRole('link')).toHaveCount(0)
-}
-
-async function seeHandoff(page: Page, address: string, text: string, zip: string | null): Promise<void> {
-  const href = new URL(address).href
-  const stateBefore = await foodCalifornia_entryState(page)
-  const seen: { url: string; method: string; headers: Record<string, string> }[] = []
-  const pending: Promise<void>[] = []
-  page.context().on('request', (request) => {
-    if (request.url() !== href) return
-    pending.push(
-      request.allHeaders().then((headers) => {
-        seen.push({ url: request.url(), method: request.method(), headers })
-      }),
-    )
-  })
-  const opened = page.context().waitForEvent('page')
-  await foodCalifornia_tabTo(page, text)
-  await page.keyboard.press('Enter')
-  await opened
-  await expect.poll(() => seen.length).toBeGreaterThan(0)
-  await Promise.all(pending)
-  expect(seen).toHaveLength(1)
-  expect(seen[0]?.method).toBe('GET')
-  expect(seen[0]?.headers['referer']).toBeUndefined()
-  if (zip !== null) expect(seen[0]?.url).not.toContain(zip)
-  await page.bringToFront()
-  await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeVisible()
-  expect(await foodCalifornia_entryState(page)).toEqual(stateBefore)
-  const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)
-  expect(stored).toBe(0)
 }
 
 async function openSheet(page: Page, button: string, title: string): Promise<void> {
-  await foodCalifornia_main(page).getByRole('button', { name: button, exact: true }).click()
+  await page.getByRole('button', { name: button, exact: true }).click()
   await expect(foodCalifornia_heading(page, title)).toBeFocused()
 }
 
-async function foodCalifornia_writePdf(page: Page, browserName: string, file: string): Promise<number> {
-  if (browserName !== 'chromium') return 0
-  const pdf = await page.pdf({ format: 'Letter', preferCSSPageSize: true })
-  mkdirSync('artifacts/food-california', { recursive: true })
-  writeFileSync(`artifacts/food-california/${file}`, pdf)
-  expect(statSync(`artifacts/food-california/${file}`).size).toBeGreaterThan(0)
-  const pages = pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length ?? 0
-  test.info().annotations.push({ type: 'pdf-pages', description: `${file}: ${pages}` })
-  return pages
-}
-
-async function expectSheetText(page: Page, parts: string[]): Promise<void> {
-  const text = ((await foodCalifornia_sheetOf(page).textContent()) ?? '').replaceAll(/\s+/g, ' ')
-  let from = 0
-  for (const part of parts) {
-    const at = text.indexOf(part, from)
-    expect(at, `"${part}" should follow the earlier parts`).toBeGreaterThanOrEqual(0)
-    from = at + part.length
-  }
-}
-
-async function expectOwnLines(page: Page): Promise<void> {
-  const size = page.viewportSize()
-  for (const viewport of [
-    { width: 320, height: 640 },
-    { width: 1280, height: 800 },
-  ]) {
-    await page.setViewportSize(viewport)
-    const boxes = await foodCalifornia_main(page)
-      .getByRole('button')
-      .evaluateAll((elements) =>
-        elements.map((element) => {
-          const { top, bottom } = element.getBoundingClientRect()
-          return { top, bottom }
-        }),
-      )
-    expect(boxes.length).toBeGreaterThanOrEqual(3)
-    for (const [index, box] of boxes.entries()) {
-      const next = boxes[index + 1]
-      if (next !== undefined) expect(next.top).toBeGreaterThanOrEqual(box.bottom)
-    }
-  }
-  if (size !== null) await page.setViewportSize(size)
-}
-
-async function expectFits(page: Page): Promise<void> {
-  const measured = await page.evaluate(() => {
-    const small: string[] = []
-    for (const element of document.querySelectorAll('main a, main button, main input')) {
-      if (element.getClientRects().length === 0) continue
-      const { width, height } = element.getBoundingClientRect()
-      if (width < 44 || height < 44) small.push(`${element.tagName} ${(element.textContent ?? '').trim().slice(0, 30)}`)
-    }
-    return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, small }
-  })
-  expect(measured.overflow).toBeLessThanOrEqual(0)
-  expect(measured.small).toEqual([])
-}
-
-async function loadDana(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Try an example', exact: true }).click()
-  await expect(foodCalifornia_heading(page, 'Try a fictional example')).toBeFocused()
-  await page.getByRole('button', { name: "Load Dana's example", exact: true }).click()
-  await expectPicture(page)
-}
-
-/** Types a county's name in CustomSelect, presses Enter to select, and verifies card, focus and status. */
-async function typeCountyInList(page: Page, name: string): Promise<void> {
-  await page.keyboard.type(name)
-  await page.keyboard.press('Enter')
-  await expect(foodCalifornia_card(page, `${name} County`)).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(1)
-  await expect(foodCalifornia_countyList(page)).toBeFocused()
-  await expect(status(page)).toHaveText(`Showing the ways to apply for ${name} County.`)
-  await expect(foodCalifornia_main(page).getByText('You chose this county', { exact: true })).toBeVisible()
-  await expect(foodCalifornia_main(page).getByText(S20, { exact: true })).toBeVisible()
-  await expect(foodCalifornia_main(page).getByText(S19, { exact: true })).toBeVisible()
-  await expect(foodCalifornia_zipBox(page)).toHaveValue('')
-  await page.waitForTimeout(800)
-}
-
-const LONGEST = ['Sonoma County', 'Sacramento County', 'Santa Barbara County', 'Butte County', 'Kern County']
-
-async function pagesOfCard(page: Page, browserName: string, county: string): Promise<number> {
-  await foodCalifornia_openCard(page, county)
-  await openSheet(page, 'Print this route card', `Food assistance route: ${county}, California · CalFresh`)
-  const file = `route-card-${county.replace(' County', '').toLowerCase().replaceAll(' ', '-')}.pdf`
-  return foodCalifornia_writePdf(page, browserName, file)
-}
-
-async function returnToSanMateo(page: Page): Promise<void> {
-  await foodCalifornia_openCalifornia(page)
-  await foodCalifornia_zipBox(page).pressSequentially('94401')
-  await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-  await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-  await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-  await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-}
-
 test.describe('food-california', () => {
-  test.use({ viewport: { width: 360, height: 740 } })
-
-  test('K1 the essentials screen lists California and Somewhere else and routes state @fast', async ({
+  test('K1 the essentials screen lists California and Somewhere else and routes to statewide CalFresh @fast', async ({
     page,
     a11y,
   }) => {
     await foodCalifornia_openStart(page)
-    const before = await page.evaluate(() => history.length)
-    await clickFoodTopic(page)
-    expect(await page.evaluate(() => history.length)).toBe(before + 1)
-    await foodCalifornia_openPlacesFold(page)
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
+    const summary = page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' })
+    await summary.click()
     await expect(page.getByRole('button', { name: 'California · CalFresh', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Somewhere else', exact: true })).toBeVisible()
-    await expect(page.getByText('This choice also covers every other California county.')).toHaveCount(0)
-    expect(await foodCalifornia_entryState(page)).toEqual({
-      app: true,
-      screen: 'routes',
-      load: expect.stringMatching(/^[a-f0-9]{16}$/),
-    })
     await a11y.check('routes/empty')
+    await page.getByRole('button', { name: 'California · CalFresh', exact: true }).click()
+    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
+    await a11y.check('food/empty')
+    await a11y.check('food/filled')
   })
 
-  test('K2 the California screen with nothing typed', async ({ page, a11y }) => {
-    await foodCalifornia_openChooser(page)
-    const before = await page.evaluate(() => history.length)
-    await openCaliforniaFromChooser(page)
-    expect(await page.evaluate(() => history.length)).toBe(before + 1)
-    expect(await foodCalifornia_entryState(page)).toEqual({
-      app: true,
-      screen: 'food',
-      load: expect.stringMatching(/^[a-f0-9]{16}$/),
-    })
-    await expect(page.getByText(PURPOSE, { exact: true })).toBeVisible()
-    await expect(foodCalifornia_zipBox(page)).toBeVisible()
-    await expect(page.getByText(ZIP_HINT, { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show the ways to apply', exact: true })).toBeVisible()
-    await expect(foodCalifornia_countyList(page)).toBeVisible()
-    await expect(foodCalifornia_countyList(page)).toContainText('Choose a county')
-    await expect(page.getByText(FOOD_LINE, { exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: linkText('Open the food bank finder') })).toHaveAttribute(
+  test('K2 statewide California CalFresh shows BenefitsCal, phone, office finder, CF 285, GetCalFresh source and no county lookup', async ({
+    page,
+    a11y,
+  }) => {
+    await openCalifornia(page)
+    await expect(foodCalifornia_main(page).getByText(checkedLineOf('california'), { exact: true })).toBeVisible()
+    await expect(
+      foodCalifornia_main(page).getByText('You can start here without entering any money.', { exact: true }),
+    ).toBeVisible()
+    await expect(page.locator('main input, main select')).toHaveCount(0)
+    await expect(foodCalifornia_main(page).getByRole('link', { name: `Open BenefitsCal ${NEW_TAB}` })).toHaveAttribute(
       'href',
-      foodCalifornia_FOOD_FINDER,
-    )
-    await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Print the food checklist', exact: true })).toBeVisible()
-    const tops = await Promise.all(
-      [
-        page.getByRole('button', { name: 'Choose a different place', exact: true }),
-        page.getByText(PURPOSE, { exact: true }),
-        foodCalifornia_zipBox(page),
-        page.getByRole('button', { name: 'Show the ways to apply', exact: true }),
-        foodCalifornia_countyList(page),
-        page.getByRole('heading', { level: 2, name: 'A worksheet to keep by hand' }),
-        page.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' }),
-        page.getByRole('button', { name: 'Print the food checklist', exact: true }),
-        page.getByRole('button', { name: 'Record what happened', exact: true }),
-        page.getByRole('heading', { level: 2, name: 'Official sources' }),
-      ].map(async (locator) => (await locator.boundingBox())?.y ?? -1),
-    )
-    expect(tops.every((top) => top >= 0)).toBe(true)
-    expect(tops).toEqual(tops.toSorted((a, b) => a - b))
-    await a11y.check('food/empty')
-  })
-
-  test('K3 a ZIP of five digits shows its county at once', async ({ page, a11y }) => {
-    a11y.notApplicable('K3 repeats the card that K9 checks')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await expect(
-      foodCalifornia_main(page).getByText('County of San Mateo Human Services Agency', { exact: true }),
-    ).toBeVisible()
-    await expect(foodCalifornia_main(page).getByText('ZIP 94401', { exact: true })).toBeVisible()
-    for (const row of SAN_MATEO_ROWS)
-      await expect(foodCalifornia_main(page).getByText(row, { exact: true })).toBeVisible()
-    await expect(status(page)).toHaveText('Showing the ways to apply for San Mateo County.')
-    await expect(foodCalifornia_zipBox(page)).toBeFocused()
-    await page.keyboard.press('Backspace')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toHaveCount(0)
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('9440')
-    await page.keyboard.press('1')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-  })
-
-  test('K4 Enter in the box shows the card and moves focus to its heading', async ({ page, a11y }) => {
-    a11y.notApplicable('K4 repeats the card that K3 checks')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await page.keyboard.press('Enter')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeFocused()
-  })
-
-  test('K5 fewer than five digits and a press shows the error and clears nothing else', async ({ page, a11y }) => {
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('944')
-    await page.getByRole('button', { name: 'Show the ways to apply', exact: true }).click()
-    const error = page.getByText('Enter the 5 digits of your ZIP code.', { exact: true })
-    await expect(error).toBeVisible()
-    await expect(foodCalifornia_zipBox(page)).toHaveAttribute('aria-invalid', 'true')
-    const described = (await foodCalifornia_zipBox(page).getAttribute('aria-describedby')) ?? ''
-    const errorId = (await error.getAttribute('id')) ?? ''
-    const hintId = (await page.getByText(ZIP_HINT, { exact: true }).getAttribute('id')) ?? ''
-    expect(errorId).not.toBe('')
-    expect(hintId).not.toBe('')
-    expect(described.split(' ').toSorted()).toEqual([errorId, hintId].toSorted())
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('944')
-    await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
-    await a11y.check('food/empty')
-    await chooseCounty(page, 'Alameda County')
-    await foodCalifornia_zipBox(page).pressSequentially('944')
-    await page.getByRole('button', { name: 'Show the ways to apply', exact: true }).click()
-    await expect(error).toBeVisible()
-    await expect(foodCalifornia_card(page, 'Alameda County')).toBeVisible()
-    await expect(foodCalifornia_countyList(page)).toContainText('Alameda County')
-  })
-
-  test('K6 a ZIP in more than one county asks which', async ({ page, a11y }) => {
-    await foodCalifornia_openCalifornia(page)
-    const group = page.getByRole('group', { name: 'Which county do you live in?' })
-    await foodCalifornia_zipBox(page).pressSequentially('96161')
-    await expect(group).toBeVisible()
-    await expect(group.getByText('ZIP code 96161 is in more than one county.', { exact: true })).toBeVisible()
-    await expect(group.getByRole('button')).toHaveText(['Nevada County', 'Placer County'])
-    await expect(group.getByRole('group', { name: 'Counties' })).toBeVisible()
-    await expect(status(page)).toHaveText('That ZIP code is in more than one county. Choose your county.')
-    await a11y.check('food/filled')
-    await group.getByRole('button', { name: 'Placer County', exact: true }).click()
-    await expect(foodCalifornia_card(page, 'Placer County')).toBeFocused()
-    await expect(foodCalifornia_main(page).getByText('ZIP 96161, you chose this county', { exact: true })).toBeVisible()
-    await typeZip(page, '93210')
-    await expect(group.getByRole('button')).toHaveText(['Fresno County', 'Monterey County', 'San Benito County'])
-    await typeZip(page, '93252')
-    await expect(group.getByRole('button')).toHaveText([
-      'Ventura County',
-      'Kern County',
-      'Santa Barbara County',
-      'San Luis Obispo County',
-    ])
-  })
-
-  test('K7 a ZIP the list does not hold says so and points to the county list', async ({ page, a11y }) => {
-    await foodCalifornia_openCalifornia(page)
-    for (const zip of ['90000', '10001', '94119', '89019']) {
-      await typeZip(page, zip)
-      await expect(
-        page.getByRole('heading', { level: 2, name: `ZIP code ${zip} is not in the California list.` }),
-      ).toBeVisible()
-      await expect(
-        page.getByText(
-          'This page covers California only. Choose your county from the list above to see the ways to apply. Living somewhere else? Use Choose a different place.',
-          { exact: true },
-        ),
-      ).toBeVisible()
-      await expect(status(page)).toHaveText('That ZIP code is not in the California list.')
-      await expect(foodCalifornia_countyList(page)).toBeVisible()
-      await expect(foodCalifornia_countyList(page)).toContainText('Choose a county')
-    }
-    await a11y.check('food/filled')
-    await chooseCounty(page, 'Alameda County')
-  })
-
-  test('K8 a changed ZIP changes the result, and a ZIP after a list choice shows its own card', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K8 repeats screens that K6 and K7 check')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await typeZip(page, '90000')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toHaveCount(0)
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'ZIP code 90000 is not in the California list.' }),
-    ).toBeVisible()
-    await expect(foodCalifornia_countyList(page)).toContainText('Choose a county')
-    await chooseCounty(page, 'Alameda County')
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('')
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await expect(foodCalifornia_card(page, 'Alameda County')).toHaveCount(0)
-    await expect(foodCalifornia_countyList(page)).toContainText('Choose a county')
-  })
-
-  test('K9 typing San Mateo, then Yuba, in the county combobox shows each card and keeps focus on it', async ({
-    page,
-    a11y,
-  }) => {
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('944')
-    await tabToId(page, 'county-list')
-    await typeCountyInList(page, 'San Mateo')
-    await a11y.check('food/filled')
-    await typeCountyInList(page, 'Yuba')
-    await a11y.check('food/filled')
-  })
-
-  test('K9 typing Yuba, then Alameda, in the county combobox shows each card and keeps focus on it', async ({
-    page,
-    a11y,
-  }) => {
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('944')
-    await tabToId(page, 'county-list')
-    await typeCountyInList(page, 'Yuba')
-    await typeCountyInList(page, 'Alameda')
-    await expect(foodCalifornia_card(page, 'Yuba County')).toHaveCount(0)
-    await a11y.check('food/filled')
-  })
-
-  test('K10 the Sacramento fax row holds both numbers and its caution', async ({ page, a11y }) => {
-    a11y.notApplicable('K10 repeats the card that K9 checks')
-    await foodCalifornia_openCard(page, 'Sacramento County')
-    const fax = foodCalifornia_main(page)
-      .locator('dl > div')
-      .filter({ has: page.getByText('Fax', { exact: true }) })
-    await expect(fax).toContainText('(916) 854-9225')
-    await expect(fax).toContainText('(916) 854-9307')
-    await expect(
-      fax.getByText("The county's two pages list different fax numbers. (916) 854-9225 is on both.", { exact: true }),
-    ).toBeVisible()
-  })
-
-  test('K11 Alpine has no mail row and Riverside has four rows with the office list', async ({ page, a11y }) => {
-    a11y.notApplicable('K11 repeats the card that K9 checks')
-    await foodCalifornia_openCard(page, 'Alpine County')
-    const labels = foodCalifornia_main(page).locator('dl > div > dt')
-    await expect(labels).toHaveText(['Phone', 'Fax', 'In person', 'Paper form', 'California CalFresh line'])
-    await expect(foodCalifornia_main(page).getByText('Mail', { exact: true })).toHaveCount(0)
-    await expect(page.getByText('Open BenefitsCal', { exact: false })).toBeVisible()
-
-    await chooseCounty(page, 'Riverside County')
-    await expect(labels).toHaveText(['Phone', 'Mail', 'Fax', 'In person', 'Paper form', 'California CalFresh line'])
-    await expect(
-      foodCalifornia_main(page).getByText('1-877-410-8827, to apply by phone', { exact: true }),
-    ).toBeVisible()
-    const offices = foodCalifornia_main(page).getByRole('link', { name: linkText('Riverside County: office list') })
-    await expect(offices).toHaveCount(3)
-    for (const index of [0, 1, 2]) await expect(offices.nth(index)).toHaveAttribute('href', RIVERSIDE_OFFICES)
-    for (const row of ['Mail', 'Fax', 'In person']) {
-      const item = foodCalifornia_main(page)
-        .locator('dl > div')
-        .filter({ has: page.getByText(row, { exact: true }) })
-      await expect(item.getByRole('link', { name: linkText('Riverside County: office list') })).toHaveCount(1)
-    }
-    await expect(
-      page.getByText("This county's own phone, mail, fax and office details are not in our checked list."),
-    ).toHaveCount(0)
-    await expect(foodCalifornia_main(page).getByText(foodCalifornia_S12, { exact: true })).toBeVisible()
-    await expect(
-      foodCalifornia_main(page).getByRole('link', { name: linkText('Riverside County: CalFresh page') }),
-    ).toHaveAttribute('href', 'https://rivcodpss.org/calfresh-food-assistance')
-    await expect(proofSummary(page)).toBeVisible()
-    await proofSummary(page).click()
-    await expect(foodCalifornia_main(page).getByText(S15, { exact: true })).toBeVisible()
-    await expect(foodCalifornia_main(page).getByText(S16, { exact: true })).toHaveCount(0)
-    await expectSourceIndex(page, [
-      'https://rivcodpss.org/calfresh-food-assistance',
-      RIVERSIDE_OFFICES,
-      'https://calfresh.dss.ca.gov/food/index.html',
       BENEFITSCAL,
-      'https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACWDL/2024/CL_05-14-24.pdf',
+    )
+    await expect(foodCalifornia_main(page).getByText('1-877-847-3663', { exact: true })).toBeVisible()
+    await expect(
+      foodCalifornia_main(page).getByRole('link', { name: `Open the state CalFresh page ${NEW_TAB}` }),
+    ).toHaveAttribute('href', STATE_CALFRESH)
+    await expect(
+      foodCalifornia_main(page).getByRole('link', { name: `Open the state office finder ${NEW_TAB}` }),
+    ).toHaveAttribute('href', OFFICE_FINDER)
+    await expect(foodCalifornia_main(page).getByRole('link', { name: `Open form CF 285 ${NEW_TAB}` })).toHaveAttribute(
+      'href',
       CF285,
-      COUNTY_LIST,
-      'https://calfresh.dss.ca.gov/food/officelocator/',
-      foodCalifornia_FOOD_FINDER,
-      'https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition',
-      CENSUS,
-    ])
-  })
-
-  test("K12 Lassen, withdrawn on the owner's word of 2026-12-09, shows the withdrawn notice and no read note, and Ventura shows its mail caution only", async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K12 repeats the card that K9 checks')
-    await foodCalifornia_openCard(page, 'Lassen County')
-    await expect(foodCalifornia_main(page).getByText(withdrawnNotice, { exact: true })).toBeVisible()
-    await expect(foodCalifornia_main(page).getByText(S16, { exact: true })).toHaveCount(0)
-    await chooseCounty(page, 'Ventura County')
-    await expect(foodCalifornia_main(page).getByText(S16, { exact: true })).toHaveCount(0)
-    const mail = foodCalifornia_main(page)
-      .locator('dl > div')
-      .filter({ has: page.getByText('Mail', { exact: true }) })
-    await expect(mail.getByText('Confirm the full address with the county.', { exact: true })).toBeVisible()
-  })
-
-  test('K13 the proof fold is closed on arrival and opens and closes by keyboard', async ({ page, a11y }) => {
-    a11y.notApplicable('K13 repeats the card that K9 checks')
-    await foodCalifornia_openCard(page, 'San Mateo County')
-    const fold = proofFold(page)
-    await expect(fold).toHaveJSProperty('open', false)
-    const body = fold.getByText(SAN_MATEO_PROOF, { exact: false })
-    await expect(body).toBeHidden()
-    await proofSummary(page).focus()
-    await page.keyboard.press('Enter')
-    await expect(fold).toHaveJSProperty('open', true)
-    await expect(body).toBeVisible()
-    await expect(fold).toContainText(SAN_MATEO_PROOF)
-    await page.keyboard.press('Space')
-    await expect(fold).toHaveJSProperty('open', false)
-    await expect(body).toBeHidden()
-  })
-
-  test('K14 every outside link on the San Mateo card is safe and has its line beneath', async ({ page, a11y }) => {
-    a11y.notApplicable('K14 repeats the card that K9 checks')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await checkLinks(page, [
-      ['Open BenefitsCal', BENEFITSCAL],
-      ['San Mateo County: office list', SAN_MATEO_OFFICES],
-      ['Open form CF 285', CF285],
-      ['San Mateo County: CalFresh page', SAN_MATEO_PAGE],
-      ['Open the food bank finder', foodCalifornia_FOOD_FINDER],
-    ])
-    for (const href of await foodCalifornia_main(page)
-      .locator('a')
-      .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))) {
-      expect(href).not.toContain('94401')
-    }
-    await seeHandoff(page, foodCalifornia_FOOD_FINDER, linkText('Open the food bank finder'), '94401')
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await expectSourceIndex(page, [
-      ...SAN_MATEO_SOURCES,
-      'https://calfresh.dss.ca.gov/food/index.html',
-      BENEFITSCAL,
-      'https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACWDL/2024/CL_05-14-24.pdf',
-      CF285,
-      COUNTY_LIST,
-      'https://calfresh.dss.ca.gov/food/officelocator/',
-      foodCalifornia_FOOD_FINDER,
-      'https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition',
-      CENSUS,
-    ])
-    await expect(foodCalifornia_main(page).locator('h2', { hasText: 'Official sources' }).locator('..')).toContainText(
-      CENSUS_LABEL,
     )
-  })
-
-  test("K15 with Dana's work held, each link has the print-or-copy line, and a link opens one bare request", async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K15 repeats the card that K9 checks')
-    await foodCalifornia_openStart(page)
-    await loadDana(page)
-    await backToStart(page)
-    await clickFoodTopic(page)
-    await openCaliforniaFromChooser(page)
-    await chooseCounty(page, 'Alameda County')
-    const benefits = foodCalifornia_main(page).getByRole('link', { name: linkText('Open BenefitsCal') })
-    await expect(benefits.locator('xpath=preceding-sibling::p[1]')).toHaveText(PRINT_OR_COPY)
-    await expect(benefits.locator('xpath=preceding-sibling::button[1]')).toHaveText('Print or copy my work first')
-    await seeHandoff(page, BENEFITSCAL, linkText('Open BenefitsCal'), null)
-    await seeHandoff(page, CF285, linkText('Open form CF 285'), null)
-  })
-
-  test('K16 the route card of San Mateo County previews and prints', async ({ page, browserName, a11y }) => {
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-    expect(page.url()).toBe(E2E_ORIGIN)
-    const parts = [
-      SAN_MATEO_TITLE,
-      'Checked steps for applying',
-      checkedLineOf('ca-san-mateo'),
-      'County of San Mateo Human Services Agency',
-      'Ways to apply',
-      'Online',
-      foodCalifornia_S3,
-      BENEFITSCAL,
-      'Phone',
-      SAN_MATEO_ROWS[0] ?? '',
-      'Mail',
-      SAN_MATEO_ROWS[1] ?? '',
-      'Fax',
-      SAN_MATEO_ROWS[2] ?? '',
-      'In person',
-      SAN_MATEO_ROWS[3] ?? '',
-      'Paper form',
-      foodCalifornia_S10,
-      CF285,
-      'California CalFresh line',
-      foodCalifornia_S5,
-      foodCalifornia_S6,
-      foodCalifornia_S12,
-      SAN_MATEO_PAGE,
-      'If the county asks for proof',
-      SAN_MATEO_PROOF,
-      'Food needed before benefits arrive',
-      FOOD_LINE,
-      foodCalifornia_FOOD_FINDER,
-      'Official sources',
-      'My notes',
-      'The way I chose:',
-      'What I did, and when:',
-      LIMITS,
-    ]
-    await expectSheetText(page, parts)
-    for (const address of SAN_MATEO_SOURCES) await expect(foodCalifornia_sheetOf(page)).toContainText(address)
-    expect((await foodCalifornia_sheetOf(page).textContent()) ?? '').not.toContain('94401')
-    const footer = page.locator('[data-sheet-footer]')
-    await expect(footer).toContainText(siteUrl)
-    await expect(footer).toContainText(`Print date: ${foodCalifornia_TODAY}`)
-    await expect(footer).toContainText('Versions: ca-san-mateo v1, california v2')
-    await expect(foodCalifornia_main(page).getByRole('button')).toHaveText([
-      'Print this sheet',
-      'Back to food assistance',
-      'Back to start',
-    ])
-    await expectOwnLines(page)
-    await page.emulateMedia({ media: 'print' })
-    await expectSheetText(page, parts)
-    await page.emulateMedia({ media: 'screen' })
-    await foodCalifornia_writePdf(page, browserName, 'route-card-san-mateo.pdf')
-    await a11y.check('sheet/filled')
-  })
-
-  test('K17 Back to food assistance shows the county card with no chip and an empty box', async ({ page, a11y }) => {
-    a11y.notApplicable('K17 repeats the preview that K16 checks')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-    await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await expect(foodCalifornia_main(page).getByText(/^ZIP \d/)).toHaveCount(0)
-    await expect(foodCalifornia_main(page).getByText('You chose this county', { exact: false })).toHaveCount(0)
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('')
-  })
-
-  test('K18 on day 31 a county and the state show their warnings in place of their ways', async ({ page, a11y }) => {
-    await foodCalifornia_openCalifornia(page, FIRST_STALE_BOTH)
-    await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Print the food checklist', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2, name: 'Food needed before benefits arrive' })).toHaveCount(0)
-    await tabToId(page, 'county-list')
-    await page.keyboard.type('Alameda')
-    await page.keyboard.press('Enter')
-    await expect(foodCalifornia_card(page, 'Alameda County')).toBeVisible()
-    await expect(foodCalifornia_countyList(page)).toBeFocused()
-    await expectBothWarnings(page)
-    await expect(foodCalifornia_main(page).getByText(checkedLineOf('ca-alameda'), { exact: true })).toBeVisible()
-    await expect(foodCalifornia_main(page).getByRole('button', { name: 'Show the options', exact: true })).toHaveCount(
-      0,
-    )
-    await expect(foodCalifornia_main(page).locator('li > p:first-child')).toHaveCount(0)
-    await expect(foodCalifornia_main(page).getByText('Alameda County Social Services Agency')).toHaveCount(0)
-    await expect(foodCalifornia_main(page).getByText(FOOD_LINE)).toHaveCount(0)
-    await expectSourceIndex(page, [
-      'https://socialservices.alamedacountyca.gov/our-services/Health-and-Food/CalFresh/index',
-      'https://socialservices.alamedacountyca.gov/our-services/Health-and-Food/CalFresh/tabs/CalFresh-HowToApply',
-      'https://socialservices.alamedacountyca.gov/contact-us/online-self-services-virtual-kiosk',
-      'https://socialservices.alamedacountyca.gov/contact-us/Our-Offices',
-      'https://calfresh.dss.ca.gov/food/index.html',
-      BENEFITSCAL,
-      'https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACWDL/2024/CL_05-14-24.pdf',
-      CF285,
-      COUNTY_LIST,
-      'https://calfresh.dss.ca.gov/food/officelocator/',
-      foodCalifornia_FOOD_FINDER,
-      'https://cdss.ca.gov/inforesources/cdss-programs/calfresh-outreach/getcalfresh-transition',
-      CENSUS,
-    ])
     await expect(
-      foodCalifornia_main(page).getByRole('button', { name: 'Print this route card', exact: true }),
-    ).toBeVisible()
-    await expect(
-      foodCalifornia_main(page).getByRole('button', { name: 'Print the food checklist', exact: true }),
-    ).toHaveCount(0)
-    await a11y.check('food/stale')
-    await openSheet(page, 'Print this route card', 'Food assistance route: Alameda County, California · CalFresh')
-    await expectSheetText(page, [
-      'Food assistance route: Alameda County, California · CalFresh',
-      staleSteps('ca-alameda'),
-      'Official sources',
-      'My notes',
-    ])
-    const text = (await foodCalifornia_sheetOf(page).textContent()) ?? ''
-    for (const absent of ['Ways to apply', 'Phone', 'Fax', 'If the county asks for proof'])
-      expect(text).not.toContain(absent)
-    await a11y.check('sheet/stale')
-  })
-
-  test('K19 day 30 shows the steps, and the clock is read again each time the screen opens', async ({ page, a11y }) => {
-    a11y.notApplicable('K19 repeats screens that K9 and K18 check')
-    await foodCalifornia_openCard(page, 'Alameda County', LAST_CURRENT_BOTH)
-    await expect(foodCalifornia_main(page).getByText(/more than 30 days ago/)).toHaveCount(0)
-    await expect(foodCalifornia_main(page).getByRole('link', { name: linkText('Open BenefitsCal') })).toBeVisible()
-    await page.clock.setFixedTime(new Date(`${FIRST_STALE_BOTH}T12:00:00`))
-    await foodCalifornia_main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
-    await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
-    await openCaliforniaFromChooser(page)
-    await chooseCounty(page, 'Alameda County')
-    await expectBothWarnings(page)
-    await expect(foodCalifornia_main(page).getByRole('link', { name: linkText('Open BenefitsCal') })).toHaveCount(0)
-  })
-
-  test('K20 a typed ZIP is in no address, state, title, cookie, storage or request', async ({ page, a11y }) => {
-    a11y.notApplicable('K20 repeats the card that K3 checks')
-    const requests: string[] = []
-    await foodCalifornia_openCalifornia(page)
-    page.on('request', (request) => requests.push(request.url()))
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    const read = await page.evaluate(async () => ({
-      href: location.href,
-      state: JSON.stringify(history.state),
-      title: document.title,
-      cookie: document.cookie,
-      local: JSON.stringify(Object.entries(localStorage)),
-      session: JSON.stringify(Object.entries(sessionStorage)),
-      databases: JSON.stringify(await indexedDB.databases()),
-    }))
-    expect(read.href).toBe(E2E_ORIGIN)
-    for (const [name, value] of Object.entries(read)) expect(value, name).not.toContain('94401')
-    expect(read.local).toBe('[]')
-    expect(read.session).toBe('[]')
-    expect(read.databases).toBe('[]')
-    for (const url of requests) expect(url).not.toContain('94401')
-    expect(requests).toEqual([])
-  })
-
-  test('K21 a ZIP is on no sheet, is gone after a reload, and arms no leave-page prompt', async ({ page, a11y }) => {
-    a11y.notApplicable('K21 repeats the preview that K16 checks')
-    const dialogs: string[] = []
-    page.on('dialog', (dialog) => {
-      dialogs.push(dialog.type())
-      void dialog.dismiss()
-    })
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-    expect((await foodCalifornia_main(page).textContent()) ?? '').not.toContain('94401')
-    await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await page.reload()
-    await expect(foodCalifornia_heading(page, START_HEADING)).toBeVisible()
-    expect(dialogs).toEqual([])
-    await clickFoodTopic(page)
-    await openCaliforniaFromChooser(page)
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('')
-    expect(dialogs).toEqual([])
-  })
-
-  for (const viewport of [
-    { width: 320, height: 640 },
-    { width: 1280, height: 800 },
-  ]) {
-    test(`K22 the empty screen and the Butte card fit at ${viewport.width} by ${viewport.height}, at 200 percent too`, async ({
-      page,
-      a11y,
-    }) => {
-      a11y.notApplicable('K22 repeats screens that K2 and K9 check at these sizes')
-      await page.setViewportSize(viewport)
-      await foodCalifornia_openCalifornia(page)
-      await expectFits(page)
-      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-      await expectFits(page)
-      await page.evaluate(() => (document.documentElement.style.fontSize = ''))
-      await chooseCounty(page, 'Butte County')
-      await expectFits(page)
-      await proofSummary(page).click()
-      await expectFits(page)
-      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-      await expectFits(page)
-    })
-  }
-
-  test('K23 the whole path by keyboard, with every control reached in reading order', async ({ page, a11y }) => {
-    a11y.notApplicable('K23 repeats screens that K2, K9 and K16 check')
-    await foodCalifornia_openCalifornia(page)
-    await tabToId(page, 'zip-code')
-    await page.keyboard.type('94401')
-    await page.keyboard.press('Enter')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeFocused()
-    const seen: string[] = []
-    for (let step = 0; step < 40; step += 1) {
-      await foodCalifornia_pressTab(page)
-      const where = await page.evaluate(() => {
-        const element = document.activeElement
-        const box = element?.getBoundingClientRect()
-        return { text: (element?.textContent ?? '').trim(), y: (box?.top ?? 0) + window.scrollY }
-      })
-      seen.push(where.text)
-      const outline = await page.evaluate(() => {
-        const style = document.activeElement === null ? null : getComputedStyle(document.activeElement)
-        return style === null ? '' : `${style.outlineStyle} ${style.outlineWidth}`
-      })
-      expect(outline).not.toBe('none 0px')
-      if (where.text === 'Print this route card') break
-    }
-    expect(seen.at(-1)).toBe('Print this route card')
-    expect(seen.indexOf(linkText('Open BenefitsCal'))).toBeLessThan(seen.indexOf('Show the options'))
-    expect(seen.indexOf('Show the options')).toBeLessThan(seen.indexOf('Print this route card'))
-    await foodCalifornia_pressTab(page)
-    expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
-      'Not your county? Choose another',
-    )
-    await foodCalifornia_pressTab(page)
-    expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
-      'Print the blank assistance worksheet',
-    )
-    await foodCalifornia_pressTab(page)
-    expect(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toBe(
-      linkText('Open the food bank finder'),
-    )
-    await foodCalifornia_tabTo(page, 'Print the food checklist')
-    await expect(page.getByRole('button', { name: 'Print this route card', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Print this route card', exact: true }).focus()
-    await page.keyboard.press('Enter')
-    await expect(foodCalifornia_heading(page, SAN_MATEO_TITLE)).toBeFocused()
-    await foodCalifornia_tabTo(page, 'Back to food assistance')
-    await page.keyboard.press('Enter')
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-  })
-
-  test('K24 Not your county moves focus to the list and leaves the card', async ({ page, a11y }) => {
-    a11y.notApplicable('K24 repeats the card that K9 checks')
-    await foodCalifornia_openCard(page, 'Alameda County')
-    await foodCalifornia_main(page)
-      .getByRole('button', { name: 'Not your county? Choose another', exact: true })
-      .click()
-    await expect(foodCalifornia_countyList(page)).toBeFocused()
-    await expect(foodCalifornia_card(page, 'Alameda County')).toBeVisible()
-  })
-
-  test('K25 the names and roles of the box, the list, the status line, the notice, the fold and the buttons', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K25 repeats the screens that K2 and K6 check')
-    await foodCalifornia_openCalifornia(page)
-    const box = page.getByRole('textbox', { name: 'ZIP code', exact: true })
-    await expect(box).toHaveAccessibleDescription(ZIP_HINT)
-    await expect(page.getByRole('combobox', { name: 'Choose my county instead', exact: true })).toBeVisible()
-    await expect(page.getByRole('status')).toHaveCount(1)
-    await expect(page.getByRole('button', { name: 'Show the ways to apply', exact: true })).toBeVisible()
-    await expect(box).not.toHaveAttribute('name', /./)
-    await expect(box).toHaveAttribute('inputmode', 'numeric')
-    await expect(box).toHaveAttribute('pattern', '[0-9]{5}')
-    await expect(box).toHaveAttribute('autocomplete', 'off')
-    await expect(box).toHaveAttribute('autocapitalize', 'off')
-    await expect(box).toHaveAttribute('autocorrect', 'off')
-    await expect(box).toHaveAttribute('spellcheck', 'false')
-    await expect(box).not.toHaveAttribute('maxlength', /./)
-    await expect(page.locator('main form')).not.toHaveAttribute('action', /./)
-    await expect(page.locator('main form')).not.toHaveAttribute('method', /./)
-    await box.pressSequentially('96161')
-    await expect(page.getByRole('group', { name: 'Which county do you live in?' })).toBeVisible()
-    await typeZip(page, '94401')
-    const heading2 = foodCalifornia_card(page, 'San Mateo County')
-    await expect(heading2).toHaveAttribute('tabindex', '-1')
-    await expect(proofSummary(page)).toBeVisible()
-    await expect(proofFold(page)).toHaveJSProperty('open', false)
-  })
-
-  test('K27 the county combobox holds 58 counties by name after the placeholder', async ({ page, a11y }) => {
-    a11y.notApplicable('K27 repeats the screen that K2 checks')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_countyList(page).click()
-    const options = page.locator('#county-list-listbox [role="option"]')
-    await expect(options).toHaveCount(59)
-    const texts = await options.allTextContents()
-    expect(texts[0]).toBe('Choose a county')
-    expect(texts.slice(1)).toHaveLength(58)
-    expect(texts[1]).toBe('Alameda County')
-    expect(texts[2]).toBe('Alpine County')
-    expect(texts[58]).toBe('Yuba County')
-    expect(texts.slice(1).every((text) => text.endsWith(' County'))).toBe(true)
-    expect(new Set(texts).size).toBe(59)
-  })
-
-  test('K28 the About dialog has the section ZIP codes', async ({ page, a11y }) => {
-    await foodCalifornia_openStart(page)
-    await openAbout(page)
-    await expect(page.getByRole('heading', { level: 3, name: 'ZIP codes', exact: true })).toBeVisible()
-    await expect(
-      page.getByText(
-        'The ZIP list comes from US Census areas. It leaves out ZIP codes that are only P.O. boxes, and a ZIP can cross a county line. If yours is missing or looks wrong, choose your county from the list.',
-        { exact: true },
-      ),
-    ).toBeVisible()
-    await expect(
-      page.getByText(
-        "The list is built from the US Census Bureau's 2020 ZCTA to County Relationship File. A ZIP code is not an address. The one you type stays on this device.",
-        { exact: true },
-      ),
-    ).toBeVisible()
-    await a11y.check('about/empty')
-  })
-
-  test('K29 Somewhere else is as before, with its chooser line and nothing of California', async ({ page, a11y }) => {
-    await foodCalifornia_openElsewhere(page)
-    await expect(foodCalifornia_main(page).locator('button')).toHaveText([
-      'Choose a different place',
-      'Print the blank assistance worksheet',
-      'Print this route card',
-      'Print the food checklist',
-      'Record what happened',
-    ])
-    await expect(
-      foodCalifornia_main(page).getByRole('link', { name: linkText('Open the official state agency directory') }),
-    ).toHaveAttribute('href', foodCalifornia_DIRECTORY)
-    const text = (await foodCalifornia_main(page).textContent()) ?? ''
-    for (const absent of ['CalFresh', 'BenefitsCal', 'San Mateo', 'Indiana']) expect(text).not.toContain(absent)
-    await expect(foodCalifornia_zipBox(page)).toHaveCount(0)
+      foodCalifornia_main(page).getByRole('link', { name: `Open the food bank finder ${NEW_TAB}` }),
+    ).toHaveAttribute('href', foodCalifornia_FOOD_FINDER)
+    const sources = foodCalifornia_main(page).locator('h2', { hasText: 'Official sources' }).locator('..')
+    await expect(sources).toContainText(GETCALFRESH)
+    await expect(sources).toContainText(BENEFITSCAL)
+    await expect(sources).toContainText(foodCalifornia_NOT_WORKING)
     await a11y.check('food/outside-link')
   })
 
-  test('K30 Print calls print once, and Back returns to the California screen with an empty box', async ({
+  test('K3 every outside link on California opens safely in a new tab with no query or hash', async ({
     page,
     a11y,
   }) => {
-    a11y.notApplicable('K30 repeats the preview that K16 checks')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-    await expect(page.getByRole('status')).toHaveText('')
-    await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
-    expect(await page.evaluate(() => Number(Reflect.get(window, 'printCalls')))).toBe(1)
-    await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('')
+    a11y.notApplicable('K3 checks link attributes on the screen K2 audits')
+    await openCalifornia(page)
+    const links = await foodCalifornia_main(page).locator('a[href^="http"]').all()
+    expect(links).toHaveLength(7)
+    for (const link of links) {
+      await expect(link).toHaveAttribute('target', '_blank')
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer')
+      const href = (await link.getAttribute('href')) ?? ''
+      expect(new URL(href).search).toBe('')
+      expect(new URL(href).hash).toBe('')
+    }
   })
 
-  test('K31 the Somewhere else card and the San Bernardino card print', async ({ page, browserName, a11y }) => {
-    await foodCalifornia_openElsewhere(page)
-    await openSheet(page, 'Print this route card', 'Food assistance route: Somewhere else')
-    await expectSheetText(page, [
-      'Official starting point only',
-      "Find my state's agency",
-      foodCalifornia_DIRECTORY,
-      'Food needed before benefits arrive',
-      EMERGENCY,
-      'My notes',
-    ])
-    expect((await foodCalifornia_sheetOf(page).textContent()) ?? '').not.toContain('Before a trip')
-    await foodCalifornia_writePdf(page, browserName, 'route-card-somewhere-else.pdf')
-
-    await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-    await foodCalifornia_main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
-    await openCaliforniaFromChooser(page)
-    await chooseCounty(page, 'San Bernardino County')
-    await openSheet(
-      page,
-      'Print this route card',
-      'Food assistance route: San Bernardino County, California · CalFresh',
-    )
-    await expectSheetText(page, [
-      'Food assistance route: San Bernardino County, California · CalFresh',
-      'Phone',
-      '1-877-410-8829, to apply by telephone',
-      'In person',
-      'San Bernardino County: office list',
-      'https://wp.sbcounty.gov/tad/find-an-office/',
-      'If the county asks for proof',
-      S15,
-    ])
-    const text = (await foodCalifornia_sheetOf(page).textContent()) ?? ''
-    expect(text).not.toContain('Mail')
-    expect(text).not.toContain('Fax')
-    await foodCalifornia_writePdf(page, browserName, 'route-card-san-bernardino.pdf')
+  test('K4 California route card and food checklist preview and print with california v3 in the footer', async ({
+    page,
+    a11y,
+  }) => {
+    await openCalifornia(page)
+    await openSheet(page, 'Print this route card', CALIFORNIA_TITLE)
+    const sheet = foodCalifornia_sheetOf(page)
+    await expect(sheet).toContainText(checkedLineOf('california'))
+    await expect(sheet).toContainText('BenefitsCal')
+    await expect(sheet).toContainText('1-877-847-3663')
+    await expect(sheet).toContainText(CF285)
+    await expect(sheet).toContainText(GETCALFRESH)
+    const footer = page.locator('[data-sheet-footer]')
+    await expect(footer).toContainText(siteUrl)
+    await expect(footer).toContainText('Versions: california v3')
     await a11y.check('sheet/filled')
+    await page.getByRole('button', { name: 'Print this sheet', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText(AFTER_PRINT)
+    expect(await page.evaluate(() => Number(Reflect.get(window, 'printCalls')))).toBe(1)
+
+    await page.goBack()
+    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
+    await openSheet(page, 'Print the food checklist', CHECKLIST_TITLE)
+    await expect(foodCalifornia_sheetOf(page)).toContainText(foodCalifornia_FOOD_FINDER)
+    await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v3')
   })
 
-  test('K32 the food checklist for California with and without a county, and for Somewhere else', async ({
+  test('K5 day 90 is current and day 91 shows the stale warning in place of the ways to apply', async ({
     page,
-    browserName,
     a11y,
   }) => {
-    a11y.notApplicable('K32 repeats the preview that K16 checks')
-    async function check(place: string, date: string, address: string, file: string): Promise<void> {
-      await openSheet(page, 'Print the food checklist', 'Before I go for food: checklist')
-      await expectSheetText(page, [
-        'Before I go for food: checklist',
-        place,
-        date,
-        address,
-        'Check each of these before you travel. Write what you find.',
-        ...CHECK_ROWS,
-        'What I found',
-        CHECK_LIMITS,
-      ])
-      await expect(foodCalifornia_sheetOf(page).locator('li')).toHaveCount(4)
-      expect((await foodCalifornia_sheetOf(page).textContent()) ?? '').not.toContain('Second Harvest')
-      await foodCalifornia_writePdf(page, browserName, file)
-    }
-    await foodCalifornia_openCard(page, 'Alameda County')
-    await check('California', checkedLineOf('california'), foodCalifornia_FOOD_FINDER, 'food-checklist-california.pdf')
-    await foodCalifornia_openCalifornia(page)
-    await check(
-      'California',
-      checkedLineOf('california'),
-      foodCalifornia_FOOD_FINDER,
-      'food-checklist-california-no-county.pdf',
+    await openCalifornia(page, lastCurrentDay('california'))
+    await expect(foodCalifornia_main(page).getByText(/more than 90 days ago/)).toHaveCount(0)
+    await expect(foodCalifornia_main(page).getByRole('link', { name: /^Open BenefitsCal/ })).toBeVisible()
+
+    await openCalifornia(page, firstStaleDay('california'))
+    await expect(foodCalifornia_main(page).getByText(staleSteps('california'), { exact: true })).toBeVisible()
+    await expect(foodCalifornia_main(page).getByRole('link', { name: /^Open BenefitsCal/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Print the food checklist', exact: true })).toHaveCount(0)
+    await expect(foodCalifornia_main(page).locator('h2', { hasText: 'Official sources' }).locator('..')).toContainText(
+      BENEFITSCAL,
     )
-    await foodCalifornia_openElsewhere(page)
-    await check('Somewhere else', checkedLineOf('somewhere-else'), EMERGENCY, 'food-checklist-somewhere-else.pdf')
+    await a11y.check('food/stale')
+
+    await openSheet(page, 'Print this route card', CALIFORNIA_TITLE)
+    await expect(foodCalifornia_sheetOf(page)).toContainText(staleSteps('california'))
+    await a11y.check('sheet/stale')
   })
 
-  test('K33 Back after choosing another place shows the place the holder has', async ({ page, a11y }) => {
-    a11y.notApplicable('K33 repeats screens that K1 and K29 check')
-    await foodCalifornia_openCalifornia(page)
-    await foodCalifornia_main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
-    await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
-    await openElsewhereFromChooser(page)
-    await expect(foodCalifornia_main(page).getByText('Somewhere else', { exact: true })).toBeVisible()
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_main(page).getByText('Somewhere else', { exact: true })).toBeVisible()
-    await expect(foodCalifornia_zipBox(page)).toHaveCount(0)
-  })
-
-  test('K34 a checklist button pressed after the state went stale lands on Start', async ({ page, a11y }) => {
-    a11y.notApplicable('K34 repeats screens that K2 and K18 check')
-    await foodCalifornia_openCalifornia(page, lastCurrentDay('california'))
-    await page.clock.setFixedTime(new Date(`${firstStaleDay('california')}T12:00:00`))
-    await foodCalifornia_main(page).getByRole('button', { name: 'Print the food checklist', exact: true }).click()
-    await expect(foodCalifornia_heading(page, START_HEADING)).toBeFocused()
-    await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
-  })
-
-  test('K35 Back to a copy entry whose sheet has nothing to copy lands on Start', async ({ page, a11y }) => {
-    a11y.notApplicable('K35 repeats screens that K16 checks')
+  test('K6 when a plan is held outside links warn before opening and Clear my work removes the warning', async ({
+    page,
+    a11y,
+  }) => {
+    a11y.notApplicable('K6 repeats the outside-link screen checked by K2 and week-sheet K9')
     await foodCalifornia_openStart(page)
-    await page.getByRole('button', { name: 'Blank worksheet', exact: true }).click()
-    await expect(foodCalifornia_heading(page, 'Blank week sheet')).toBeFocused()
-    await page.getByRole('button', { name: 'Copy by hand instead' }).click()
-    await expect(foodCalifornia_heading(page, 'Copy by hand')).toBeFocused()
-    await page.getByRole('button', { name: 'Back to the sheet' }).click()
-    await page.getByRole('button', { name: 'Back to start' }).click()
-    await expect(foodCalifornia_heading(page, START_HEADING)).toBeFocused()
-    await clickFoodTopic(page)
-    await openCaliforniaFromChooser(page)
-    await chooseCounty(page, 'Alameda County')
-    await openSheet(page, 'Print this route card', 'Food assistance route: Alameda County, California · CalFresh')
-    for (let step = 0; step < 5; step += 1) await page.goBack()
-    await expect(foodCalifornia_heading(page, START_HEADING)).toBeFocused()
-    await expect(page.getByRole('heading', { level: 1, name: /something went wrong/i })).toHaveCount(0)
-  })
-
-  test('K36 neighbouring foot actions do not touch', async ({ page, a11y }) => {
-    a11y.notApplicable('K36 repeats Start, which S1 checks')
-    await foodCalifornia_openStart(page)
-    const boxes = await page.locator('footer button').evaluateAll((elements) =>
-      elements.map((element) => {
-        const { left, right, top, bottom } = element.getBoundingClientRect()
-        return { left, right, top, bottom }
-      }),
-    )
-    expect(boxes.length).toBeGreaterThanOrEqual(2)
-    for (const [index, box] of boxes.entries()) {
-      const next = boxes[index + 1]
-      if (next === undefined) continue
-      const apart = next.left - box.right >= 8 || box.left - next.right >= 8
-      const otherLine = next.top >= box.bottom || box.top >= next.bottom
-      expect(apart || otherLine).toBe(true)
-    }
-  })
-
-  test('K37 a food checklist preview leads back to the California screen with no card', async ({ page, a11y }) => {
-    a11y.notApplicable('K37 repeats the preview that K16 checks')
-    await foodCalifornia_openCard(page, 'Alameda County')
-    await openSheet(page, 'Print the food checklist', 'Before I go for food: checklist')
-    await expect(foodCalifornia_main(page).getByRole('button')).toHaveText([
-      'Print this sheet',
-      'Back to food assistance',
-      'Back to start',
-    ])
-    await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
+    await press(page, 'Try an example')
+    await press(page, "Load Dana's example")
+    await expectPicture(page)
+    await backToStart(page)
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
     await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('')
-    await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
+    const links = await foodCalifornia_main(page).locator('a[href^="http"]').count()
+    await expect(page.getByText(PRINT_OR_COPY, { exact: true })).toHaveCount(links)
+    await page.locator('footer').getByRole('button', { name: 'Clear my work' }).click()
+    await press(page, 'Clear my work now')
+    await press(page, 'Back to start')
+    await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
+    await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
+    await expect(page.getByText(PRINT_OR_COPY, { exact: true })).toHaveCount(0)
   })
 
-  test('K38 the way back opens the county the sheet was built for, not a place opened after it', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K38 repeats the preview that K16 checks')
-    await foodCalifornia_openCalifornia(page)
-    await chooseCounty(page, 'San Mateo County')
-    await openSheet(page, 'Print this route card', SAN_MATEO_TITLE)
-    await page.getByRole('button', { name: 'Back to start', exact: true }).click()
-    await expect(foodCalifornia_heading(page, START_HEADING)).toBeFocused()
-    await clickFoodTopic(page)
-    await openElsewhereFromChooser(page)
-    await expect(foodCalifornia_main(page).getByText('Somewhere else', { exact: true })).toBeVisible()
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, START_HEADING)).toBeFocused()
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, SAN_MATEO_TITLE)).toBeFocused()
-    await page.getByRole('button', { name: 'Back to food assistance', exact: true }).click()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await expect(foodCalifornia_main(page).getByText('Somewhere else', { exact: true })).toHaveCount(0)
-  })
-
-  test('K39 the longest cards print on at most 5 pages and the shortest on at most 3, split no section but the ways to apply and fit at 320 pixels', async ({
-    page,
-    browserName,
-    a11y,
-  }) => {
-    a11y.notApplicable('K39 repeats the preview that K16 checks')
-    for (const county of [...LONGEST, 'San Bernardino County']) {
-      const pages = await pagesOfCard(page, browserName, county)
-      if (browserName === 'chromium') {
-        expect(pages, county).toBeLessThanOrEqual(county === 'San Bernardino County' ? 3 : 5)
-      }
-      await page.emulateMedia({ media: 'print' })
-      const splits = await page
-        .locator('[data-sheet-section]')
-        .evaluateAll((sections) =>
-          sections
-            .filter((section) => getComputedStyle(section).breakInside !== 'avoid')
-            .map((section) => section.getAttribute('aria-labelledby')),
-        )
-      expect(
-        splits.filter((id) => id !== 'sheet-ways'),
-        county,
-      ).toEqual([])
-      await page.emulateMedia({ media: null })
-      await page.setViewportSize({ width: 320, height: 640 })
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      ).toBeLessThanOrEqual(0)
-      await page.setViewportSize({ width: 360, height: 740 })
-    }
-  })
-
-  test('K40 pasted and typed ZIPs are read the same way', async ({ page, a11y }) => {
-    a11y.notApplicable('K40 repeats the card that K3 checks')
-    await foodCalifornia_openCalifornia(page)
-    const box = foodCalifornia_zipBox(page)
-    for (const [pasted, shown, county] of [
-      [' 94401', '94401', 'San Mateo County'],
-      ['94401-1234', '94401', 'San Mateo County'],
-      ['9440', '9440', null],
-      ['abc94401xyz', '94401', 'San Mateo County'],
-    ] as const) {
-      await box.fill('')
-      await clearCounty(page)
-      await box.fill(pasted)
-      await expect(box).toHaveValue(shown)
-      if (county === null) await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
-      else await expect(foodCalifornia_card(page, county)).toBeVisible()
-      await expect(page.getByText('Enter the 5 digits of your ZIP code.')).toHaveCount(0)
-    }
-  })
-
-  test('K41 setting the list back drops a card from the list and keeps one from a ZIP', async ({ page, a11y }) => {
-    a11y.notApplicable('K41 repeats the card that K9 checks')
-    await foodCalifornia_openCalifornia(page)
-    await chooseCounty(page, 'Alameda County')
-    await clearCounty(page)
-    await expect(foodCalifornia_card(page, 'Alameda County')).toHaveCount(0)
-    await foodCalifornia_zipBox(page).pressSequentially('94401')
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-    await clearCounty(page)
-    await expect(foodCalifornia_card(page, 'San Mateo County')).toBeVisible()
-  })
-
-  test('K42 a screen left and opened again by browser Back shows no card, even after Back to food assistance', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K42 repeats the screens that K16 and K17 check')
-    await returnToSanMateo(page)
-    await chooseCounty(page, 'Alameda County')
-    await openSheet(page, 'Print this route card', 'Food assistance route: Alameda County, California · CalFresh')
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(foodCalifornia_zipBox(page)).toHaveValue('')
-    await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
-  })
-
-  test('K43 Choose a different place and browser Back shows no card, even after Back to food assistance', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('K43 repeats the screens that K16 and K17 check')
-    await returnToSanMateo(page)
-    await foodCalifornia_main(page).getByRole('button', { name: 'Choose a different place', exact: true }).click()
-    await expect(foodCalifornia_heading(page, foodCalifornia_ROUTES_HEADING)).toBeFocused()
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
-  })
-
-  test('K44 the checklist button leaves no card behind either', async ({ page, a11y }) => {
-    a11y.notApplicable('K44 repeats the screens that K16 and K37 check')
-    await returnToSanMateo(page)
-    await openSheet(page, 'Print the food checklist', 'Before I go for food: checklist')
-    await page.goBack()
-    await expect(foodCalifornia_heading(page, foodCalifornia_FOOD_HEADING)).toBeFocused()
-    await expect(page.getByRole('heading', { level: 2, name: /^CalFresh,/ })).toHaveCount(0)
+  test('K7 California wording passes the banned-phrase guard and About opens cleanly', async ({ page, a11y }) => {
+    await openCalifornia(page)
+    const text = (await foodCalifornia_main(page).textContent()) ?? ''
+    expect(findBannedPhrases(text)).toEqual([])
+    await openAbout(page)
+    await a11y.check('about/empty')
   })
 })
 
@@ -1469,7 +290,7 @@ const foodEntryOnly_NOT_WORKING =
 
 const CHECKED_LINE = `Official sources checked ${longDate(checkedDate('somewhere-else'))}.`
 
-const foodEntryOnly_STALE_WARNING = `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 30 days ago. The official pages may have changed.`
+const foodEntryOnly_STALE_WARNING = `These links were last checked on ${longDate(checkedDate('somewhere-else'))}. That is more than 90 days ago. The official pages may have changed.`
 
 const NOTICE_LINES = [
   'The task buttons have not started in this browser.',
@@ -1515,7 +336,7 @@ async function foodEntryOnly_openChooser(page: Page, day = '2026-12-02'): Promis
 }
 
 async function foodEntryOnly_openPlacesFold(page: Page): Promise<void> {
-  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+  const summary = page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' })
   if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
 }
 
@@ -1732,7 +553,7 @@ test.describe('food-entry-only', () => {
   test('F10 on day 30 the food screen shows no warning', async ({ page, a11y }) => {
     a11y.notApplicable('F10 repeats the screen that F3 checks')
     await foodEntryOnly_openFood(page, lastCurrentDay('somewhere-else'))
-    await expect(page.getByText(/more than 30 days ago/)).toHaveCount(0)
+    await expect(page.getByText(/more than 90 days ago/)).toHaveCount(0)
   })
 
   test.describe('with scripts turned off', () => {
@@ -1805,14 +626,12 @@ const OFFER_BUTTON = 'Print the blank assistance worksheet'
 
 const COPY_BY_HAND_LINE = 'If you cannot print it, copy it by hand from this screen.'
 
-const assistanceWorksheet_STALE_WARNING = `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 30 days ago. Check the official sources below for anything that has changed.`
+const assistanceWorksheet_STALE_WARNING = `This worksheet was last checked on ${longDate(checkedDate('assistance-worksheet'))}. That is more than 90 days ago. Check the official sources below for anything that has changed.`
 
 const DIRECTORY_URL = 'https://www.usa.gov/state-social-services'
 
 const STALE_BOTH_DAY =
-  [firstStaleDay('california'), firstStaleDay('ca-san-mateo'), firstStaleDay('assistance-worksheet')]
-    .toSorted()
-    .at(-1) ?? '2027-01-11'
+  [firstStaleDay('california'), firstStaleDay('assistance-worksheet')].toSorted().at(-1) ?? '2027-03-20'
 
 const assistanceWorksheet_heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
@@ -1874,7 +693,7 @@ async function openRoutes(page: Page, day = '2026-12-02', failPrint = false): Pr
 }
 
 async function openElsewhereFromRoutes(page: Page): Promise<void> {
-  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+  const summary = page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' })
   if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
   await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
   await expect(assistanceWorksheet_heading(page, assistanceWorksheet_FOOD_HEADING)).toBeFocused()
@@ -1939,7 +758,7 @@ test.describe('assistance-worksheet', () => {
     expect(fromElsewhere).toBe(fromChooser)
   })
 
-  test('A3 Food benefits tab, California (empty and San Mateo County) and Somewhere else all offer the worksheet in order', async ({
+  test('A3 Food benefits tab, California and Somewhere else all offer the worksheet in order', async ({
     page,
     a11y,
   }) => {
@@ -1948,22 +767,12 @@ test.describe('assistance-worksheet', () => {
     await expectOfferPresent(page)
     await a11y.check('routes/filled')
 
-    await page.getByRole('button', { name: 'California county lookup', exact: true }).click()
+    await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
     await expect(assistanceWorksheet_heading(page, assistanceWorksheet_FOOD_HEADING)).toBeFocused()
-    await expectOfferPresent(page)
-    await expect(page.getByLabel('ZIP code', { exact: true })).toBeVisible()
-    await expect(selectControl(page, 'Choose my county instead')).toBeVisible()
-    await expect(assistanceWorksheet_main(page).locator('h2')).toHaveText([
-      OFFER_HEADING,
-      'Food needed before benefits arrive',
-      'Official sources',
-    ])
-
-    await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
     await expectOfferPresent(page)
     await expect(assistanceWorksheet_main(page).locator('h2')).toHaveText([
-      'CalFresh, San Mateo County',
+      'California · CalFresh',
       OFFER_HEADING,
       'Food needed before benefits arrive',
       'Official sources',
@@ -2227,21 +1036,20 @@ test.describe('assistance-worksheet', () => {
     )
   })
 
-  test('A10 worksheet from Inyo County matches Somewhere else and carries no place detail', async ({ page, a11y }) => {
+  test('A10 worksheet from California matches Somewhere else and carries no place detail', async ({ page, a11y }) => {
     a11y.notApplicable('A10 repeats the preview that A1 checks')
     await openWorksheetFromElsewhere(page)
     const fromElsewhere = (await assistanceWorksheet_sheetOf(page).textContent()) ?? ''
 
     await openRoutes(page)
-    await page.getByRole('button', { name: 'California county steps', exact: true }).click()
-    await pickOption(selectControl(page, 'Choose my county instead'), 'Inyo County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Inyo County', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
     await page.getByRole('button', { name: OFFER_BUTTON, exact: true }).click()
     await expect(assistanceWorksheet_heading(page, WORKSHEET_TITLE)).toBeFocused()
-    const fromInyo = (await assistanceWorksheet_sheetOf(page).textContent()) ?? ''
-    expect(fromInyo).toBe(fromElsewhere)
-    for (const absent of ['Inyo', 'CalFresh', 'BenefitsCal', 'cafoodbanks']) {
-      expect(fromInyo).not.toContain(absent)
+    const fromCalifornia = (await assistanceWorksheet_sheetOf(page).textContent()) ?? ''
+    expect(fromCalifornia).toBe(fromElsewhere)
+    for (const absent of ['California', 'CalFresh', 'BenefitsCal', 'cafoodbanks']) {
+      expect(fromCalifornia).not.toContain(absent)
     }
     const sectionTexts = await page.locator('[data-sheet-section]').allTextContents()
     const urls = sectionTexts.join(' ').match(/https?:\/\/\S+/g) ?? []
@@ -2309,15 +1117,14 @@ test.describe('assistance-worksheet', () => {
     await expect(assistanceWorksheet_heading(page, assistanceWorksheet_FOOD_HEADING)).toBeFocused()
     await page.getByRole('button', { name: 'Choose a different place', exact: true }).click()
     await expect(assistanceWorksheet_heading(page, assistanceWorksheet_ROUTES_HEADING)).toBeFocused()
-    await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+    await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
     await expect(assistanceWorksheet_heading(page, assistanceWorksheet_FOOD_HEADING)).toBeFocused()
-    await pickOption(selectControl(page, 'Choose my county instead'), 'San Mateo County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
     await expectOfferPresent(page)
     const warningY =
       (
         await assistanceWorksheet_main(page)
-          .getByText(/more than 30 days ago/)
+          .getByText(/more than 90 days ago/)
           .last()
           .boundingBox()
       )?.y ?? -1
@@ -2637,11 +1444,11 @@ test.describe('food-help-hint', () => {
     await a11y.check('picture/outside-link')
   })
 
-  test('FH16 with the clock past the 30 days, S13 and the official sources stand in place of the figures', async ({
+  test('FH16 with the clock past the 90 days, S13 and the official sources stand in place of the figures', async ({
     page,
     a11y,
   }) => {
-    await foodHelpHint_loadJohn(page, '2027-01-10')
+    await foodHelpHint_loadJohn(page, '2027-03-10')
     await expect(foodHelpHint_line(page, S13)).toBeVisible()
     await expect(
       section(page).getByRole('link', { name: /^California Department of Social Services: All County/ }),
@@ -2667,7 +1474,7 @@ test.describe('food-help-hint', () => {
     page,
     a11y,
   }) => {
-    await typePicture(page, { today: '2027-01-10' })
+    await typePicture(page, { today: '2027-03-10' })
     await expect(sub(page, foodHelpHint_S3)).toBeVisible()
     await expect(foodHelpHint_line(page, S13)).toBeVisible()
     await expect(sub(page, foodHelpHint_S12)).toHaveCount(0)
@@ -2764,10 +1571,10 @@ test.describe('food-help-hint', () => {
   test('RR13 the record stale: no 3 day part and no rent line', async ({ page, a11y }) => {
     await typePicture(page, {
       cash: '400',
-      income: ['120', '2027-01-18'],
+      income: ['120', '2027-03-18'],
       rent: ['Rent', '600'],
-      rentOn: '2027-01-20',
-      today: '2027-01-10',
+      rentOn: '2027-03-20',
+      today: '2027-03-10',
     })
     await expect(sub(page, foodHelpHint_S12)).toHaveCount(0)
     await expect(section(page)).not.toContainText('Your rent of')
@@ -2810,7 +1617,7 @@ test.describe('food-help-hint', () => {
     await expect(sources).toBeHidden()
     await page.emulateMedia({ media: 'screen' })
     await a11y.check('picture/outside-link')
-    await foodHelpHint_loadJohn(page, '2027-01-10')
+    await foodHelpHint_loadJohn(page, '2027-03-10')
     await expect(sources).toBeVisible()
     await expect(sources).toContainText(foodHelpHint_FOOD_FINDER)
     await expect(sources).toContainText('cdss.ca.gov')
@@ -2822,12 +1629,6 @@ test.describe('food-help-hint', () => {
 
 const foodLayout_heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
-const foodLayout_zipBox = (page: Page) => page.getByLabel('ZIP code', { exact: true })
-
-const countyControl = (page: Page) => selectControl(page, 'Choose my county instead')
-
-const foodLayout_routeCard = (page: Page) => page.locator('[data-route-card]')
-
 async function foodLayout_openChooser(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-03T12:00:00'))
   await page.goto('/')
@@ -2838,13 +1639,13 @@ async function foodLayout_openChooser(page: Page): Promise<void> {
 
 async function foodLayout_openCalifornia(page: Page): Promise<void> {
   await foodLayout_openChooser(page)
-  await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+  await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
   await expect(foodLayout_heading(page, 'Start food assistance.')).toBeFocused()
 }
 
 async function foodLayout_openElsewhere(page: Page): Promise<void> {
   await foodLayout_openChooser(page)
-  const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+  const summary = page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' })
   if ((await summary.locator('..').getAttribute('open')) === null) await summary.click()
   await page.getByRole('button', { name: 'Somewhere else', exact: true }).click()
   await expect(foodLayout_heading(page, 'Start food assistance.')).toBeFocused()
@@ -2869,52 +1670,20 @@ const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
 test.describe('food-layout', () => {
-  test('FL1 the ZIP form is a framed card, the ZIP box fits cleanly, and there is zero sideways scroll', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FL1 reads the look; K2 of food-california checks the empty screen')
-    await foodLayout_openCalifornia(page)
-    const form = page.locator('main form')
-    const look = await lookOf(form)
-    expect(look.style).not.toBe('none')
-    expect(look.radius).toBeGreaterThanOrEqual(4)
-    const zip = await foodLayout_zipBox(page).boundingBox()
-    expect(zip?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await expect(countyControl(page)).toBeVisible()
-    for (const width of [320, 768, 1280]) {
-      await page.setViewportSize({ width, height: 800 })
-      expect(await sideways(page), `${width}`).toBe(0)
-      const [box, card] = await Promise.all([foodLayout_zipBox(page).boundingBox(), form.boundingBox()])
-      expect((box?.x ?? 0) + (box?.width ?? 0), `${width}: the box stays in the card`).toBeLessThanOrEqual(
-        (card?.x ?? 0) + (card?.width ?? 0) + 1,
-      )
-    }
-  })
-
-  test('FL2 a county card keeps visible overflow, readable head and foot, and page order across widths', async ({
+  test('FL1 the statewide California CalFresh spread keeps headings in order and zero sideways scroll', async ({
     page,
     a11y,
   }) => {
     await foodLayout_openCalifornia(page)
-    await foodLayout_zipBox(page).fill('94401')
-    await page.getByRole('button', { name: 'Show the ways to apply', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeFocused()
-    const look = await lookOf(foodLayout_routeCard(page))
-    expect(look.style).not.toBe('none')
-    expect(look.overflow).toBe('visible')
-    const head = foodLayout_routeCard(page).locator('[data-card-head]')
-    const foot = foodLayout_routeCard(page).locator('[data-card-foot]')
-    await expect(head.getByRole('heading', { level: 2 })).toHaveText('CalFresh, San Mateo County')
-    await expect(head).toContainText('ZIP 94401')
-    await expect(foot.getByRole('button', { name: 'Not your county? Choose another', exact: true })).toBeVisible()
-    await expect(foot).toContainText('The county decides eligibility and timing.')
+    await expect(page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: 'Apply on the official website' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: 'Paper and other ways to apply' })).toBeVisible()
     const tops = await Promise.all(
       [
-        head,
-        foodLayout_routeCard(page).getByRole('heading', { level: 3, name: 'Apply on the official website' }),
-        foodLayout_routeCard(page).getByRole('heading', { level: 3, name: 'If the county asks for proof' }),
-        foot,
+        page.getByRole('heading', { level: 2, name: 'California · CalFresh', exact: true }),
+        page.getByRole('heading', { level: 3, name: 'Apply on the official website' }),
+        page.getByRole('heading', { level: 3, name: 'Paper and other ways to apply' }),
+        page.locator('[data-food-now]'),
       ].map(async (locator) => (await locator.boundingBox())?.y ?? -1),
     )
     expect(tops.every((top) => top >= 0)).toBe(true)
@@ -2926,17 +1695,11 @@ test.describe('food-layout', () => {
     await a11y.check('food/filled')
   })
 
-  test('FL3 the food-before-benefits card stays framed with or without a county card above it', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FL3 reads the look; K2 of food-california checks the screen')
+  test('FL3 the food-before-benefits card stays framed on California', async ({ page, a11y }) => {
+    a11y.notApplicable('FL3 reads the look; FL1 checks the filled screen')
     await foodLayout_openCalifornia(page)
     const part = page.locator('[data-food-now]')
     await expect(part.getByRole('heading', { level: 2 })).toHaveText('Food needed before benefits arrive')
-    expect((await lookOf(part)).style).not.toBe('none')
-    await pickOption(countyControl(page), 'Alameda County')
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, Alameda County', exact: true })).toBeVisible()
     expect((await lookOf(part)).style).not.toBe('none')
   })
 
@@ -2949,7 +1712,7 @@ test.describe('food-layout', () => {
     await expect(page.getByRole('tab', { name: 'Food today', exact: true })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Food benefits', exact: true })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Bill help', exact: true })).toBeVisible()
-    const summary = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+    const summary = page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' })
     await summary.click()
     await expect(page.getByRole('button', { name: 'California · CalFresh', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Somewhere else', exact: true })).toBeVisible()
@@ -2974,19 +1737,13 @@ test.describe('food-layout', () => {
     }
   })
 
-  test('FL6 an outside link in a county card or the food part sits close under the line it belongs to', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FL6 measures the spacing; FL2 checks the filled screen')
+  test('FL6 outside links on California sit close under the line they belong to', async ({ page, a11y }) => {
+    a11y.notApplicable('FL6 measures the spacing; FL1 checks the filled screen')
     await foodLayout_openCalifornia(page)
-    await foodLayout_zipBox(page).fill('94401')
-    await page.getByRole('button', { name: 'Show the ways to apply', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'CalFresh, San Mateo County', exact: true })).toBeFocused()
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       const gaps = await page.evaluate(() =>
-        [...document.querySelectorAll('main [data-route-card] a, main [data-food-now] a')].flatMap((link) => {
+        [...document.querySelectorAll('main a[href^="http"]')].flatMap((link) => {
           const before = link.previousElementSibling
           if (!(before instanceof HTMLParagraphElement)) return []
           const range = document.createRange()
@@ -3008,12 +1765,6 @@ test.describe('food-layout', () => {
 
 const foodMockup_heading = (page: Page, text: string) => page.getByRole('heading', { level: 1, name: text })
 
-const foodMockup_zipBox = (page: Page) => page.getByLabel('ZIP code', { exact: true })
-
-const foodMockup_countyList = (page: Page) => selectControl(page, 'Choose my county instead')
-
-const foodMockup_routeCard = (page: Page) => page.locator('[data-route-card]')
-
 const WIDE = { width: 1280, height: 900 }
 
 const PHONE = { width: 390, height: 844 }
@@ -3023,14 +1774,8 @@ async function foodMockup_openCalifornia(page: Page): Promise<void> {
   await page.goto('/')
   await expect(foodMockup_heading(page, START_HEADING)).toBeVisible()
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-  await page.getByRole('button', { name: 'California county steps', exact: true }).click()
+  await page.getByRole('button', { name: 'California CalFresh steps', exact: true }).click()
   await expect(foodMockup_heading(page, 'Start food assistance.')).toBeFocused()
-}
-
-async function foodMockup_openCard(page: Page, county = 'Los Angeles County'): Promise<void> {
-  await foodMockup_openCalifornia(page)
-  await pickOption(foodMockup_countyList(page), county)
-  await expect(foodMockup_routeCard(page)).toBeVisible()
 }
 
 const foodMockup_box = async (locator: ReturnType<Page['locator']>) => {
@@ -3039,41 +1784,19 @@ const foodMockup_box = async (locator: ReturnType<Page['locator']>) => {
   return found
 }
 
-const css = (locator: ReturnType<Page['locator']>, property: string) =>
-  locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property)
-
 test.describe('food-mockup', () => {
-  test('FM1 the California spread keeps the ZIP form and county card cleanly sized inside the reading column', async ({
+  test('FM1 the California spread keeps the apply slip cleanly sized inside the reading column', async ({
     page,
     a11y,
   }) => {
     a11y.notApplicable('FM1 measures; food-california checks the screens')
     await page.setViewportSize(WIDE)
-    await foodMockup_openCard(page)
+    await foodMockup_openCalifornia(page)
     const main = await foodMockup_box(page.locator('main'))
     expect(main.width).toBeGreaterThan(560)
-    const form = await foodMockup_box(page.locator('main form'))
-    expect(form.width).toBeLessThanOrEqual(main.width + 1)
-    const card = await foodMockup_box(foodMockup_routeCard(page))
-    expect(card.width).toBeLessThanOrEqual(main.width + 1)
-    expect(card.width).toBeGreaterThan(main.width - 120)
-  })
-
-  test('FM2 the ZIP field has accessible description and stacks cleanly with its button on phones', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FM2 measures; K25 of food-california checks the names')
-    await page.setViewportSize(WIDE)
-    await foodMockup_openCalifornia(page)
-    const field = await foodMockup_box(foodMockup_zipBox(page))
-    const help = await foodMockup_box(page.getByText('Stays on this device. Nothing is kept or sent.', { exact: true }))
-    expect(help.y).toBeGreaterThanOrEqual(field.y + field.height - 1)
-    await expect(foodMockup_zipBox(page)).toHaveAccessibleDescription('Stays on this device. Nothing is kept or sent.')
-    await page.setViewportSize(PHONE)
-    const phoneField = await foodMockup_box(foodMockup_zipBox(page))
-    const phoneButton = await foodMockup_box(page.getByRole('button', { name: 'Show the ways to apply', exact: true }))
-    expect(phoneButton.y).toBeGreaterThanOrEqual(phoneField.y + phoneField.height - 1)
+    const slip = await foodMockup_box(page.locator('[data-help="food-apply"]'))
+    expect(slip.width).toBeLessThanOrEqual(main.width + 1)
+    expect(slip.width).toBeGreaterThan(main.width - 120)
   })
 
   test('FM3 the food-bank box shows heading, address, official finder link and fallback line on desktop and phone', async ({
@@ -3100,111 +1823,10 @@ test.describe('food-mockup', () => {
     expect(phoneLink.y).toBeGreaterThan(phoneTitle.y)
   })
 
-  test('FM4 the route card head displays the county heading and chip inside the framed card', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FM4 measures; FL2 checks the card')
-    await page.setViewportSize(WIDE)
-    await foodMockup_openCard(page)
-    const card = foodMockup_routeCard(page)
-    const head = card.locator('[data-card-head]')
-    const heading2 = head.getByRole('heading', { level: 2 })
-    await expect(heading2).toHaveText('CalFresh, Los Angeles County')
-    const chip = head.locator('p').last()
-    await expect(chip).toContainText('You chose this county')
-    const [cBox, hBox] = await Promise.all([foodMockup_box(card), foodMockup_box(heading2)])
-    expect(hBox.x).toBeGreaterThanOrEqual(cBox.x)
-    expect(hBox.x + hBox.width).toBeLessThanOrEqual(cBox.x + cBox.width + 1)
-  })
-
-  test('FM5 the card has two numbered stops hidden from assistive technology and all three headings', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FM5 measures; FL2 checks the card')
-    await page.setViewportSize(WIDE)
-    await foodMockup_openCard(page)
-    const dots = foodMockup_routeCard(page).locator('span[aria-hidden="true"]')
-    await expect(dots).toHaveText(['1', '2'])
-    for (const dot of await dots.all()) {
-      const found = await foodMockup_box(dot)
-      expect(found.width).toBeGreaterThanOrEqual(24)
-      expect(found.height).toBeGreaterThanOrEqual(24)
-      expect(await css(dot, 'border-top-left-radius')).toBe('50%')
-    }
-    await expect(foodMockup_routeCard(page).getByRole('heading', { level: 3 })).toHaveText([
-      'Apply on the official website',
-      'Paper and other ways to apply',
-      'If the county asks for proof',
-    ])
-    await page.setViewportSize(PHONE)
-    for (const dot of await dots.all()) expect((await foodMockup_box(dot)).width).toBeGreaterThanOrEqual(24)
-  })
-
-  test('FM6 the ways to apply are a definition list with six rows and safe outside links', async ({ page, a11y }) => {
-    a11y.notApplicable('FM6 measures; K10 and K11 of food-california check the rows')
-    await page.setViewportSize(WIDE)
-    await foodMockup_openCard(page)
-    const list = foodMockup_routeCard(page).locator('dl')
-    await expect(list).toHaveCount(1)
-    const rows = list.locator(':scope > div')
-    await expect(rows.locator('dt')).toHaveText([
-      'Phone',
-      'Mail',
-      'Fax',
-      'In person',
-      'Paper form',
-      'California CalFresh line',
-    ])
-    const first = rows.first()
-    await page.setViewportSize(PHONE)
-    const [label, text] = await Promise.all([foodMockup_box(first.locator('dt')), foodMockup_box(first.locator('dd'))])
-    expect(text.y).toBeGreaterThanOrEqual(label.y + label.height - 1)
-    for (const link of await foodMockup_routeCard(page).locator('a').all()) {
-      await expect(link).toContainText('(opens the official site in a new tab)')
-    }
-    await expect(page.locator('main').getByText(/^Link not working\?/)).toBeVisible()
-  })
-
-  test('FM7 the proof options are a native fold and the card foot holds the print and switch buttons', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FM7 measures; K13 of food-california checks the fold')
-    await page.setViewportSize(WIDE)
-    await foodMockup_openCard(page)
-    const details = foodMockup_routeCard(page).locator('details')
-    const summary = foodMockup_routeCard(page).locator('summary')
-    await expect(summary).toHaveText('Show the options')
-    await expect(details).not.toHaveAttribute('open', '')
-    await summary.click()
-    await expect(details).toHaveAttribute('open', '')
-    const foot = foodMockup_routeCard(page).locator('[data-card-foot]')
-    await expect(foot.locator('strong')).toHaveText('The county decides eligibility and timing.')
-    const print = foot.getByRole('button', { name: 'Print this route card', exact: true })
-    const another = foot.getByRole('button', { name: 'Not your county? Choose another', exact: true })
-    await expect(print).toBeVisible()
-    await expect(another).toBeVisible()
-    await page.setViewportSize(PHONE)
-    expect((await foodMockup_box(print)).height).toBeGreaterThanOrEqual(44)
-    expect((await foodMockup_box(another)).height).toBeGreaterThanOrEqual(44)
-  })
-
-  test('FM8 the unknown-ZIP notice fits cleanly and returning to Help with essentials shows all three tabs', async ({
-    page,
-    a11y,
-  }) => {
-    a11y.notApplicable('FM8 measures; K7 of food-california checks the words')
+  test('FM8 returning from California to Help with essentials shows all three tabs', async ({ page, a11y }) => {
+    a11y.notApplicable('FM8 checks returning to routes; food-california checks the words')
     await page.setViewportSize(WIDE)
     await foodMockup_openCalifornia(page)
-    await foodMockup_zipBox(page).fill('00000')
-    await page.getByRole('button', { name: 'Show the ways to apply', exact: true }).click()
-    const notice = page.locator('main h2', { hasText: 'is not in the California list' }).locator('xpath=..')
-    await expect(notice).toBeVisible()
-    expect((await foodMockup_box(notice)).width).toBeLessThanOrEqual(
-      (await foodMockup_box(page.locator('main'))).width + 1,
-    )
     await page.getByRole('button', { name: 'Choose a different place', exact: true }).click()
     await expect(foodMockup_heading(page, 'Help with essentials.')).toBeFocused()
     await expect(page.getByRole('tab')).toHaveText(['Food today', 'Food benefits', 'Bill help'])
@@ -3276,9 +1898,9 @@ async function recordWhatHappened_openFood(
   await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
   await expect(recordWhatHappened_heading(page, 'Help with essentials.')).toBeFocused()
   if (place === 'California · CalFresh') {
-    await press(page, 'California county steps')
+    await press(page, 'California CalFresh steps')
   } else {
-    const fold = page.locator('main summary', { hasText: 'In California? Search by ZIP or county' })
+    const fold = page.locator('main summary', { hasText: 'In California? See CalFresh ways to apply' })
     if ((await fold.locator('..').getAttribute('open')) === null) await fold.click()
     await press(page, 'Somewhere else')
   }
@@ -3505,7 +2127,6 @@ test.describe('record-what-happened', () => {
   test('K3 opening an outside link records nothing', async ({ page, a11y }) => {
     a11y.notApplicable('K3 repeats the empty record screen that K1 checks')
     await recordWhatHappened_openFood(page, 'California · CalFresh')
-    await page.getByLabel('ZIP code', { exact: true }).pressSequentially('94401')
     const link = recordWhatHappened_main(page).getByRole('link', { name: /^Open BenefitsCal/ })
     await expect(link).toBeVisible()
     const opened = page.context().waitForEvent('page')
@@ -3690,7 +2311,7 @@ test.describe('record-what-happened', () => {
     await expect(recordWhatHappened_heading(page, 'No work is held on this page')).toBeFocused()
     await press(page, 'Back to start')
     await page.locator('main nav[aria-label="Choose a topic"] button').nth(2).click()
-    await press(page, 'California county steps')
+    await press(page, 'California CalFresh steps')
     await openRecord(page)
     await expect(recordWhatHappened_main(page).getByText(NOT_YET, { exact: true })).toBeVisible()
   })
@@ -3864,7 +2485,7 @@ test.describe('record-what-happened', () => {
     await expect(summaries).toContainText('Money that becomes usable counts only after I count my balances again.')
     const lines = page.locator('section[aria-labelledby="sheet-returnBlock"] tr[data-sheet-row] > td:first-child')
     await expect(lines).toHaveText(Array.from({ length: 14 }, (_, index) => String(index + 1)))
-    await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v2')
+    await expect(page.locator('[data-sheet-footer]')).toContainText('Versions: california v3')
     await expect(
       recordWhatHappened_boxes(page).getByRole('checkbox', { name: 'Code to continue later', exact: true }),
     ).not.toBeChecked()
@@ -3872,7 +2493,7 @@ test.describe('record-what-happened', () => {
     if (pdf !== null) {
       expect(pdf.count).toBeLessThanOrEqual(PAGE_CAP)
       for (const text of pdf.pages) {
-        expect(text).toContain(squash('Versions: california v2'))
+        expect(text).toContain(squash('Versions: california v3'))
         expect(text).toContain('FICTIONAL')
       }
     }

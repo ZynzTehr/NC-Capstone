@@ -82,8 +82,8 @@ const ROWS: Record<string, string> = {
   picture: 'v v v v a v v h e v',
   'card-bill': 'v v v c v v v v e v',
   routes: 'v v b c a v d v e f',
-  // Ticket 61, stage 3a, D2: the ZIP error moves focus to the ZIP box, so food/error is a state of its own, visited by audit-defects.spec.ts.
-  food: 'v v b c v v v h e v',
+  // Statewide California and Somewhere else food pages have no input field that can fail validation (ADR 0005 Option A).
+  food: 'v v b c a v v h e v',
   record: 'v v v c v v d h e f',
   'week-sheet': 'g v v v v v d d v f',
   sheet: 'v v v p a v v h v f',

@@ -73,9 +73,9 @@ export function FoodBenefitsDialog(props: {
   open: boolean
   onClose: () => void
   onOpenWren: () => void
-  onOpenCounty: () => void
+  onOpenCalifornia: () => void
 }): ReactElement {
-  const { open, onClose, onOpenWren, onOpenCounty } = props
+  const { open, onClose, onOpenWren, onOpenCalifornia } = props
   const { session } = useSession()
   const [today] = useState(() => {
     try {
@@ -258,10 +258,10 @@ export function FoodBenefitsDialog(props: {
           className={dlg.outline}
           onClick={() => {
             onClose()
-            onOpenCounty()
+            onOpenCalifornia()
           }}
         >
-          Apply in my county
+          Apply in California
         </button>
       </div>
     </GuideDialog>

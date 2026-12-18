@@ -38,11 +38,11 @@ const LINK_NOT_WORKING = 'Link not working? The official addresses are written o
 
 const BEFORE_LINK = 'Before I open this link: print or copy my work. This page can lose it while I am away.'
 
-const STALE_GUIDE = `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 30 days ago. The official pages may have changed.`
+const STALE_GUIDE = `The questions on this page were last checked on ${longDate(checkedDate('card-guide'))}. That is more than 90 days ago. The official pages may have changed.`
 
-const STALE_EXAMPLE_JPY8 = `The terms in this example were last checked on ${longDate(checkedDate('jpy8'))}. That is more than 30 days ago, so they are not shown here. Use the official source below.`
+const STALE_EXAMPLE_JPY8 = `The terms in this example were last checked on ${longDate(checkedDate('jpy8'))}. That is more than 90 days ago, so they are not shown here. Use the official source below.`
 
-const STALE_EXAMPLE_RP = `The terms in this example were last checked on ${longDate(checkedDate('release-pay'))}. That is more than 30 days ago, so they are not shown here. Use the official source below.`
+const STALE_EXAMPLE_RP = `The terms in this example were last checked on ${longDate(checkedDate('release-pay'))}. That is more than 90 days ago, so they are not shown here. Use the official source below.`
 
 const urlOf = (recordId: string, linkId: string): string => {
   const rec = register.find((candidate) => candidate.id === recordId)
@@ -624,7 +624,7 @@ test.describe('card-guide', () => {
     await expect(questionField(page)).toHaveValue(DEFAULT_QUESTION)
   })
 
-  test('B19 day 30 is current and day 31 shows stale warnings and drops example terms on screen and PDF', async ({
+  test('B19 day 90 is current and day 91 shows stale warnings and drops example terms on screen and PDF', async ({
     page,
     a11y,
   }) => {

@@ -163,8 +163,8 @@ describe('the CalFresh limits record', () => {
     expect(fresh('2027-10-01', { withdrawn: true }).map((problem) => problem.kind)).toEqual(['expired'])
   })
 
-  test('check-content flags the record as stale 31 days after it was checked, like every record', () => {
-    const problems = checkContent('2027-01-05', register).filter((problem) => problem.id === 'calfresh-limits')
+  test('check-content flags the record as stale 91 days after it was checked, like every record', () => {
+    const problems = checkContent('2027-03-06', register).filter((problem) => problem.id === 'calfresh-limits')
     expect(problems.map((problem) => problem.kind)).toEqual(['stale'])
   })
 })
@@ -172,20 +172,20 @@ describe('the CalFresh limits record', () => {
 describe('the CalFresh limits view', () => {
   const record = calfreshLimitsRecord
 
-  test('fresh: the figures may show, on the checked day and on day 30 after it', () => {
+  test('fresh: the figures may show, on the checked day and on day 90 after it', () => {
     expect(viewOn('2026-12-05')).toEqual({ kind: 'current', limits: record })
-    expect(viewOn('2027-01-04').kind).toBe('current')
+    expect(viewOn('2027-03-05').kind).toBe('current')
   })
 
-  test('stale on day 31: S13 and the two official sources stand in place of the figures', () => {
-    const view = viewOn('2027-01-05')
+  test('stale on day 91: S13 and the two official sources stand in place of the figures', () => {
+    const view = viewOn('2027-03-06')
     expect(view).toEqual({
       kind: 'stale',
       warning: WARNING('December 5 2026'),
       sources: record.links,
     })
     if (view.kind !== 'stale') throw new Error('not stale')
-    expect(view.warning).not.toMatch(/\$|more than 30 days/)
+    expect(view.warning).not.toMatch(/\$|more than 90 days/)
     expect(findBannedPhrases(view.warning)).toEqual([])
     expect(view.warning).not.toMatch(/qualif|eligible|approved|guarantee|will get/i)
   })

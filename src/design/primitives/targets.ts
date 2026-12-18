@@ -60,7 +60,7 @@ export const TARGET_LIST = [
   { id: 'sheet-sections', screens: ['week-sheet'], when: ALWAYS },
   { id: 'sheet-print', screens: ['week-sheet', 'sheet'], when: ALWAYS },
   { id: 'routes-places', screens: ['routes'], when: ALWAYS },
-  { id: 'food-zip', screens: ['food'], when: 'the place is California' },
+  { id: 'food-apply', screens: ['food'], when: 'the route has ways to apply' },
   { id: 'clear-button', screens: ['clear'], when: 'work is held' },
   { id: 'about-keep-off', screens: ['about'], when: 'the dialog is open' },
 
