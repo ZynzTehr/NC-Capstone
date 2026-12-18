@@ -1,5 +1,9 @@
 /* src/features/food-help/food.module.css */
 /* Shared styling for food assistance route pages and emergency food callout box. */
+.section {
+  margin-top: 1.5rem;
+}
+
 .part {
   margin: 0 0 0.5rem;
   font-family: var(--serif);

@@ -71,7 +71,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
         </section>
       )}
       {others.length > 0 ? (
-        <section>
+        <section className={styles.section}>
           <h3 className={styles.part}>{otherWaysHeading}</h3>
           <ul className={styles.others}>
             {others.map((channel) => (
@@ -88,7 +88,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
       ) : null}
       <WorksheetOffer />
       {block === null ? null : (
-        <section>
+        <section className={styles.section}>
           <h3 className={styles.part}>{block.heading}</h3>
           {block.lines.map((line) => (
             <p key={line}>{line}</p>
@@ -99,7 +99,7 @@ function Steps(props: { result: Extract<RouteView, { channels: ChannelView[] }> 
         </section>
       )}
       {trip.length > 0 ? (
-        <section>
+        <section className={styles.section}>
           <h3 className={styles.part}>{beforeTripHeading}</h3>
           <ul>
             {trip.map((line) => (

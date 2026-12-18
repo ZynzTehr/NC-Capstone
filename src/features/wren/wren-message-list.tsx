@@ -192,11 +192,12 @@ export function WrenChips(props: {
   creditReady: boolean
   state: WrenState
   query: string
+  onMore: () => void
   onPickFiltered: (entryId: string) => void
   onChip: (entryId: string) => void
   onWord: (entryId: string) => void
 }): ReactElement {
-  const { screen, creditReady, state, query, onPickFiltered, onChip, onWord } = props
+  const { screen, creditReady, state, query, onMore, onPickFiltered, onChip, onWord } = props
   const [more, setMore] = useState(false)
   const filtered = useMemo(() => filterTopics(query, screen, 4), [query, screen])
   if (filtered.length > 0) {
@@ -240,7 +241,14 @@ export function WrenChips(props: {
         ))}
         {more || plain ? null : (
           <li>
-            <button type="button" className={styles.chip} onClick={() => setMore(true)}>
+            <button
+              type="button"
+              className={styles.chip}
+              onClick={() => {
+                setMore(true)
+                onMore()
+              }}
+            >
               {chipHeadings.more}
             </button>
           </li>

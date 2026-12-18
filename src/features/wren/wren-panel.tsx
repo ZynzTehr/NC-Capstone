@@ -76,6 +76,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
   const head = useRef<HTMLDivElement>(null)
   const scrollBox = useRef<HTMLDivElement>(null)
   const logBox = useRef<HTMLDivElement>(null)
+  const chipsWrap = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const backdrop = backdropRef.current
@@ -107,6 +108,17 @@ export function WrenPanel(props: PanelProps): ReactElement {
     setText('')
     onChip(entryId)
   }
+  const scrollToChips = (): void => {
+    requestAnimationFrame(() => {
+      const box = scrollBox.current
+      const wrap = chipsWrap.current
+      if (box === null || wrap === null) return
+      box.scrollTop = Math.max(
+        0,
+        wrap.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8,
+      )
+    })
+  }
   const latestTurn = state.log.at(-1)
   const activeClarify = asking === null && latestTurn?.reply.kind === 'clarify' ? latestTurn : null
   const subtitle = screen === 'picture' ? 'My plan' : guideLine(title)
@@ -135,7 +147,7 @@ export function WrenPanel(props: PanelProps): ReactElement {
             <div className={styles.headMoon} />
           </div>
           <div className={styles.headBird}>
-            <WrenAvatar key={state.log.length} pose={pose} className={styles.headAvatar} />
+            <WrenAvatar key={latestTurn?.key ?? 0} pose={pose} header className={styles.headAvatar} />
           </div>
           <div className={styles.title}>
             <h2 id={PANEL_HEADING_ID} ref={headingRef} tabIndex={-1} className={styles.headTitle}>
@@ -213,13 +225,14 @@ export function WrenPanel(props: PanelProps): ReactElement {
                   </div>
                 )}
               </div>
-              <div className={msg.chipsWrap}>
+              <div className={msg.chipsWrap} ref={chipsWrap}>
                 <WrenChips
-                  key={state.log.length}
+                  key={latestTurn?.key ?? 0}
                   screen={screen}
                   creditReady={creditReady}
                   state={state}
                   query={text}
+                  onMore={scrollToChips}
                   onPickFiltered={pickFiltered}
                   onChip={onChip}
                   onWord={onWord}

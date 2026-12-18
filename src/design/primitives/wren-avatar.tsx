@@ -27,8 +27,8 @@ const WING_TRANSFORM: Record<NonNullable<Look['wingShift']>, string> = {
   think: 'rotate(8 60 70)',
 }
 
-/** Wren in one pose. `className` sizes it. */
-export function WrenAvatar(props: { pose: Pose; className?: string }): ReactElement {
+/** Wren in one pose. `className` sizes it; `header` marks the panel header bird for arrival/blink/look/flick motion. */
+export function WrenAvatar(props: { pose: Pose; className?: string; header?: true }): ReactElement {
   const look = LOOKS[props.pose]
   const wingTransform = look.wingShift === undefined ? undefined : WING_TRANSFORM[look.wingShift]
   return (
@@ -38,6 +38,7 @@ export function WrenAvatar(props: { pose: Pose; className?: string }): ReactElem
       aria-hidden="true"
       focusable="false"
       data-pose={props.pose}
+      data-wren-head={props.header === true ? '' : undefined}
       strokeLinejoin="round"
       strokeLinecap="round"
     >

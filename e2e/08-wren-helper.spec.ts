@@ -2472,4 +2472,34 @@ test.describe('wren-phone-pdf', () => {
       )
     })
   })
+
+  test.describe('header bird animations and More questions scroll', () => {
+    test.use({ reducedMotion: 'no-preference' })
+
+    test('header bird runs arrive, blink, look, and flick in Full motion and More questions scrolls into view @fast', async ({
+      page,
+      a11y,
+    }) => {
+      a11y.notApplicable('checks Wren header bird animation names and More questions scroll position')
+      await openStart(page)
+      await expect(page.locator('[data-wren="dock"]')).toHaveCount(0)
+      await openWren(page)
+
+      const animNames = await page.evaluate(() => {
+        const head = document.querySelector('[data-wren="panel"] svg[data-wren-head]')
+        if (head === null) return []
+        const all = [head, ...head.querySelectorAll('g')]
+        return all.map((el) => getComputedStyle(el).animationName).filter((name) => name !== 'none' && name !== '')
+      })
+      expect(animNames.some((n) => n.includes('wrArrive'))).toBe(true)
+      expect(animNames.some((n) => n.includes('wrBlink'))).toBe(true)
+      expect(animNames.some((n) => n.includes('wrLook'))).toBe(true)
+      expect(animNames.some((n) => n.includes('wrFlick'))).toBe(true)
+
+      await panel(page).getByRole('button', { name: 'Is anything saved or sent?', exact: true }).click()
+      await expect(log(page)).toContainText('Nothing is sent anywhere, and there is no account.')
+      await panel(page).getByRole('button', { name: 'More questions', exact: true }).click()
+      await expect(panel(page).getByText('More questions', { exact: true })).toBeInViewport()
+    })
+  })
 })

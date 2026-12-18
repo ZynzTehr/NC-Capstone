@@ -1,7 +1,4 @@
 /* src/design/primitives/wren-trigger.module.css */
-/* Eager styles for WrenAvatar, the Ask Wren mast/dock trigger, and inline "?" HelpMarks.
-   Panel and Spotlight styles stay in wren.module.css and load lazily with wren-runtime.tsx. */
-
 .bird {
   overflow: visible;
   flex-shrink: 0;
@@ -343,13 +340,17 @@
   :root[data-motion='light'] .askBar {
     transition: background-color var(--motion-fast) var(--motion-ease-state);
   }
-  :root[data-motion='full'] :is(button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad']) .wrEye {
+  :root[data-motion='full']
+    :is([data-wren-head], button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])
+    .wrEye {
     animation: wrBlink 2.7s ease-out 200ms;
   }
-  :root[data-motion='full'] button:is(:hover, :focus-visible) .bird .wrHead {
+  :root[data-motion='full'] :is([data-wren-head], button:is(:hover, :focus-visible) .bird) .wrHead {
     animation: wrLook 1.8s ease-in-out 240ms;
   }
-  :root[data-motion='full'] :is(button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad']) .wrTail {
+  :root[data-motion='full']
+    :is([data-wren-head], button:hover .bird, .bird[data-pose='pointing'], .bird[data-pose='glad'])
+    .wrTail {
     animation: wrFlick 700ms ease-out 250ms;
   }
   :root[data-motion='full'] .bird:is([data-pose='pointing'], [data-pose='glad']) .wrWing {

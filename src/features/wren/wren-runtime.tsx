@@ -88,6 +88,7 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
   const pendingArrival = useRef<Hop | null>(null)
   const focusNext = useRef<'heading' | 'dock' | number | null>(initialFocusHeading ? 'heading' : null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const moodTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const frames = useRef<number[]>([])
 
   useEffect(() => {
@@ -118,6 +119,7 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
   }, [])
   const cancelAll = useCallback((): void => {
     for (const timer of timers.current) clearTimeout(timer)
+    clearTimeout(moodTimer.current)
     for (const frame of frames.current) cancelAnimationFrame(frame)
     timers.current = []
     frames.current = []
@@ -129,13 +131,11 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
     returnFocus.current = null
     holder.setOpen(false)
   }, [cancelAll, holder])
-  const showMood = useCallback(
-    (next: Mood): void => {
-      setMood(next)
-      if (next !== 'pointing') later(() => setMood(null), MOOD_MS)
-    },
-    [later],
-  )
+  const showMood = useCallback((next: Mood): void => {
+    clearTimeout(moodTimer.current)
+    setMood(next)
+    if (next !== 'pointing') moodTimer.current = setTimeout(() => setMood(null), MOOD_MS)
+  }, [])
   const endSpot = useCallback(
     (key: number): void => {
       setSpot(null)
@@ -289,6 +289,7 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
       }
       if (still) add()
       else {
+        clearTimeout(moodTimer.current)
         setAsking(ask)
         later(add, LOOK_MS)
       }
@@ -316,15 +317,13 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
     return holder.onWord(handleWordRequest)
   }, [inside, holder, handleWordRequest])
 
-  const onAsk = (text: string): void => {
+  const onAsk = (text: string): void =>
     answer(text, resolveAskReply(text, screen, inside !== undefined, memory.session, state.log, facts), false)
-  }
 
   const onClarifyChoice = (choice: ClarifyChoice): void => {
     const localReply = resolveClarifyReply(choice, memory.session)
-    if (localReply !== null) {
-      answer(choice.label, localReply, false)
-    } else if (choice.action.kind === 'navigate') {
+    if (localReply !== null) answer(choice.label, localReply, false)
+    else if (choice.action.kind === 'navigate') {
       closeQuiet()
       navigate(choice.action.to, choice.action.subject)
     } else if (choice.action.kind === 'openHumanHelp') {
@@ -348,6 +347,7 @@ export function WrenRuntime(props: WrenRuntimeProps): ReactElement {
       focusNext.current = 'heading'
       return
     }
+    clearTimeout(moodTimer.current)
     setMood(null)
     setSpot({ key: turn.key, target, callout: calloutOf(reply) ?? '' })
   }

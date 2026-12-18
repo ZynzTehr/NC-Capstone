@@ -184,7 +184,7 @@ export function Wren(props: { inside?: Inside; bar?: HTMLElement | null }): Reac
             </button>,
             bar,
           )}
-      {bar === undefined || bar === null ? (
+      {bar === undefined ? (
         <button
           ref={dock}
           type="button"
