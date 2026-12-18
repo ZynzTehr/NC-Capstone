@@ -6,7 +6,7 @@ There is no account, no server, no analytics, and no AI. The site never moves mo
 
 ## Demonstration
 
-The demonstration build is at https://first-week-home.vercel.app
+The demonstration build is at <https://first-week-home.vercel.app>
 
 The page carries the notice "demonstration build, fictional examples, not yet reviewed for public use", and it asks search engines not to index it. Dana and Renee, the two worked examples, are made-up people labelled Fictional on screen and on paper.
 
@@ -30,7 +30,7 @@ The site never asks who the person is and needs no sign-in.
 
 By default, nothing a person types is stored or sent. State lives in the memory of one browser tab; closing the tab, reloading, or pressing Clear my work ends it. On a personal device only, a person can explicitly choose to save an AES-GCM encrypted copy under a passphrase they create, stored under one audited `localStorage` key (`src/features/private-save/`). Shared or undecided sessions stay strictly memory-only.
 
-```
+```text
 typed text --> memory of one tab --> screen and print
                no server, no network requests, no URL state, no logs
                (optional opt-in AES-GCM local save on a personal device only)
@@ -49,7 +49,7 @@ Runtime dependencies are `react`, `react-dom`, `qrcode`, and `jsqr` (four packag
 Requirements:
 
 - Node 26.9.0 (pinned in `package.json`).
-- Vite+ (`vp`): https://viteplus.dev/guide/
+- Vite+ (`vp`): <https://viteplus.dev/guide/>
 - pnpm 12.23.0 (pinned in `package.json`, invoked by `vp`).
 
 Install dependencies and test browsers from the repository root:
@@ -168,7 +168,7 @@ Printed sheets carry the site address (`siteUrl` in `app.config.ts`). Do not del
 ## Where things are
 
 | Path | What it holds |
-|---|---|
+| --- | --- |
 | `app.config.ts` | Product name and public `siteUrl`. A test fails if the product name appears elsewhere outside `docs/`, `.scratch/`, and root Markdown files |
 | `src/domain/` | Pure financial model: `Amount` integer cents, forecast engine, calendar math, resume code codec, and status labels. Zero React or DOM code |
 | `src/content/` | Authored register (15 records): statewide California CalFresh, Somewhere else, CalFresh limits, card guide, JPY8 and Release Pay examples, hardship template, blank worksheet, and credit/identity routes |

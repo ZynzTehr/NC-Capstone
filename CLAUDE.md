@@ -1,3 +1,5 @@
+# Claude instructions
+
 <!-- myagent:begin -->
 @.agents/AGENTS.md
 Before working, read the project-root `.agents/AGENTS.md` once per session and follow its instructions. Read it again if it changes.
